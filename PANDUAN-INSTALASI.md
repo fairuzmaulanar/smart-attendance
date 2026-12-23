@@ -1,0 +1,356 @@
+# Panduan Instalasi Smart Attendance v1.0.1
+
+Sistem absensi online dan manajemen karyawan untuk HP dan laptop. Absensi memakai verifikasi wajah, tantangan liveness, dan GPS. Ada dashboard HRD/Owner, pengajuan izin/cuti/lembur, laporan XLSX/PDF/CSV, hak akses per peran, audit log, scan QR petugas, dan notifikasi WhatsApp/email.
+
+Panduan ini ditulis untuk orang yang belum pernah memakai Apps Script maupun Git. Kerjakan berurutan, dari atas ke bawah. Total waktunya kira-kira **60–90 menit**.
+
+---
+
+## 0. Yang Anda terima
+
+| Berkas | Isi | Dipakai di |
+|---|---|---|
+| `appsscript.json` + 15 berkas `.gs` (diberikan satu per satu) | Backend: server API, database, keamanan | Google Apps Script (Tahap A) |
+| `smart-attendance-v1.0.1.zip` | Frontend: tampilan aplikasi (PWA) | GitHub Pages (Tahap B) |
+| `PANDUAN-INSTALASI.md` | Dokumen ini (salinannya juga ada di dalam ZIP) | Dibaca lebih dulu |
+
+Yang Anda perlukan:
+- **Satu akun Google** yang akan menjadi pemilik aplikasi. Spreadsheet database, folder foto, dan email notifikasi memakai akun ini. Sebaiknya akun khusus kantor (Google Workspace lebih longgar kuotanya, lihat Bagian 8).
+- Laptop/komputer dengan Chrome atau Edge.
+- Akun GitHub (gratis).
+
+### Cara kerja singkat
+
+```
+HP / laptop karyawan  ──►  GitHub Pages (tampilan, kamera, GPS, face-api)
+                                │  kirim data (HTTPS, JSON)
+                                ▼
+                       Google Apps Script (server API)
+                                │
+                 Google Sheets (database) + Google Drive (foto)
+```
+
+Kunci rahasia (kunci sesi, kunci enkripsi biometrik, token Fonnte) hanya tersimpan di **Script Properties** proyek Apps Script Anda. Rahasia tidak ada di spreadsheet, di GitHub, maupun di browser.
+
+---
+
+## Tahap A: Backend (Google Apps Script)
+
+### A1. Buat proyek Apps Script
+1. Pastikan Chrome sedang masuk dengan akun Google pemilik aplikasi.
+2. Buka **https://script.google.com/home/projects/create**.
+3. Klik judul **Proyek tanpa judul** di kiri atas, ganti menjadi `Smart Attendance Backend`, lalu klik **Ganti nama**.
+
+### A2. Tampilkan berkas `appsscript.json`
+1. Di bilah kiri, klik ikon roda gigi **⚙ Setelan proyek**.
+2. Centang **Tampilkan file manifes "appsscript.json" di editor**.
+3. Kembali ke **< > Editor**. Sekarang ada `Kode.gs` dan `appsscript.json`.
+
+> Bila Apps Script Anda berbahasa Inggris: **Project Settings** → **Show "appsscript.json" manifest file in editor**. Berkas bawaannya bernama `Code.gs`.
+
+### A3. Tempel 16 berkas backend
+Urutan yang disarankan (urutan sebenarnya bebas, karena semua berkas dibaca bersamaan):
+
+| No | Berkas | Isi |
+|---|---|---|
+| 1 | `appsscript.json` | Zona waktu Asia/Jakarta, runtime V8, setelan Web App |
+| 2 | `00_Config.gs` | Skema tabel, peran, menu, pengaturan bawaan |
+| 3 | `01_Inti.gs` | Cache, mesin database cepat, utilitas |
+| 4 | `02_Keamanan.gs` | Sandi, token sesi, enkripsi biometrik |
+| 5 | `03_Akses.gs` | Hak akses per peran |
+| 6 | `04_Kode.gs` | Pintu masuk API (`doGet`/`doPost`) |
+| 7 | `05_Auth.gs` | Login dan boot aplikasi |
+| 8 | `06_Absensi.gs` | Absensi: GPS, wajah, liveness, skor risiko |
+| 9 | `07_Wajah.gs` | Pendaftaran wajah (dengan persetujuan UU PDP) |
+| 10 | `08_Pengajuan.gs` | Izin, cuti, lembur, persetujuan bertahap |
+| 11 | `09_Admin.gs` | Dashboard, monitoring, karyawan, organisasi |
+| 12 | `10_Laporan.gs` | Data laporan |
+| 13 | `11_ScanQR.gs` | Pos scan QR petugas |
+| 14 | `12_Notifikasi.gs` | WhatsApp (Fonnte), email, pengumuman |
+| 15 | `13_Migrasi.gs` | Impor dari spreadsheet lama |
+| 16 | `14_Setup.gs` | Setup awal, pemicu, backup |
+
+Cara menempel:
+- **`appsscript.json`** sudah ada. Klik berkas itu, tekan **Ctrl+A**, lalu tempel isi berkas `appsscript.json` dari paket dan tekan **Ctrl+S**.
+- **Berkas `.gs` pertama (`00_Config`)**: jangan buat baru. Klik **⋮** di samping `Kode.gs` → **Ganti nama** → ketik `00_Config` → Enter. Tempel isinya (Ctrl+A lalu Ctrl+V), lalu Ctrl+S.
+- **Berkas lainnya**: klik **+** di samping tulisan **Berkas** → **Skrip** → ketik nama tanpa `.gs` (contoh `01_Inti`) → Enter. Tempel isinya, lalu Ctrl+S.
+
+Pastikan tidak ada titik oranye (tanda belum disimpan) di nama berkas mana pun.
+
+> Lebih mudah: pakai halaman **Panduan Pasang Smart Attendance** (Artifact). Halaman itu punya tombol **Salin nama** dan **Salin isi** untuk setiap berkas.
+
+### A4. Jalankan `setupAppEnvironment` sekali
+1. Buka berkas `14_Setup.gs`.
+2. Di toolbar atas, pada pilihan fungsi (di sebelah **▷ Jalankan**), pilih **setupAppEnvironment**.
+3. Klik **▷ Jalankan**. Saat muncul **Otorisasi diperlukan**, klik **Tinjau izin** dan pilih akun Anda.
+4. Google menampilkan **Google belum memverifikasi aplikasi ini**. Ini wajar untuk aplikasi buatan sendiri. Klik **Lanjutan** → **Buka Smart Attendance Backend (tidak aman)** → **Izinkan**.
+5. Tunggu sampai **Log eksekusi** menulis `✅ SETUP SELESAI: Smart Attendance 1.0.1`.
+
+Setup ini otomatis membuat:
+- Folder Drive **📁 Smart Attendance** dengan subfolder `Bukti_Absensi`, `Referensi_Wajah`, `Lampiran_Pengajuan`, dan `Backup`.
+- Spreadsheet **🗃️ Database · Smart Attendance** beserta semua tab (absensi dipisah per bulan: `Absensi_YYYYMM`).
+- Rahasia `SESSION_SECRET` dan `ENC_KEY` di Script Properties.
+- Pengaturan bawaan, cabang contoh "Kantor Pusat", 4 departemen, 3 shift, dan akun **Super Admin**.
+- Pemicu: `pemicuMenit` (antrean notifikasi, pengingat, pemanas cache) dan `pemicuHarian` (backup dan hapus foto lama, pukul 01:00).
+
+Setup aman dijalankan ulang. Rahasia dan data yang sudah ada tidak ditimpa.
+
+### A5. Catat sandi Super Admin
+Log eksekusi menampilkan:
+
+```
+🔐 AKUN SUPER ADMIN (catat sekarang, hanya tampil sekali di log ini):
+   Email/NIK : admin
+   Sandi     : k7Qm…(acak)…X2p
+```
+
+**Simpan sandi ini sekarang.** Sandi hanya tampil sekali, dan wajib diganti saat masuk pertama kali. Bila hilang, jalankan fungsi `resetSandiSuperAdmin` dari editor. Sandi baru akan muncul di log.
+
+### A6. Terbitkan sebagai Aplikasi Web
+1. Klik **Deploy** (kanan atas) → **Deployment baru**.
+2. Klik ikon roda gigi di samping **Pilih jenis** → **Aplikasi web**.
+3. Isi kolomnya:
+   - **Deskripsi**: `v1.0.1`
+   - **Jalankan sebagai**: **Saya**
+   - **Yang memiliki akses**: **Siapa saja**
+4. Klik **Deploy**, lalu salin **URL Aplikasi web** (berakhiran `/exec`).
+
+> ⚠️ Pilih **Siapa saja**, bukan "Siapa saja yang memiliki Akun Google". Data tetap terlindungi karena setiap permintaan diperiksa token login yang ditandatangani server.
+
+### A7. Uji koneksi
+Buka URL `/exec` di tab baru. Tes berhasil bila muncul teks yang diawali:
+
+```
+{"ok":true,"data":{"app":"Smart Attendance","versi":"1.0.1"
+```
+
+---
+
+## Tahap B: Frontend (GitHub Pages)
+
+> Istilah singkat:
+> - **Repository** (repo) adalah folder proyek di GitHub.
+> - **Commit** berarti menyimpan perubahan beserta catatannya.
+> - **Push** berarti mengirim commit ke GitHub.
+> - **Branch** adalah cabang versi proyek; yang dipakai di sini bernama `main`.
+
+### B1. Ekstrak ZIP dan kenali folder kerjanya
+1. Klik kanan `smart-attendance-v1.0.1.zip` → **Extract All / Ekstrak Semua**.
+2. Hasilnya adalah folder **`smart-attendance-v1.0.1`**. Di dalamnya **langsung** ada `index.html`, `sw.js`, `manifest.webmanifest`, serta folder `css`, `js`, `vendor`, `icons`, dan `demo`.
+
+**Folder `smart-attendance-v1.0.1` inilah folder tempat Anda menjalankan `git init`.** Jangan masuk lebih dalam, dan jangan naik satu level. Berkas backend `.gs` sengaja tidak ada di dalam ZIP.
+
+> Bila saat mengekstrak Windows membuat dua folder bersarang (`smart-attendance-v1.0.1\smart-attendance-v1.0.1\`), pakai folder **yang di dalamnya langsung terlihat `index.html`**.
+
+### B2. Isi alamat server di `js/config.js`
+Buka `js/config.js` dengan Notepad (klik kanan → **Buka dengan** → **Notepad**). Ganti seluruh isinya dengan baris berikut, memakai URL `/exec` dari langkah A6:
+
+```js
+window.CONFIG = { GAS_API_URL: 'https://script.google.com/macros/s/AKfycb…/exec' };
+```
+
+Simpan dengan Ctrl+S. Hanya baris ini yang perlu Anda ubah di frontend.
+
+> Bila `GAS_API_URL` dibiarkan kosong (`''`), aplikasi berjalan dalam **mode demo** (ada lencana **Demo** di atas layar): data contoh tersimpan di browser dan tidak tersambung ke server. Mode ini cocok untuk mencoba tampilan.
+
+### B3. Pasang Git (sekali saja)
+- **Windows**: unduh dari https://git-scm.com/download/win, lalu klik **Next** sampai selesai.
+- **Mac**: buka Terminal, ketik `git --version`, dan ikuti tawaran pemasangan.
+
+Buka **PowerShell** (Windows) atau **Terminal** (Mac), lalu jalankan dua perintah ini. Ganti nama dan email dengan milik Anda:
+
+```bash
+git config --global user.name "Nama Lengkap Anda"
+git config --global user.email "email-akun-github@contoh.com"
+```
+
+### B4. Buat repository di GitHub
+1. Buka https://github.com/new.
+2. **Repository name**: `smart-attendance`.
+3. Pilih **Public**. GitHub Pages gratis hanya tersedia untuk repo publik, dan ini aman karena frontend tidak berisi rahasia apa pun.
+4. **Jangan** centang *Add a README file*.
+5. Klik **Create repository**.
+
+### B5. Kirim folder ke GitHub
+1. Di File Explorer, buka folder `smart-attendance-v1.0.1`. Klik kolom alamat di atas, ketik `powershell`, lalu tekan Enter.
+2. **Periksa dulu** dengan perintah berikut. Hasilnya harus menampilkan `index.html`, `css`, dan `js` langsung di daftar:
+   ```powershell
+   dir
+   ```
+   Bila yang muncul justru folder lain berisi `index.html`, masuk dulu ke folder itu dengan `cd`. Git tidak akan memperingatkan Anda bila foldernya salah, dan situs nantinya hanya menampilkan 404.
+3. Jalankan perintah berikut **satu per satu**:
+   ```bash
+   git init
+   git add .
+   git commit -m "Smart Attendance v1.0.1"
+   git branch -M main
+   git remote add origin https://github.com/USERNAME/smart-attendance.git
+   git push -u origin main
+   ```
+   - Perhatikan **titik** di akhir `git add .`.
+   - Ganti `USERNAME` dengan username GitHub Anda.
+   - Saat `push`, pilih **Sign in with your browser** bila ditawarkan.
+   - Bila diminta **Password**: GitHub tidak menerima sandi akun biasa. Buat token di https://github.com/settings/tokens → **Generate new token (classic)**, centang **repo**, lalu salin token `ghp_…` dan tempel sebagai password. Layar memang tidak menampilkan apa pun saat token ditempel; tekan Enter saja.
+   - Berhasil bila muncul `Writing objects: 100%` dan `* [new branch] main -> main`.
+   - Peringatan `LF will be replaced by CRLF` boleh diabaikan.
+
+### B6. Aktifkan GitHub Pages
+Di halaman repo: **Settings** → **Pages**.
+
+| Kolom | Nilai |
+|---|---|
+| Source | **Deploy from a branch** |
+| Branch | **main** · **/ (root)** → **Save** |
+| Enforce HTTPS | ✅ **wajib dicentang** (kamera dan GPS diblokir browser tanpa HTTPS) |
+
+Tunggu 1–2 menit, lalu muat ulang halaman. Akan muncul tulisan **Your site is live at `https://USERNAME.github.io/smart-attendance/`**.
+
+### B7. Cara memperbarui frontend nanti
+Dari folder yang sama, jalankan:
+
+```bash
+git add .
+git commit -m "Keterangan perubahan"
+git push
+```
+
+Bila Anda mengubah berkas JS/CSS, naikkan juga nilai `VERSI` di `sw.js` (misal dari `'sa-1.0.1'` menjadi `'sa-1.0.2'`). Dengan begitu HP pengguna mengambil versi baru, bukan versi lama dari cache aplikasi.
+
+---
+
+## Tahap C: Masuk pertama & setelan awal (Super Admin)
+
+1. **Masuk.** Buka `https://USERNAME.github.io/smart-attendance/`. Isi **Email atau NIK**: `admin` dan sandi dari langkah A5. Aplikasi akan meminta Anda membuat sandi baru (minimal 8 karakter, berisi huruf dan angka).
+2. **Identitas perusahaan.** Buka menu **Pengaturan** → tab **Kebijakan absensi**. Isi **Nama perusahaan** dan **Alamat aplikasi** (`https://USERNAME.github.io/smart-attendance/`, dipakai untuk tautan di notifikasi), lalu klik **Simpan perubahan**. Kebijakan lain juga bisa diatur di sini:
+   - ambang kecocokan wajah;
+   - akurasi GPS;
+   - jam buka absen;
+   - ambang persetujuan Owner;
+   - jatah cuti;
+   - masa simpan foto.
+3. **Lokasi kantor.** Buka menu **Departemen & Cabang**. Pada "Kantor Pusat", klik **Atur lokasi**. Klik peta atau geser penanda ke titik pusat kantor, atau tekan **Lokasi saya** bila Anda sedang berada di kantor. Isian **Latitude** dan **Longitude** terisi otomatis. Atur **Radius** (misal 100 m), lalu klik **Simpan**. Tambah cabang lain dengan **Tambah cabang**. Departemen dan hari libur juga diatur di menu ini.
+4. **Shift.** Buka menu **Jadwal Kerja**. Sesuaikan shift Reguler, Pagi, dan Malam. Shift yang melewati tengah malam didukung.
+5. **Karyawan.** Buka menu **Karyawan**.
+   - Satu per satu: klik **Tambah karyawan**. Sandi awal tampil **sekali**; berikan ke karyawan. Mereka wajib menggantinya saat masuk pertama.
+   - Banyak sekaligus: klik **Impor CSV** → **Unduh templat CSV**, isi templatnya, lalu unggah. Ada pratinjau sebelum data disimpan. Daftar sandi awal bisa diunduh sebagai CSV; simpan dan bagikan dengan aman.
+   - Peran yang tersedia: `KARYAWAN`, `MANAGER`, `HRD`, `OWNER`, `SUPERADMIN`. Petugas pos scan QR diberi centang **Petugas Pos Scan QR** di form karyawan. Kartu QR karyawan dicetak lewat **Cetak kartu QR**.
+6. **Hak akses (opsional).** Buka menu **Hak Akses** untuk mencentang **Lihat/Ubah** per fitur bagi setiap peran. Selama belum diatur, berlaku hak bawaan peran.
+7. **Notifikasi (opsional).** Buka **Pengaturan** → tab **Notifikasi WA & Email**:
+   1. Tempel **Token Fonnte** (dari dashboard fonnte.com). Token disimpan di Script Properties dan setelah itu hanya tampil tersamar.
+   2. Nyalakan saklar **WhatsApp** dan/atau **Email**, lalu centang kanal per kejadian.
+   3. Klik **Simpan notifikasi**.
+   4. Coba dengan **Kirim uji**.
+8. **Karyawan mulai absen.** Karyawan membuka alamat situs di HP, masuk, lalu:
+   1. Pasang aplikasi ke layar utama (Bagian D).
+   2. Ketuk **Daftarkan wajah**, baca dan setujui pernyataan persetujuan data biometrik, lalu ikuti 3 pose.
+   3. Ketuk **Absen** dan ikuti tantangan acak (kedip, tengok kiri/kanan, atau senyum). GPS dan wajah diperiksa server.
+
+9. **Logo & tampilan.** Ikon aplikasi saat ini **sementara** (monogram "SA" di atas navy). Bila sudah ada logo perusahaan, ganti berkas di folder `icons/` dengan nama dan ukuran yang sama, naikkan `VERSI` di `sw.js`, lalu kirim ulang ke GitHub. Setiap pengguna bisa memilih tampilan **Terang**, **Gelap**, atau **Ikuti sistem** di menu **Profil**.
+
+HP pertama yang dipakai karyawan otomatis terdaftar sebagai perangkatnya. HP lain, atau browser yang data situsnya dihapus, memerlukan persetujuan HRD: menu **Perangkat & Wajah** → **Setujui perangkat**.
+
+---
+
+## D. Pasang di HP (PWA, tanpa Play Store)
+
+- **Android (Chrome)**: buka alamat situs → menu **⋮** → **Instal aplikasi** (atau **Tambahkan ke layar utama**).
+- **iPhone (Safari)**: buka alamat situs → tombol **Bagikan** → **Tambahkan ke Layar Utama** → **Tambah**.
+
+Saat pertama kali absen, izinkan **Kamera** dan **Lokasi**. Bila izin terlanjur ditolak, buka setelan situs di browser lalu ubah ke **Izinkan**.
+
+---
+
+## E. Pindah data dari aplikasi absensi lama (opsional)
+
+Buka menu **Migrasi Data** (khusus Super Admin):
+1. Tempel URL atau ID spreadsheet lama. Spreadsheet itu harus ada di akun Google yang sama, dan **hanya dibaca**, tidak pernah diubah.
+2. Klik **Pindai** (uji coba tanpa menulis). Anda akan melihat berapa baris yang akan ditambah, diperbarui, atau dilewati. Kolom dicocokkan berdasarkan nama header, termasuk nama yang mirip (alias).
+3. Klik **Jalankan**. Proses ini idempoten: menjalankan ulang tidak membuat data ganda. Jalankan sekali lagi tepat sebelum beralih penuh, agar data terbaru dari aplikasi lama ikut pindah.
+
+Untuk rencana pindah ke PostgreSQL nanti, jalankan fungsi `eksporSkemaPostgres` dari editor. Hasilnya adalah DDL tabel di log.
+
+---
+
+## F. Mode demo
+
+Kosongkan `GAS_API_URL` di `js/config.js`, atau buka `index.html` lewat server lokal. Tersedia tombol masuk cepat untuk akun demo `admin`, `hrd`, `owner`, `manager`, dan `karyawan` (sandi `Demo12345`). Semua data hanya tersimpan di browser itu.
+
+Setelah aplikasi online, folder `demo/` boleh dihapus dari repo. Folder itu hanya dimuat saat mode demo aktif.
+
+---
+
+## G. Pemeliharaan
+
+| Kebutuhan | Caranya |
+|---|---|
+| Mengubah kode backend | Simpan, lalu **Deploy** → **Kelola deployment** → ikon pensil → **Versi: Versi baru** → **Deploy**. URL `/exec` tetap sama |
+| Mengedit data langsung di spreadsheet | Hasilnya terlihat di aplikasi dalam ≤ 1 jam. Bila ingin segera: menu **Pengaturan** → tab **Sistem & backup** → **Bersihkan cache server**, atau jalankan `bersihkanCache` dari editor |
+| Backup | Otomatis tiap hari pukul 01:00 ke folder `Backup` (jumlah salinan diatur di Pengaturan). Backup manual: **Pengaturan** → tab **Sistem & backup** → **Backup sekarang** |
+| Cek kesehatan sistem | Jalankan `cekKesehatan` dari editor: versi, pemicu aktif, sisa kuota email |
+| Lupa sandi Super Admin | Jalankan `resetSandiSuperAdmin` dari editor |
+| Curiga ada sesi bocor | Jalankan `rotasiSecretSesi`. Semua pengguna harus masuk ulang |
+| Mencoba data contoh | Jalankan `isiDataContoh` (hanya untuk uji; menambah akun dan absensi contoh) |
+| Naik dari versi 1.0.0 ke 1.0.1 | **Backend:** di Apps Script, ganti isi 7 berkas berikut: `00_Config`, `02_Keamanan`, `06_Absensi`, `10_Laporan`, `12_Notifikasi`, `13_Migrasi`, `14_Setup`. Simpan, lalu buat **Versi baru** pada deployment. Data dan Script Properties tidak berubah, jadi `setupAppEnvironment` tidak perlu dijalankan ulang. **Frontend:** timpa isi folder repository dengan isi ZIP 1.0.1, kecuali `js/config.js` (pertahankan URL Anda). Setelah itu jalankan `git add .` → `git commit -m "v1.0.1"` → `git push` |
+
+---
+
+## H. Kuota Google Apps Script (penting)
+
+Kuota bergantung pada jenis akun pemilik:
+
+| Kuota | Akun Gmail biasa | Google Workspace |
+|---|---|---|
+| Total waktu jalan pemicu | 90 menit/hari | 6 jam/hari |
+| Penerima email (MailApp) | 100/hari | 1.500/hari |
+| Panggilan UrlFetch (WhatsApp Fonnte) | 20.000/hari | 100.000/hari |
+| Lama satu eksekusi | 6 menit | 6 menit |
+| Eksekusi bersamaan per pengguna | 30 | 30 |
+
+- `pemicuMenit` berjalan 1.440 kali sehari. Biasanya hanya beberapa ratus milidetik per kali karena langsung berhenti bila antrean kosong. Bila di menu **Eksekusi** Apps Script waktu totalnya mendekati batas, matikan **Hangatkan cache tiap menit** (menu **Pengaturan** → **Kebijakan absensi** → bagian **Data & sistem**). Respons pertama setelah lama tidak dipakai akan sedikit lebih lambat.
+- Untuk lebih dari ±150 karyawan, atau bila notifikasi email dipakai banyak, gunakan akun Google Workspace.
+- Semua absen/pengajuan tetap tercatat walaupun kuota notifikasi habis. Hanya pengiriman pesan yang tertunda di antrean.
+
+---
+
+## I. Keamanan: apa yang dijaga dan apa batasnya
+
+**Yang dijaga sistem (diperiksa di server):**
+- Sesi login bertanda tangan HMAC, kedaluwarsa, dan bisa dicabut. Sandi disimpan sebagai hash bergaram iteratif. Login dikunci 15 menit setelah 5 kali gagal.
+- Absensi diterima hanya bila: perangkat terdaftar, waktu memakai jam server, berada di dalam radius kantor, wajah cocok dengan deskriptor terenkripsi, tantangan liveness acak sekali pakai berhasil, dan belum ada absen ganda.
+- **Skor risiko** dari sinyal tidak langsung:
+  - selisih jam HP dengan server;
+  - akurasi GPS yang janggal atau data GPS basi;
+  - koordinat yang identik persis;
+  - lompatan lokasi yang mustahil;
+  - perangkat baru;
+  - browser otomatis;
+  - kecocokan wajah yang hanya di batas.
+
+  Absensi berisiko berstatus **ditandai** dan masuk menu **Pusat Kecurigaan** untuk ditinjau HRD.
+- Data biometrik disimpan sebagai deskriptor terenkripsi (HMAC-SHA256 mode CTR + tanda MAC), bukan sebagai foto template. Apps Script tidak menyediakan AES, jadi dipakai konstruksi standar dari HMAC. Persetujuan karyawan dicatat, dan data biometrik bisa dihapus (sesuai UU PDP No. 27/2022). Foto bukti absensi dihapus otomatis setelah masa simpan.
+- Audit log mencatat setiap perubahan data penting, dengan rahasia disamarkan.
+
+**Batasan yang perlu Anda ketahui (tidak ada sistem yang aman 100%):**
+- **Fake GPS, HP root/jailbreak, dan emulator tidak dapat dideteksi secara tegas dari browser maupun Apps Script.** Browser tidak memberi akses ke informasi itu. Sistem hanya menangkap kejanggalan tidak langsung lewat skor risiko di atas. Perlindungan yang lebih kuat memerlukan **aplikasi Android native dengan Google Play Integrity API**. Server sudah menyiapkan kolom sinyal `integritas` untuk tahap itu.
+- **Liveness berbasis tantangan** menolak foto diam (sudah diuji: foto statis tertahan di tahap tantangan). Namun video rekaman, atau orang lain yang hadir bersama pemilik akun, masih bisa lolos. Peninjauan HRD atas absensi yang ditandai tetap diperlukan.
+- Kecocokan wajah bisa keliru, terutama pada cahaya buruk atau kembar. Ambangnya bisa diatur di **Pengaturan**.
+- Pemilik akun Google dan siapa pun yang memiliki akses edit ke proyek Apps Script dapat membaca Script Properties. Batasi akses edit proyek dan spreadsheet hanya untuk orang yang berwenang.
+
+---
+
+## J. Jika ada masalah
+
+| Gejala | Penyebab & solusi |
+|---|---|
+| Situs GitHub menampilkan **404** padahal semua perintah git berhasil | Folder yang di-push salah: `index.html` tidak berada di root repo. Buka repo di GitHub; bila di root terlihat folder (bukan `index.html`), ulangi dari folder yang benar: `git init` → `git add .` → `git commit` → `git remote add origin …` → `git push -u origin main --force`. `--force` menimpa isi repo yang salah |
+| Tampilan tanpa warna/gaya | File diunggah lewat **Upload files** di web GitHub sehingga struktur folder rusak. Selalu kirim lewat terminal (B5) |
+| Aplikasi menampilkan lencana **Demo** padahal ingin tersambung | `js/config.js` masih kosong. Isi `GAS_API_URL` (B2), lalu `git add .` → `git commit -m "isi config"` → `git push` |
+| "Tidak dapat terhubung ke server" / "Respons bukan JSON" | URL harus berakhiran `/exec`, dan deployment harus diatur **Yang memiliki akses: Siapa saja**. Uji URL seperti di A7 |
+| Saat menjalankan setup muncul "… is not defined" | Ada berkas `.gs` yang belum ditempel atau belum disimpan. Cocokkan dengan daftar 16 berkas di A3 |
+| Kamera/GPS tidak bisa dipakai | Situs harus dibuka lewat **https** (centang Enforce HTTPS). Izinkan kamera dan lokasi di setelan situs browser |
+| "Lokasi di luar radius" padahal di kantor | Periksa titik dan radius cabang di **Departemen & Cabang**. Di dalam gedung, akurasi GPS bisa buruk: minta karyawan menyalakan Wi-Fi (meningkatkan akurasi lokasi) dan berdiri dekat jendela, atau perbesar radius secukupnya |
+| "Perangkat belum disetujui" | Karyawan memakai HP lain atau data situs terhapus. HRD menyetujui di **Perangkat & Wajah** |
+| Wajah sering tidak cocok | Karyawan menekan **Ajukan daftar ulang wajah** di Profil, lalu HRD menekan **Izinkan daftar ulang wajah** (menu **Perangkat & Wajah** atau detail karyawan). Daftar ulang di tempat terang. Bila perlu, longgarkan sedikit **Ambang kecocokan wajah** di **Pengaturan** (misal 0.50 → 0.53) |
+| Notifikasi WA tidak terkirim | Cek saklar WhatsApp dan token Fonnte di **Pengaturan → Notifikasi**, perangkat Fonnte harus tersambung, lalu coba **Kirim uji**. Bagian **Antrean terakhir** di tab yang sama menampilkan pesan yang antre, terkirim, dan gagal |
+| Mengubah kode backend tapi tidak berubah | Buat **Versi baru** pada deployment (lihat Bagian G) |
+| Tampilan masih versi lama | Tekan **Ctrl+Shift+R** di laptop. Di HP, tutup aplikasi lalu buka lagi. Bila Anda mengubah berkas frontend, naikkan `VERSI` di `sw.js` |

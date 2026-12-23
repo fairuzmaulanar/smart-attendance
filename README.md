@@ -1,0 +1,53 @@
+# Smart Attendance: Frontend PWA
+
+Sistem absensi online dan manajemen karyawan. Absensi memakai **verifikasi wajah, deteksi liveness, dan GPS**. Dashboard dipakai HRD, Owner, dan Super Admin.
+
+- **Frontend** (folder ini): PWA statis HTML/CSS/JS untuk **GitHub Pages**, tanpa framework dan tanpa CDN.
+- **Backend**: Google Apps Script (REST API JSON) + Google Sheets + Google Drive. Berkas `.gs` diberikan terpisah, tidak ada di repositori ini.
+
+## Mulai cepat
+
+1. Isi `js/config.js` dengan URL Web App Apps Script (berakhiran `/exec`):
+   ```js
+   window.CONFIG = { GAS_API_URL: 'https://script.google.com/macros/s/AKfycb…/exec' };
+   ```
+   Jika dikosongkan (`''`), aplikasi berjalan dalam **MODE DEMO**. Datanya tersimpan di peramban, cocok untuk mencoba tampilan. Akun demo: `admin`, `hrd`, `owner`, `manager`, `karyawan` dengan sandi `Demo12345`.
+2. Unggah folder ini ke GitHub, lalu aktifkan **Settings → Pages → Deploy from a branch → main / (root)** dan centang **Enforce HTTPS** (wajib untuk kamera & GPS).
+3. Langkah lengkap ada di `PANDUAN-INSTALASI.md`.
+
+## Struktur
+
+```
+index.html              kerangka aplikasi
+manifest.webmanifest    identitas PWA (pasang di layar utama HP)
+DESIGN.md               arahan desain: dial, alasan tiap keputusan, catatan antislop
+sw.js                   service worker (cache aset; API tidak pernah di-cache)
+css/app.css             sistem desain berbasis token (navy #0F2A4A + emas #C9A227), tema terang & gelap
+js/tema.js              tema Terang / Gelap / Ikuti sistem (dimuat lebih dulu agar tanpa kedipan)
+js/config.js            SATU-SATUNYA nilai yang diubah: GAS_API_URL
+js/inti.js              API, cache SWR + batch + prefetch, sesi, router, tabel, grafik SVG
+js/karyawan.js          beranda, absen (kamera+liveness+GPS), riwayat, jadwal, pengajuan, profil
+js/wajah.js             face-api.js: deteksi, landmark, ekspresi, deskriptor 128-d (dimuat saat absen)
+js/admin.js             dashboard & halaman admin (dimuat hanya untuk peran admin)
+js/ikon.js              sprite ikon Lucide (dibangun otomatis)
+demo/demo.js            mode demo: backend yang sama berjalan di peramban (boleh dihapus setelah live)
+vendor/                 face-api + model, Leaflet, SheetJS, jsPDF, html5-qrcode, font (lihat vendor/LICENSES)
+icons/                  ikon PWA (SEMENTARA: monogram "SA", ganti dengan logo perusahaan)
+```
+
+## Logo & tampilan
+
+- **Logo belum resmi.** Ikon di `icons/` adalah placeholder berupa monogram "SA" di atas navy. Untuk memakai logo perusahaan, ganti `icons/icon.svg` dan `icons/icon-maskable.svg` (atau langsung file PNG dengan ukuran yang sama), lalu naikkan `VERSI` di `sw.js`.
+- **Tema:** pengguna memilih Terang, Gelap, atau Ikuti sistem di menu **Profil**. Admin juga bisa memilihnya dari kotak nama di kaki sidebar.
+- Arahan desain dan alasannya ada di `DESIGN.md`. Hasil audit antislop ada di folder `anti-slop/` milik proyek (tidak ikut repositori ini).
+
+## Keamanan (ringkas & jujur)
+
+- Semua keputusan absensi divalidasi **di server**: sesi HMAC, perangkat terdaftar, jam server, radius GPS (Haversine + akurasi), kecocokan wajah (deskriptor terenkripsi), tantangan liveness acak sekali pakai, dan absensi ganda.
+- Server memberi **skor risiko** dari sinyal tidak langsung: selisih jam HP, akurasi GPS janggal, lompatan lokasi, koordinat identik, perangkat baru, peramban otomatis, dan kecocokan wajah di batas. Absensi berisiko ditandai untuk ditinjau HRD.
+- **Batasan:** peramban dan Apps Script **tidak dapat** mendeteksi root, emulator, atau Fake GPS secara tegas. Itu memerlukan aplikasi Android native + Google Play Integrity API (fase berikutnya). Tidak ada klaim keamanan 100%.
+- Tidak ada rahasia di frontend. Token dan kunci enkripsi hanya ada di **Script Properties** backend.
+
+## Lisensi pihak ketiga
+
+face-api.js (MIT, vladmandic), Leaflet (BSD-2), SheetJS CE (Apache-2.0), jsPDF & jsPDF-AutoTable (MIT), html5-qrcode (Apache-2.0), qrcode-generator (MIT), ikon Lucide (ISC), Plus Jakarta Sans (OFL). Teks lisensi ada di `vendor/LICENSES/`. Peta © kontributor OpenStreetMap.
