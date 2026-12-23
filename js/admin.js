@@ -17,6 +17,7 @@ function deltaHtml(kini, lalu, terbalik) {
   var naik = d > 0, kelas = d === 0 ? 'tetap' : (naik !== !!terbalik ? 'naik' : 'turun');
   return '<span class="delta ' + kelas + '">' + (d > 0 ? '▲ ' : d < 0 ? '▼ ' : '') + Math.abs(d) + '</span>';
 }
+function sisaKontrakUi(sisa) { return sisa === null || sisa === undefined ? '' : sisa < 0 ? lencana('ditolak', 'Lewat ' + (-sisa) + ' hari') : '<span class="lencana ' + (sisa <= 14 ? 'l-tolak' : sisa <= 45 ? 'l-telat' : 'l-netral') + '">' + (sisa === 0 ? 'Hari ini' : sisa + ' hari lagi') + '</span>'; }
 var REF = function () { return Q('ref.data'); };
 
 /* ---------- Ekspor (SheetJS / jsPDF dimuat saat dibutuhkan) ---------- */
@@ -35,7 +36,7 @@ var Ekspor = {
       var ws = XLSX.utils.aoa_to_sheet(data); ws['!cols'] = lap.kolom.map(function (k) { return { wch: Math.max(10, Math.min(40, k[1].length + 4)) }; });
       ws['!merges'] = [0, 1, 2, 3].map(function (r) { return { s: { r: r, c: 0 }, e: { r: r, c: Math.max(0, lap.kolom.length - 1) } }; });
       var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Data');
-      if (lap.ringkas) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Ringkasan', '']].concat(Object.keys(lap.ringkas).map(function (k) { return [k, lap.ringkas[k]]; }))), 'Ringkasan');
+      if (lap.ringkas) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Ringkasan', '']].concat(Object.keys(lap.ringkas).map(function (k) { return [k, lap.ringkas[k]]; })).concat(lap.catatan ? [[], [lap.catatan]] : [])), 'Ringkasan');
       XLSX.writeFile(wb, Ekspor.nama(lap, 'xlsx'));
     });
   },
@@ -46,7 +47,8 @@ var Ekspor = {
       doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.text((lap.perusahaan || '') + ' · Periode ' + (lap.periode || ''), 12, 16); doc.setFillColor(201, 162, 39); doc.rect(0, 22, W, 1.2, 'F');
       doc.setTextColor(27, 36, 48); var y = 30;
       if (lap.ringkas) { doc.setFontSize(9); doc.text(Object.keys(lap.ringkas).map(function (k) { return k + ': ' + lap.ringkas[k]; }).join('   ·   '), 12, y); y += 5; }
-      doc.autoTable({ startY: y, head: [lap.kolom.map(function (k) { return k[1]; })], body: lap.baris.map(function (b) { return lap.kolom.map(function (k) { return String(Ekspor.nilai(b, k)); }); }),
+      if (lap.catatan) { doc.setFontSize(7.5); var bc = doc.splitTextToSize(lap.catatan, W - 24); doc.text(bc, 12, y); y += bc.length * 3.4 + 2; }
+      doc.autoTable({ startY: y, head: [lap.kolom.map(function (k) { return k[1]; })], body: lap.baris.map(function (b) { return lap.kolom.map(function (k) { var v = Ekspor.nilai(b, k); return k[2] === 'angka' && v !== '' && isFinite(v) ? angka(v, 2) : String(v); }); }),
         styles: { fontSize: 7.5, cellPadding: 1.6 }, headStyles: { fillColor: [15, 42, 74], textColor: 255, fontStyle: 'bold' }, alternateRowStyles: { fillColor: [248, 250, 252] }, margin: { left: 10, right: 10 },
         didDrawPage: function () { doc.setFontSize(7.5); doc.setTextColor(120); doc.text('Smart Attendance · dibuat ' + (lap.dibuat || '') + ' · hal. ' + doc.internal.getNumberOfPages(), 10, doc.internal.pageSize.getHeight() - 6); } });
       doc.save(Ekspor.nama(lap, 'pdf'));
@@ -77,15 +79,16 @@ function detailAbsensi(idk, tgl, setelah) {
   var lc = Laci.buka({ judul: 'Detail absensi', lebar: 'lebar', isi: kerangka('kartu') });
   Q('monitor.detail', { id_karyawan: idk, tanggal: tgl }).then(function (d) {
     if (lc.ditutup) return;
-    var k = d.karyawan, masuk = d.rekaman.filter(function (r) { return r.jenis === 'masuk' && r.status !== 'ditolak'; })[0], pulang = d.rekaman.filter(function (r) { return r.jenis === 'pulang' && r.status !== 'ditolak'; })[0];
+    var sah = function (r) { return r.status !== 'ditolak' && r.status !== 'diganti'; };
+    var k = d.karyawan, masuk = d.rekaman.filter(function (r) { return r.jenis === 'masuk' && sah(r); })[0], pulang = d.rekaman.filter(function (r) { return r.jenis === 'pulang' && sah(r); })[0];
     var kasus = d.kecurigaan.filter(function (c) { return c.status === 'baru'; }), bolehTindak = Sesi.bolehUbah('kecurigaan', ['HRD', 'MANAGER']);
     var fig = function (r, label, ref) { return '<figure><div class="bingkai" ' + (ref ? 'data-ref="' + k.id + '"' : r && r.foto ? 'data-f="' + r.id + '"' : '') + '>' + ikon(ref ? 'user-round' : 'image-off') + '</div><figcaption>' + label + (r ? ' · ' + String(r.waktu).slice(11, 16) : '') + '</figcaption></figure>'; };
     lc.isi.innerHTML = '<div class="baris" style="margin-bottom:16px"><span class="avatar besar">' + inisial(k.nama) + '</span><div style="flex:1"><h2>' + esc(k.nama) + '</h2><div class="redup kecil">NIK ' + esc(k.nik) + ' · ' + esc(k.departemen || '-') + ' · ' + esc(k.cabang || '-') + '</div><div class="redup kecil">' + hariIndo(d.tgl) + ', ' + tglIndo(d.tgl, true) + ' · ' + esc(d.jadwal) + '</div></div></div>' +
       '<div class="foto-banding">' + fig(masuk, 'Masuk') + fig(pulang, 'Pulang') + fig(null, 'Referensi wajah', d.foto_ref) + '</div>' +
       (kasus.length ? '<div class="peringatan-kotak" style="margin-top:16px">' + ikon('shield-alert') + '<div><b>' + kasus.length + ' kasus menunggu tinjauan</b><br>' + kasus.map(function (c) { return esc(c.detail); }).join('<br>') + '</div></div>' : '') +
-      '<h2 style="margin:18px 0 10px">Rekaman (' + d.rekaman.length + ')</h2>' + (d.rekaman.length ? d.rekaman.map(function (r) {
+      '<div class="baris-antara" style="margin:18px 0 10px"><h2>Rekaman (' + d.rekaman.length + ')</h2>' + (d.bisaKoreksi ? '<button type="button" class="btn btn-kecil btn-garis" data-koreksi>' + ikon('pencil') + 'Koreksi absen</button>' : '') + '</div>' + (d.rekaman.length ? d.rekaman.map(function (r) {
         return '<div class="kartu kartu-isi" style="margin-bottom:10px;padding:14px"><div class="baris-antara"><b>' + (r.jenis === 'masuk' ? 'Masuk' : 'Pulang') + ' · <span class="num">' + esc(String(r.waktu).slice(11, 19)) + '</span></b>' + lencana(r.status, r.status === 'terlambat' ? 'Terlambat ' + r.telat + 'm' : null) + '</div>' +
-          '<dl class="kunci-baris" style="margin-top:10px;grid-template-columns:120px 1fr"><dt>Metode</dt><dd>' + esc({ WAJAH: 'Verifikasi wajah + GPS', QR: 'Scan QR petugas', MANUAL: 'Centang manual petugas', VERIFIKASI: 'Permintaan verifikasi manual', IMPOR: 'Impor / data contoh' }[r.metode] || r.metode) + (r.petugas ? ' · ' + esc(r.petugas) : '') + '</dd>' +
+          '<dl class="kunci-baris" style="margin-top:10px;grid-template-columns:120px 1fr"><dt>Metode</dt><dd>' + esc({ WAJAH: 'Verifikasi wajah + GPS', QR: 'Scan QR petugas', MANUAL: 'Centang manual petugas', VERIFIKASI: 'Permintaan verifikasi manual', IMPOR: 'Impor / data contoh', KOREKSI: 'Koreksi absen' }[r.metode] || r.metode) + (r.petugas ? ' · ' + esc(r.petugas) : '') + '</dd>' +
           (r.jarak !== null ? '<dt>Lokasi</dt><dd>' + angka(r.jarak, 0) + ' m dari kantor · akurasi ' + (r.akurasi !== null ? angka(r.akurasi, 0) + ' m' : '-') + '</dd>' : '') +
           (r.skor_wajah !== null ? '<dt>Kecocokan wajah</dt><dd><div class="baris"><div class="meter" style="flex:1"><i style="width:' + r.skor_wajah + '%;background:' + (r.skor_wajah >= 70 ? '#1A875B' : '#E39B1B') + '"></i></div><b>' + r.skor_wajah + '%</b></div></dd>' : '') +
           (r.liveness ? '<dt>Liveness</dt><dd>' + (r.liveness === 'lolos' ? 'Lolos' : 'Gagal') + '</dd>' : '') + '<dt>Skor risiko</dt><dd>' + r.risiko + (r.sinyal.length ? ' · ' + r.sinyal.map(esc).join('; ') : '') + '</dd>' +
@@ -98,6 +101,7 @@ function detailAbsensi(idk, tgl, setelah) {
       $('.laci-panel', lc.el).appendChild(kaki);
       kaki.addEventListener('click', function (e) { var b = e.target.closest('[data-t]'); if (b) tindakKasus(kasus.map(function (c) { return c.id; }), b.dataset.t, function () { lc.tutup(); if (setelah) setelah(); }); });
     }
+    var tk = $('[data-koreksi]', lc.isi); if (tk) tk.addEventListener('click', function () { formKoreksiHrd(k, d.tgl, masuk, pulang, function () { lc.tutup(); if (setelah) setelah(); }); });
     $$('[data-f]', lc.isi).forEach(function (el) { Foto.ambil({ id: el.dataset.f, tgl: d.tgl }).then(function (u) { if (u) el.innerHTML = '<img src="' + u + '" width="300" height="400" alt="Foto absensi">'; }).catch(function () { }); });
     $$('[data-ref]', lc.isi).forEach(function (el) { Foto.ambil({ ref: el.dataset.ref }).then(function (u) { if (u) el.innerHTML = '<img src="' + u + '" width="300" height="400" alt="Foto referensi wajah">'; }).catch(function () { }); });
     var titik = d.rekaman.filter(function (r) { return r.lat !== null; });
@@ -107,6 +111,18 @@ function detailAbsensi(idk, tgl, setelah) {
       titik.forEach(function (r) { Peta.titik(m, r.lat, r.lng, WARNA_STATUS[r.status] || '#5B6676', (r.jenis === 'masuk' ? 'Masuk ' : 'Pulang ') + String(r.waktu).slice(11, 16) + ' · ' + (r.jarak !== null ? angka(r.jarak, 0) + ' m' : '')); });
     }).catch(function () { $('#peta-detail', lc.isi).innerHTML = '<div class="kosong">Peta tidak dapat dimuat.</div>'; });
   }, function (e) { lc.isi.innerHTML = kosong('alert-circle', 'Gagal memuat', pesanGalat(e)); });
+}
+function formKoreksiHrd(k, tgl, masuk, pulang, selesai) {
+  var jam = function (r) { return r ? String(r.waktu).slice(11, 16) : ''; };
+  Modal.buka({ judul: 'Koreksi absen ' + k.nama, isi: '<form id="f-kor" novalidate><p class="redup" style="margin-bottom:14px">' + hariIndo(tgl) + ', ' + tglIndo(tgl, true) + '. Kosongkan jam yang tidak diubah. Rekaman lama tetap tersimpan, dan perubahan ini dicatat di Audit Log atas nama Anda.</p>' +
+    '<div class="kisi-2"><div class="bidang"><label>Jam masuk</label><input class="input" type="time" name="jam_masuk"><div class="bantu">Tercatat: ' + (jam(masuk) || 'tidak ada') + '</div></div><div class="bidang"><label>Jam pulang</label><input class="input" type="time" name="jam_pulang"><div class="bantu">Tercatat: ' + (jam(pulang) || 'tidak ada') + '</div></div></div>' +
+    '<div class="bidang"><label class="wajib">Alasan</label><textarea class="textarea" name="alasan" rows="3" maxlength="300" placeholder="mis. HP rusak, kehadiran dikonfirmasi atasan"></textarea></div></form>',
+    kaki: (pulang ? '<button class="btn btn-hantu" data-aksi="batalPulang" style="margin-right:auto">' + ikon('x') + 'Batalkan absen pulang</button>' : '') + '<button class="btn btn-garis" data-tutup>Batal</button><button class="btn btn-primer" data-aksi="simpan" data-sibuk="Menyimpan…">Simpan koreksi</button>',
+    aksi: { simpan: function (b, e, api) { kirim(b, api, false); }, batalPulang: function (b, e, api) { kirim(b, api, true); } } });
+  function kirim(b, api, hapus) {
+    var f = $('#f-kor', api.el), v = bacaForm(f); v.id_karyawan = k.id; v.tanggal = tgl; if (hapus) v.hapusPulang = true;
+    sibuk(b, T('absen.koreksiHrd', v)).then(function (r) { api.tutup(); Toast.sukses(r.pesan); if (selesai) selesai(); Router.muatUlang(); }, function (er) { tampilGalat(f, er); });
+  }
 }
 function tindakKasus(ids, aksi, selesai) {
   var teks = { terima: ['Terima absensi?', 'Absensi akan dianggap sah sesuai status dasarnya (valid/terlambat).', 'Terima'], tolak: ['Tolak absensi?', 'Absensi akan ditolak dan tidak dihitung hadir.', 'Tolak'], ulang: ['Minta absen ulang?', 'Absensi ini dibatalkan dan karyawan diberi tahu untuk absen ulang.', 'Kirim permintaan'] }[aksi];
@@ -136,6 +152,8 @@ Router.daftar('dashboard', {
         '<section class="kartu kpi-utama" aria-label="Ringkasan kehadiran"><a class="kpi-fokus" href="' + hrefM('hadir') + '"><span class="label">Hadir ' + (hariIni ? 'hari ini' : tglIndo(d.tgl)) + '</span><span class="nilai-besar">' + k.hadir + '<small>dari ' + k.terjadwal + ' terjadwal · ' + persen + '%</small></span>' +
         '<span class="meter" role="img" aria-label="' + persen + ' persen hadir"><i style="width:' + persen + '%"></i></span><span class="kecil redup">' + deltaHtml(k.hadir, d.kemarin.hadir) + ' vs kemarin</span></a>' +
         '<div class="kpi-baris">' + mini.map(function (x) { return '<a class="kpi-mini" href="' + hrefM(x[3]) + '"><span class="nilai' + (x[4] ? ' perlu' : '') + '">' + x[1] + '</span><span class="ket">' + x[0] + '</span><span class="bawah">' + x[2] + '</span></a>'; }).join('') + '</div></section>' +
+        (d.kontrak && d.kontrak.length ? '<section class="kartu" style="margin-top:16px"><div class="kartu-kepala"><h2>Kontrak yang perlu diputuskan <span class="lencana l-telat">' + d.kontrak.length + '</span></h2><a href="#/laporan?jenis=kontrak&go=1" class="kecil tebal tautan-sentuh">Semua kontrak</a></div><div class="daftar daftar-kolom">' + d.kontrak.map(function (c) {
+          return '<div><span class="avatar">' + inisial(c.nama) + '</span><div class="isi"><b>' + esc(c.nama) + '</b><small>' + esc(c.status) + ' · berakhir ' + tglIndo(c.akhir) + '</small></div>' + sisaKontrakUi(c.sisa) + '</div>'; }).join('') + '</div></section>' : '') +
         '<div class="kisi k-2-1" style="margin-top:16px"><section class="kartu"><div class="kartu-kepala"><h2>Tren Kehadiran 14 Hari</h2>' + legenda([['Hadir', WARNA.biru], ['Terlambat', WARNA.emas], ['Alpa', WARNA.merah]]) + '</div><div class="kartu-isi"><div class="grafik" id="g-tren"></div></div></section>' +
         '<section class="kartu"><div class="kartu-kepala"><h2>Ketepatan Waktu</h2><span class="redup kecil">Bulan ini</span></div><div class="kartu-isi"><div class="donat-wadah"><div class="grafik" id="g-tepat"></div><div class="donat-legenda" id="l-tepat"></div></div>' +
         '</div></section></div>' +
@@ -188,7 +206,7 @@ Router.daftar('monitoring', {
       var d = h[0], ref = h[1], r = d.ringkas;
       var semua = d.baris, saring = function (b) { var s = st.status; if (s === 'semua') return true; if (s === 'hadir') return ['hadir', 'terlambat', 'ditandai'].indexOf(b.kode) > -1; if (s === 'izin') return b.kode === 'izin' || b.kode === 'cuti'; if (s === 'belum') return b.kode === 'belum' || b.kode === 'alpa'; if (s === 'ditolak') return b.ditolak > 0; return b.kode === s; };
       var chip = [['semua', 'Semua', semua.length], ['hadir', 'Hadir', r.hadir], ['terlambat', 'Terlambat', r.terlambat], ['ditandai', 'Ditandai', r.ditandai], ['belum', 'Belum/Alpa', r.belum], ['izin', 'Izin/Cuti', r.izin], ['ditolak', 'Ada penolakan', semua.filter(function (b) { return b.ditolak; }).length]];
-      var selJam = function (x, jenis) { if (!x) return '<span class="redup-2">--:--</span>'; return '<div><b class="num">' + x.jam + '</b>' + (x.foto ? ' ' + ikon('image', 'ik-k') : '') + '<div class="redup-2 kecil">' + (x.jarak !== null ? angka(x.jarak, 0) + ' m' : x.metode) + (x.skor !== null ? ' · ' + x.skor + '%' : '') + '</div></div>'; };
+      var selJam = function (x, jenis) { if (!x) return '<span class="redup-2">--:--</span>'; return '<div><b class="num">' + x.jam + '</b>' + (x.foto ? ' ' + ikon('image', 'ik-k') : '') + '<div class="redup-2 kecil">' + (x.jarak !== null ? angka(x.jarak, 0) + ' m' : x.metode === 'KOREKSI' ? 'koreksi' : x.metode) + (x.skor !== null ? ' · ' + x.skor + '%' : '') + '</div></div>'; };
       ctx.el.innerHTML = '<div class="kepala-hal"><div><h1>Monitoring Absensi</h1><p>' + hariIndo(d.tgl) + ', ' + tglIndo(d.tgl, true) + '</p></div><div class="grup-btn"><div class="segmen"><button data-aksi="tampil" data-v="tabel" class="' + (st.tampil === 'tabel' ? 'aktif' : '') + '">' + ikon('table-2', 'ik-k') + ' Tabel</button><button data-aksi="tampil" data-v="peta" class="' + (st.tampil === 'peta' ? 'aktif' : '') + '">' + ikon('map', 'ik-k') + ' Peta</button></div>' + Ekspor.tombol() + '</div></div>' +
         '<div class="kartu" style="margin-bottom:16px"><div class="tbl-alat"><input class="input" type="date" style="width:auto" data-f="tanggal" value="' + d.tgl + '" aria-label="Tanggal"><select class="select" style="width:auto" data-f="dept" aria-label="Departemen">' + opsiSelect(ref.departemen, ctx.q.dept, 'Semua departemen') + '</select>' +
         '<select class="select" style="width:auto" data-f="cabang" aria-label="Cabang">' + opsiSelect(ref.cabang, ctx.q.cabang, 'Semua cabang') + '</select></div><div class="baris-chip" style="padding:12px 16px">' + chip.map(function (c) { return '<button class="chip ' + (st.status === c[0] ? 'aktif' : '') + '" data-aksi="status" data-s="' + c[0] + '">' + c[1] + ' <span class="jml">' + c[2] + '</span></button>'; }).join('') + '</div></div>' +
@@ -269,15 +287,15 @@ Router.daftar('persetujuan', {
     return ctx.data().then(function (h) {
       if (ctx.basi()) return;
       var d = h[0], hit = d.hitung;
-      ctx.el.innerHTML = '<div class="kepala-hal"><div><h1>Persetujuan</h1><p>Izin, cuti, dan lembur karyawan dalam cakupan Anda</p></div><div class="segmen">' + [['menunggu', 'Menunggu'], ['riwayat', 'Riwayat']].map(function (x) { return '<button data-aksi="mode" data-v="' + x[0] + '" class="' + (mode === x[0] ? 'aktif' : '') + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
-        '<div class="tab-garis">' + [['semua', 'Semua', hit.izin + hit.cuti + hit.lembur], ['izin', 'Izin', hit.izin], ['cuti', 'Cuti', hit.cuti], ['lembur', 'Lembur', hit.lembur]].map(function (t) { return '<button data-aksi="jenis" data-v="' + t[0] + '" class="' + (jenis === t[0] ? 'aktif' : '') + '">' + t[1] + (t[2] ? ' <span class="lencana l-telat" style="height:20px">' + t[2] + '</span>' : '') + '</button>'; }).join('') + '</div><div class="kartu" id="w-aju"></div>';
+      ctx.el.innerHTML = '<div class="kepala-hal"><div><h1>Persetujuan</h1><p>Izin, cuti, lembur, dan koreksi absen karyawan dalam cakupan Anda</p></div><div class="segmen">' + [['menunggu', 'Menunggu'], ['riwayat', 'Riwayat']].map(function (x) { return '<button data-aksi="mode" data-v="' + x[0] + '" class="' + (mode === x[0] ? 'aktif' : '') + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
+        '<div class="tab-garis">' + [['semua', 'Semua', hit.izin + hit.cuti + hit.lembur + hit.koreksi], ['izin', 'Izin', hit.izin], ['cuti', 'Cuti', hit.cuti], ['lembur', 'Lembur', hit.lembur], ['koreksi', 'Koreksi absen', hit.koreksi]].map(function (t) { return '<button data-aksi="jenis" data-v="' + t[0] + '" class="' + (jenis === t[0] ? 'aktif' : '') + '">' + t[1] + (t[2] ? ' <span class="lencana l-telat" style="height:20px">' + t[2] + '</span>' : '') + '</button>'; }).join('') + '</div><div class="kartu" id="w-aju"></div>';
       var alat = boleh && mode === 'menunggu' ? '<span id="aksi-massal" hidden><button class="btn btn-kecil btn-sukses" data-aksi="massal" data-t="setujui">' + ikon('check') + 'Setujui terpilih</button> <button class="btn btn-kecil btn-bahaya" data-aksi="massal" data-t="tolak">' + ikon('x') + 'Tolak terpilih</button></span>' : '';
       var tb = Tabel({ data: d.daftar, st: ctx.st, alat: alat, cari: function (x) { return x.nama + ' ' + x.nik + ' ' + x.alasan + ' ' + x.kategori; }, pilih: boleh && mode === 'menunggu',
         saatPilih: function (p) { var a = $('#aksi-massal', ctx.el); if (a) a.hidden = !p.length; }, klik: function (x) { detailPersetujuan(x, boleh); },
         kosong: kosong('check-check', mode === 'menunggu' ? 'Tidak ada yang menunggu' : 'Belum ada riwayat', mode === 'menunggu' ? 'Semua pengajuan sudah diputuskan.' : ''),
-        kolom: [{ k: 'nama', label: 'Karyawan', render: function (x) { return selOrang(x.nama, x.departemen || x.nik); } }, { k: 'jenis', label: 'Jenis', render: function (x) { return '<b>' + esc(x.jenis === 'lembur' ? 'Lembur' : (x.jenis === 'izin' ? 'Izin' : 'Cuti')) + '</b><div class="redup-2 kecil">' + esc(x.kategori) + '</div>'; } },
-          { k: 'mulai', label: 'Periode', render: function (x) { return esc(x.periode) + '<div class="redup-2 kecil">' + (x.jenis === 'lembur' ? angka(x.durasi) + ' jam' : x.durasi + ' hari kerja') + '</div>'; } },
-          { k: 'alasan', label: 'Alasan', render: function (x) { return '<div class="kecil" style="max-width:280px">' + esc(x.alasan) + '</div>' + (x.lampiran ? '<span class="redup-2 kecil">' + ikon('paperclip', 'ik-k') + ' lampiran</span>' : ''); } },
+        kolom: [{ k: 'nama', label: 'Karyawan', render: function (x) { return selOrang(x.nama, x.departemen || x.nik); } }, { k: 'jenis', label: 'Jenis', render: function (x) { return '<b>' + esc({ izin: 'Izin', cuti: 'Cuti', lembur: 'Lembur', koreksi: 'Koreksi absen' }[x.jenis]) + '</b>' + (x.jenis === 'lembur' ? '' : '<div class="redup-2 kecil">' + esc(x.kategori) + '</div>'); } },
+          { k: 'mulai', label: 'Periode', render: function (x) { return esc(x.periode) + (x.jenis === 'koreksi' ? '' : '<div class="redup-2 kecil">' + esc(durasiPengajuan(x)) + '</div>') + (x.langgar ? '<div class="kecil teks-bahaya">Melebihi batas lembur</div>' : ''); } },
+          { k: 'alasan', label: 'Alasan', render: function (x) { return '<div class="kecil" style="max-width:280px">' + esc(x.alasan) + '</div>' + (x.lampiran ? '<span class="redup-2 kecil">' + ikon('paperclip', 'ik-k') + ' lampiran</span>' : x.butuhLampiran ? '<span class="kecil teks-bahaya">Lampiran belum ada</span>' : ''); } },
           { k: 'status', label: 'Status', render: function (x) { return lencana(x.status, x.status === 'menunggu' ? (x.tahap === 2 ? 'Menunggu Owner' : 'Tahap 1') : null) + (x.perluOwner && x.tahap === 1 && x.status === 'menunggu' ? '<div class="redup-2 kecil">+ Owner</div>' : ''); } },
           { k: 'dibuat', label: 'Diajukan', render: function (x) { return '<span class="kecil redup">' + esc(String(x.dibuat).slice(0, 16)) + '</span>'; } }] });
       $('#w-aju', ctx.el).appendChild(tb.el);
@@ -291,17 +309,30 @@ function putuskan(ids, keputusan, selesai) {
   konfirmasi(keputusan === 'setujui' ? 'Setujui ' + ids.length + ' pengajuan?' : 'Tolak ' + ids.length + ' pengajuan?', keputusan === 'setujui' ? 'Pengajuan yang melewati ambang kewenangan akan diteruskan ke Owner.' : 'Karyawan akan menerima notifikasi penolakan.',
     { catatan: keputusan === 'setujui' ? 'Catatan (opsional)' : 'Alasan penolakan', catatanWajib: keputusan !== 'setujui', bahaya: keputusan !== 'setujui', label: keputusan === 'setujui' ? 'Setujui' : 'Tolak' }).then(function (c) {
     if (c === false) return;
-    T('persetujuan.putus', { ids: ids, keputusan: keputusan, catatan: c === true ? '' : c }).then(function (r) { Toast.sukses(r.diproses + ' diproses' + (r.keOwner ? ', ' + r.keOwner + ' diteruskan ke Owner' : '') + (r.dilewati ? ', ' + r.dilewati + ' dilewati' : '') + '.'); if (selesai) selesai(); Router.muatUlang(); },
+    T('persetujuan.putus', { ids: ids, keputusan: keputusan, catatan: c === true ? '' : c }).then(function (r) { Toast.sukses(r.diproses + ' diproses' + (r.keOwner ? ', ' + r.keOwner + ' diteruskan ke Owner' : '') + (r.dilewati ? ', ' + r.dilewati + ' dilewati' : '') + '.'); if (r.alasan && r.alasan.length) Toast.peringatan(r.alasan.slice(0, 3).join(' ')); if (selesai) selesai(); Router.muatUlang(); },
       function (e) { Toast.galat(pesanGalat(e)); });
   });
 }
 function detailPersetujuan(x, boleh) {
   var langkah = x.riwayat.map(function (r) { return '<div class="' + (r.keputusan === 'ditolak' ? 'tolak' : 'ok') + '"><b>' + (r.tahap === 0 ? 'Diajukan' : (r.keputusan === 'disetujui' ? 'Disetujui' : r.keputusan === 'dibatalkan' ? 'Dibatalkan' : 'Ditolak') + ' · Tahap ' + r.tahap) + '</b><div class="redup kecil">' + esc(r.oleh) + ' · ' + esc(r.waktu) + '</div>' + (r.catatan ? '<div class="kecil">"' + esc(r.catatan) + '"</div>' : '') + '</div>'; }).join('') +
     (x.status === 'menunggu' ? '<div class="tunggu"><b>Menunggu ' + (x.tahap === 2 ? 'Owner' : 'atasan / HRD') + '</b></div>' : '');
-  Laci.buka({ judul: 'Pengajuan ' + (x.jenis === 'lembur' ? 'lembur' : x.jenis + ' ' + x.kategori.toLowerCase()), isi: '<div class="baris" style="margin-bottom:16px"><span class="avatar besar">' + inisial(x.nama) + '</span><div><h2>' + esc(x.nama) + '</h2><div class="redup kecil">' + esc(x.nik) + ' · ' + esc(x.departemen || '-') + '</div></div><span style="margin-left:auto">' + lencana(x.status) + '</span></div>' +
-    '<dl class="kunci-baris"><dt>Periode</dt><dd>' + esc(x.periode) + '</dd><dt>Durasi</dt><dd>' + (x.jenis === 'lembur' ? angka(x.durasi) + ' jam' : x.durasi + ' hari kerja') + '</dd><dt>Alasan</dt><dd>' + esc(x.alasan) + '</dd>' +
-    (x.saldo ? '<dt>Saldo cuti</dt><dd>Sisa ' + x.saldo.sisa + ' dari ' + x.saldo.jatah + ' hari' + (x.saldo.menunggu ? ' · ' + x.saldo.menunggu + ' hari diajukan' : '') + '</dd>' : '') +
+  // hal yang perlu diketahui penyetuju sebelum memutuskan
+  var info = [];
+  if (x.langgar) info.push(['alert-triangle', x.langgar]);
+  if (x.butuhLampiran && x.status === 'menunggu') info.push(['paperclip', x.butuhLampiran + ' belum diunggah. Hanya HRD yang dapat menyetujui tanpa berkas, dengan catatan alasannya.']);
+  if (x.status === 'menunggu' && x.saldo && x.saldo.tanpaTanggal && x.kategori === 'Tahunan') info.push(['alert-circle', 'Tanggal masuk kerja belum diisi, jadi hak cuti setelah 12 bulan belum bisa diperiksa.']);
+  var terang = [];
+  if (x.hak && x.status === 'menunggu') terang.push('Hak karyawan menurut UU 27/2026 ' + x.hak + '. Penolakan perlu alasan yang kuat.');
+  if (x.jenis === 'lembur' && x.status === 'menunggu') terang.push('Persetujuan Anda sekaligus menjadi perintah lembur tertulis. Karyawan sudah menyatakan bersedia.');
+  if (x.jenis === 'koreksi' && x.status === 'menunggu') terang.push('Bila disetujui, jam di atas menjadi rekaman absen baru. Rekaman lama tetap tersimpan dan perubahan masuk Audit Log.');
+  Laci.buka({ judul: 'Pengajuan ' + judulPengajuan(x).toLowerCase(), isi: '<div class="baris" style="margin-bottom:16px"><span class="avatar besar">' + inisial(x.nama) + '</span><div><h2>' + esc(x.nama) + '</h2><div class="redup kecil">' + esc(x.nik) + ' · ' + esc(x.departemen || '-') + '</div></div><span style="margin-left:auto">' + lencana(x.status) + '</span></div>' +
+    info.map(function (i) { return '<div class="peringatan-kotak">' + ikon(i[0]) + '<span>' + esc(i[1]) + '</span></div>'; }).join('') +
+    '<dl class="kunci-baris"><dt>' + (x.jenis === 'koreksi' ? 'Koreksi' : 'Periode') + '</dt><dd>' + esc(x.periode) + '</dd>' + (x.tercatat ? '<dt>Tercatat sekarang</dt><dd>Masuk ' + (x.tercatat.masuk || 'tidak ada') + ', pulang ' + (x.tercatat.pulang || 'tidak ada') + '</dd><dt>Jadwal</dt><dd>' + esc(x.tercatat.jadwal) + '</dd>' : '') +
+    '<dt>' + (x.jenis === 'koreksi' ? 'Penyebab' : 'Durasi') + '</dt><dd>' + esc(durasiPengajuan(x)) + '</dd>' + (x.hariLembur ? '<dt>Jenis hari</dt><dd>' + esc(x.hariLembur) + ', setara ' + angka(x.jamUpah, 2) + ' jam upah</dd>' : '') + '<dt>Alasan</dt><dd>' + esc(x.alasan) + '</dd>' +
+    (x.serupa ? '<dt>Riwayat serupa</dt><dd>' + x.serupa + ' kali disetujui dalam 12 bulan terakhir</dd>' : '') +
+    (x.saldo && x.kategori === 'Tahunan' ? '<dt>Saldo cuti</dt><dd>Sisa ' + x.saldo.sisa + ' dari ' + (x.saldo.jatah + (x.saldo.bawaan || 0)) + ' hari' + (x.saldo.menunggu ? ' · ' + x.saldo.menunggu + ' hari diajukan' : '') + '</dd>' : '') +
     (x.lampiran ? '<dt>Lampiran</dt><dd><button class="btn btn-kecil btn-garis" data-aksi="lampiran">' + ikon('paperclip') + 'Lihat lampiran</button></dd>' : '') + (x.perluOwner ? '<dt>Kewenangan</dt><dd>Melebihi ambang → perlu persetujuan Owner</dd>' : '') + '</dl>' +
+    terang.map(function (t) { return '<div class="info-kotak" style="margin-top:14px">' + ikon('info') + '<span>' + esc(t) + '</span></div>'; }).join('') +
     '<hr class="pemisah"><h2 style="margin-bottom:12px">Riwayat persetujuan</h2><div class="linimasa">' + langkah + '</div>',
     kaki: x.bisa && boleh ? '<button class="btn btn-bahaya" data-aksi="tolak">' + ikon('x') + 'Tolak</button><button class="btn btn-sukses" data-aksi="setujui">' + ikon('check') + 'Setujui</button>' : '',
     aksi: { setujui: function (b, e, api) { api.tutup(); putuskan([x.id], 'setujui'); }, tolak: function (b, e, api) { api.tutup(); putuskan([x.id], 'tolak'); },
@@ -313,22 +344,25 @@ function detailPersetujuan(x, boleh) {
    ============================================================ */
 Router.daftar('karyawan', {
   judul: 'Karyawan', kerangka: 'tabel',
-  muat: function () { return [['karyawan.list', {}], ['ref.data', {}]]; },
+  muat: function (q) { return q.tab === 'cuti' ? [['cuti.saldo', { tahun: q.tahun || hariIniTz().slice(0, 4) }]] : [['karyawan.list', {}], ['ref.data', {}]]; },
   render: function (ctx) {
     var st = ctx.st, boleh = Sesi.bolehUbah('karyawan', ['SUPERADMIN', 'HRD']);
-    st.f = st.f || { dept: '', status: 'aktif', role: '' };
+    st.f = st.f || { dept: '', status: 'aktif', role: '' }; if (st.f.kerja === undefined) st.f.kerja = '';
     return ctx.data().then(function (h) {
       if (ctx.basi()) return;
+      if (ctx.q.tab === 'cuti') return halSaldoCuti(ctx, h[0], boleh);
       var data = h[0].daftar, ref = h[1];
       ctx.el.innerHTML = '<div class="kepala-hal"><div><h1>Karyawan</h1><p>' + data.filter(function (k) { return k.status === 'aktif'; }).length + ' aktif · ' + data.filter(function (k) { return k.wajah === 'aktif'; }).length + ' sudah daftar wajah</p></div>' +
-        (boleh ? '<div class="grup-btn"><button class="btn btn-garis" data-aksi="impor">' + ikon('upload') + 'Impor CSV</button><button class="btn btn-garis" data-aksi="cetak-qr">' + ikon('qr-code') + 'Cetak kartu QR</button><button class="btn btn-primer" data-aksi="tambah">' + ikon('user-plus') + 'Tambah karyawan</button></div>' : '') + '</div><div class="kartu" id="w-kar"></div>';
+        (boleh ? '<div class="grup-btn"><button class="btn btn-garis" data-aksi="impor">' + ikon('upload') + 'Impor CSV</button><button class="btn btn-garis" data-aksi="cetak-qr">' + ikon('qr-code') + 'Cetak kartu QR</button><button class="btn btn-primer" data-aksi="tambah">' + ikon('user-plus') + 'Tambah karyawan</button></div>' : '') + '</div>' + tabKaryawan('data') + '<div class="kartu" id="w-kar"></div>';
       var alat = '<select class="select" style="width:auto" data-f="dept" aria-label="Saring departemen">' + opsiSelect(ref.departemen, st.f.dept, 'Semua departemen') + '</select><select class="select" style="width:auto" data-f="role" aria-label="Saring peran">' + opsiSelect(ref.peran, st.f.role, 'Semua peran') + '</select>' +
-        '<select class="select" style="width:auto" data-f="status" aria-label="Saring status">' + opsiSelect([{ id: 'aktif', nama: 'Aktif' }, { id: 'nonaktif', nama: 'Nonaktif' }], st.f.status, 'Semua status') + '</select>';
+        '<select class="select" style="width:auto" data-f="status" aria-label="Saring status">' + opsiSelect([{ id: 'aktif', nama: 'Aktif' }, { id: 'nonaktif', nama: 'Nonaktif' }], st.f.status, 'Semua status') + '</select>' +
+        '<select class="select" style="width:auto" data-f="kerja" aria-label="Saring status kepegawaian">' + opsiSelect((ref.statusKerja || []).map(function (x) { return { id: x, nama: x }; }).concat([{ id: '-', nama: 'Data belum lengkap' }]), st.f.kerja, 'Semua kepegawaian') + '</select>';
       var tb = Tabel({ data: data, st: st, alat: alat, cari: function (k) { return k.nama + ' ' + k.nik + ' ' + k.email + ' ' + k.jabatan; }, placeholder: 'Cari nama, NIK, email…',
-        saring: function (k) { return (!st.f.dept || k.id_departemen === st.f.dept) && (!st.f.role || k.role === st.f.role) && (!st.f.status || k.status === st.f.status); },
+        saring: function (k) { return (!st.f.dept || k.id_departemen === st.f.dept) && (!st.f.role || k.role === st.f.role) && (!st.f.status || k.status === st.f.status) && (!st.f.kerja || (st.f.kerja === '-' ? !k.status_kerja || !k.jenis_kelamin || !k.tanggal_masuk : k.status_kerja === st.f.kerja)); },
         klik: function (k) { menuKaryawan(k, ref, boleh); },
         kolom: [{ k: 'nama', label: 'Karyawan', render: function (k) { return selOrang(k.nama, k.nik + (k.jabatan ? ' · ' + k.jabatan : '')); } }, { k: 'departemen', label: 'Departemen' }, { k: 'cabang', label: 'Cabang' },
-          { k: 'role', label: 'Peran', render: function (k) { return '<span class="lencana ' + (k.role === 'KARYAWAN' ? 'l-netral' : 'l-emas') + '">' + esc(k.labelPeran) + '</span>' + (k.penanda.length ? ' <span class="lencana l-info" title="Petugas scan">' + ikon('scan-line') + '</span>' : ''); } },
+          { k: 'role', label: 'Peran', render: function (k) { return '<span class="lencana ' + (k.role === 'KARYAWAN' ? 'l-netral' : 'l-emas') + '">' + esc(k.labelPeran) + '</span>' + (k.penanda.indexOf('PETUGAS_SCAN') > -1 ? ' <span class="lencana l-info" title="Petugas scan">' + ikon('scan-line') + '</span>' : ''); } },
+          { k: 'status_kerja', label: 'Kepegawaian', render: function (k) { return esc(k.status_kerja || 'Belum diisi') + (k.sisaKontrak !== null && k.sisaKontrak !== undefined && k.sisaKontrak <= 45 && k.status === 'aktif' ? '<div>' + sisaKontrakUi(k.sisaKontrak) + '</div>' : ''); } },
           { k: 'wajah', label: 'Wajah', render: function (k) { return lencana(k.wajah === 'belum' ? 'belum_wajah' : k.wajah); } },
           { k: 'perangkat', label: 'Perangkat', render: function (k) { return k.perangkat.aktif ? lencana('aktif', k.perangkat.aktif + ' aktif') : k.perangkat.menunggu ? lencana('menunggu') : '<span class="redup-2">-</span>'; }, urut: false },
           { k: 'status', label: 'Status', render: function (k) { return lencana(k.status); } }] });
@@ -338,6 +372,25 @@ Router.daftar('karyawan', {
     });
   }
 });
+function tabKaryawan(aktif) { return '<nav class="tab-garis" aria-label="Bagian data karyawan">' + [['data', 'Data karyawan', 'users', '#/karyawan'], ['cuti', 'Saldo cuti', 'palmtree', '#/karyawan?tab=cuti']].map(function (t) { return '<a href="' + t[3] + '" class="' + (aktif === t[0] ? 'aktif' : '') + '"' + (aktif === t[0] ? ' aria-current="page"' : '') + '>' + ikon(t[2], 'ik-k') + t[1] + '</a>'; }).join('') + '</nav>'; }
+function halSaldoCuti(ctx, d, boleh) {
+  var th = +hariIniTz().slice(0, 4), kosongTgl = d.daftar.filter(function (x) { return x.tanpaTanggal; }).length;
+  ctx.el.innerHTML = '<div class="kepala-hal"><div><h1>Karyawan</h1><p>Saldo cuti tahunan ' + esc(d.tahun) + '</p></div><div class="segmen">' + [th - 1, th, th + 1].map(function (t) { return '<button data-aksi="tahun" data-t="' + t + '" class="' + (String(t) === d.tahun ? 'aktif' : '') + '">' + t + '</button>'; }).join('') + '</div></div>' + tabKaryawan('cuti') +
+    (kosongTgl ? '<div class="peringatan-kotak">' + ikon('alert-circle') + '<span><b>' + kosongTgl + ' karyawan</b> belum punya tanggal masuk. Mereka dianggap sudah berhak cuti sampai datanya diisi.</span></div>' : '') + '<div class="kartu" id="w-cuti"></div>';
+  var tb = Tabel({ data: d.daftar, st: ctx.st.cuti = ctx.st.cuti || {}, cari: function (x) { return x.nama + ' ' + x.nik + ' ' + x.departemen; }, placeholder: 'Cari nama atau NIK…', klik: boleh ? function (x) { formSaldo(x, d.tahun); } : null,
+    kolom: [{ k: 'nama', label: 'Karyawan', render: function (x) { return selOrang(x.nama, x.nik); } }, { k: 'tanggal_masuk', label: 'Tanggal masuk', render: function (x) { return x.tanggal_masuk ? tglIndo(x.tanggal_masuk) : '<span class="teks-bahaya">Belum diisi</span>'; } },
+      { k: 'jatah', label: 'Jatah', angka: true }, { k: 'bawaan', label: 'Sisa tahun lalu', angka: true }, { k: 'terpakai', label: 'Terpakai', angka: true }, { k: 'menunggu', label: 'Diajukan', angka: true }, { k: 'sisa', label: 'Sisa', angka: true, render: function (x) { return '<b>' + x.sisa + '</b>'; } },
+      { k: 'catatan', label: 'Keterangan', urut: false, render: function (x) { return '<span class="kecil redup">' + (x.istirahatPanjang ? 'Memakai istirahat panjang' : !x.berhak ? 'Berhak mulai ' + tglIndo(x.berhakMulai) : esc(x.catatan || '')) + '</span>'; } }] });
+  $('#w-cuti', ctx.el).appendChild(tb.el);
+  ctx.aksi({ tahun: function (b) { Router.ke('#/karyawan?tab=cuti&tahun=' + b.dataset.t); } });
+}
+function formSaldo(x, tahun) {
+  Modal.buka({ judul: 'Saldo cuti ' + x.nama, isi: '<form id="f-sal" novalidate><p class="redup" style="margin-bottom:14px">Tahun ' + esc(tahun) + '. Pakai untuk memasukkan cuti yang sudah diambil sebelum aplikasi dipakai, atau kebijakan khusus perusahaan.</p>' +
+    '<div class="kisi-3">' + [['jatah', 'Jatah'], ['bawaan', 'Sisa tahun lalu'], ['terpakai', 'Terpakai']].map(function (n) { return '<div class="bidang"><label class="wajib">' + n[1] + '</label><input class="input" type="number" min="0" max="90" name="' + n[0] + '" value="' + x[n[0]] + '"></div>'; }).join('') + '</div>' +
+    '<div class="bidang"><label class="wajib">Alasan</label><input class="input" name="catatan" maxlength="200" placeholder="mis. cuti Januari sampai Maret sebelum aplikasi dipakai"></div></form>',
+    kaki: '<button class="btn btn-garis" data-tutup>Batal</button><button class="btn btn-primer" data-aksi="simpan">Simpan</button>',
+    aksi: { simpan: function (b, e, api) { var f = $('#f-sal', api.el), v = bacaForm(f); v.id_karyawan = x.id; v.tahun = tahun; sibuk(b, T('cuti.saldoSimpan', v)).then(function () { api.tutup(); Toast.sukses('Saldo cuti disimpan.'); Router.muatUlang(); }, function (er) { tampilGalat(f, er); }); } } });
+}
 function menuKaryawan(k, ref, boleh) {
   var aksiBtn = boleh ? '<button class="btn btn-garis btn-kecil" data-aksi="ubah">' + ikon('pencil') + 'Ubah data</button><button class="btn btn-garis btn-kecil" data-aksi="sandi">' + ikon('key-round') + 'Reset sandi</button>' +
     '<button class="btn btn-garis btn-kecil" data-aksi="qr">' + ikon('qr-code') + 'Kartu QR</button>' + (k.wajah === 'minta_ulang' ? '<button class="btn btn-biru btn-kecil" data-aksi="izin-wajah">' + ikon('rotate-ccw') + 'Izinkan daftar ulang wajah</button>' : '') +
@@ -346,7 +399,8 @@ function menuKaryawan(k, ref, boleh) {
   Laci.buka({ judul: 'Detail karyawan', isi: '<div class="baris" style="margin-bottom:16px"><span class="avatar besar">' + inisial(k.nama) + '</span><div><h2>' + esc(k.nama) + '</h2><div class="redup kecil">' + esc(k.labelPeran) + ' · ' + esc(k.jabatan || '-') + '</div></div><span style="margin-left:auto">' + lencana(k.status) + '</span></div>' +
     '<dl class="kunci-baris"><dt>NIK</dt><dd>' + esc(k.nik) + '</dd><dt>Email</dt><dd>' + esc(k.email || '-') + '</dd><dt>No. HP</dt><dd>' + esc(k.no_hp || '-') + (k.status_wa ? ' <span class="lencana ' + (k.status_wa === 'Terdaftar' ? 'l-valid' : 'l-tolak') + '">WA ' + esc(k.status_wa) + '</span>' : '') + '</dd>' +
     '<dt>Departemen</dt><dd>' + esc(k.departemen || '-') + '</dd><dt>Cabang</dt><dd>' + esc(k.cabang || '-') + '</dd><dt>Jadwal</dt><dd>' + esc(k.jadwal || 'Fleksibel') + '</dd><dt>Bergabung</dt><dd>' + (k.tanggal_masuk ? tglIndo(k.tanggal_masuk, true) : '-') + '</dd>' +
-    '<dt>Wajah</dt><dd>' + lencana(k.wajah === 'belum' ? 'belum_wajah' : k.wajah) + '</dd><dt>Penanda</dt><dd>' + (k.penanda.length ? 'Petugas Pos Scan QR' : '-') + '</dd></dl><hr class="pemisah"><div class="grup-btn">' + aksiBtn +
+    '<dt>Kepegawaian</dt><dd>' + esc(k.status_kerja || 'Belum diisi') + (k.akhir_kontrak ? ' sampai ' + tglIndo(k.akhir_kontrak, true) + (k.perpanjangan_ke ? ' (perpanjangan ke-' + k.perpanjangan_ke + ')' : '') + ' ' + (k.status === 'aktif' ? sisaKontrakUi(k.sisaKontrak) : '') : '') + '</dd><dt>Jenis kelamin</dt><dd>' + ({ L: 'Laki-laki', P: 'Perempuan' }[k.jenis_kelamin] || 'Belum diisi') + '</dd>' +
+    '<dt>Wajah</dt><dd>' + lencana(k.wajah === 'belum' ? 'belum_wajah' : k.wajah) + '</dd><dt>Penanda</dt><dd>' + (k.penanda.indexOf('PETUGAS_SCAN') > -1 ? 'Petugas Pos Scan QR' : '-') + (k.penanda.indexOf('CONTOH') > -1 ? ' <span class="lencana l-netral">Data contoh</span>' : '') + '</dd></dl><hr class="pemisah"><div class="grup-btn">' + aksiBtn +
     '<a class="btn btn-garis btn-kecil" href="#/laporan?jenis=karyawan&id_karyawan=' + k.id + '">' + ikon('file-bar-chart') + 'Laporan</a></div>',
     aksi: {
       ubah: function (b, e, api) { api.tutup(); formKaryawan(k, ref); },
@@ -367,20 +421,24 @@ function formKaryawan(k, ref) {
   var me = Sesi.me, x = k || { penanda: [], cakupan_cabang: [], role: 'KARYAWAN' }, peran = ref.peran.filter(function (p) { return me.role === 'SUPERADMIN' || ['MANAGER', 'KARYAWAN'].indexOf(p.id) > -1 || p.id === x.role; });
   Laci.buka({ judul: k ? 'Ubah data karyawan' : 'Tambah karyawan', isi: '<form id="f-kar" novalidate><h2 style="margin-bottom:12px">Data pribadi</h2><div class="kisi-2"><div class="bidang"><label class="wajib">NIK</label><input class="input" name="nik" value="' + esc(x.nik || '') + '"></div><div class="bidang"><label class="wajib">Nama lengkap</label><input class="input" name="nama" value="' + esc(x.nama || '') + '"></div></div>' +
     '<div class="kisi-2"><div class="bidang"><label>Email</label><input class="input" type="email" name="email" value="' + esc(x.email || '') + '"></div><div class="bidang"><label>No. HP / WhatsApp</label><input class="input" type="tel" name="no_hp" value="' + esc(x.no_hp || '') + '" placeholder="08xxxxxxxxxx"></div></div>' +
-    '<h2 style="margin:8px 0 12px">Pekerjaan</h2><div class="kisi-2"><div class="bidang"><label>Jabatan</label><input class="input" name="jabatan" value="' + esc(x.jabatan || '') + '"></div><div class="bidang"><label>Tanggal bergabung</label><input class="input" type="date" name="tanggal_masuk" value="' + esc(x.tanggal_masuk || '') + '"></div></div>' +
+    '<div class="kisi-2"><div class="bidang"><label>Jenis kelamin</label><select class="select" name="jenis_kelamin">' + opsiSelect([{ id: 'P', nama: 'Perempuan' }, { id: 'L', nama: 'Laki-laki' }], x.jenis_kelamin, 'Belum diisi') + '</select><div class="bantu">Menentukan cuti yang berlaku, mis. melahirkan atau mendampingi istri.</div></div></div>' +
+    '<h2 style="margin:8px 0 12px">Pekerjaan</h2><div class="kisi-2"><div class="bidang"><label>Jabatan</label><input class="input" name="jabatan" value="' + esc(x.jabatan || '') + '"></div><div class="bidang"><label>Tanggal bergabung</label><input class="input" type="date" name="tanggal_masuk" value="' + esc(x.tanggal_masuk || '') + '"><div class="bantu">Dasar hak cuti tahunan setelah 12 bulan.</div></div></div>' +
+    '<div class="kisi-2"><div class="bidang"><label>Status kepegawaian</label><select class="select" name="status_kerja">' + opsiSelect((ref.statusKerja || []).map(function (y) { return { id: y, nama: y }; }), x.status_kerja, 'Belum diisi') + '</select></div><div class="bidang" data-kontrak><label>Akhir kontrak</label><input class="input" type="date" name="akhir_kontrak" value="' + esc(x.akhir_kontrak || '') + '"></div></div>' +
+    '<div class="kisi-2" data-pkwt><div class="bidang"><label>Perpanjangan kontrak</label><select class="select" name="perpanjangan_ke">' + opsiSelect([{ id: 0, nama: 'Kontrak pertama' }, { id: 1, nama: 'Perpanjangan ke-1' }, { id: 2, nama: 'Perpanjangan ke-2 (terakhir)' }], x.perpanjangan_ke || 0) + '</select></div></div>' +
     '<div class="kisi-2"><div class="bidang"><label class="wajib">Departemen</label><select class="select" name="id_departemen">' + opsiSelect(ref.departemen, x.id_departemen, 'Pilih departemen') + '</select></div><div class="bidang"><label class="wajib">Cabang / lokasi absen</label><select class="select" name="id_cabang">' + opsiSelect(ref.cabang, x.id_cabang, 'Pilih cabang') + '</select></div></div>' +
-    '<div class="kisi-2"><div class="bidang"><label>Jadwal kerja</label><select class="select" name="id_jadwal">' + opsiSelect(ref.jadwal, x.id_jadwal, 'Fleksibel (tanpa jadwal)', 'id', function (j) { return j.nama + ' · ' + j.jam; }) + '</select></div><div class="bidang"><label>Atasan langsung</label><select class="select" name="id_atasan">' + opsiSelect(ref.karyawan.filter(function (o) { return o.id !== x.id; }), x.id_atasan, 'Ikut manager departemen') + '</select></div></div>' +
+    '<div class="kisi-2"><div class="bidang"><label>Jadwal kerja</label><select class="select" name="id_jadwal">' + opsiSelect(ref.jadwal, x.id_jadwal, 'Fleksibel (tanpa jadwal)', 'id', function (j) { return j.nama + ' · ' + j.jam; }) + '</select>' + (k ? '<div class="bantu">Perubahan berlaku mulai hari ini. Untuk tanggal lain atau shift bergilir, pakai halaman Jadwal Kerja.</div>' : '') + '</div><div class="bidang"><label>Atasan langsung</label><select class="select" name="id_atasan">' + opsiSelect(ref.karyawan.filter(function (o) { return o.id !== x.id; }), x.id_atasan, 'Ikut manager departemen') + '</select></div></div>' +
     '<h2 style="margin:8px 0 12px">Akun & akses</h2><div class="kisi-2"><div class="bidang"><label class="wajib">Peran</label><select class="select" name="role">' + opsiSelect(peran, x.role) + '</select></div>' +
     '<div class="bidang"><label>Cakupan cabang (khusus HRD)</label><select class="select" name="cakupan" ' + (me.role !== 'SUPERADMIN' ? 'disabled' : '') + '>' + opsiSelect(ref.cabang, x.cakupan_cabang[0], 'Semua cabang') + '</select></div></div>' +
     '<label class="centang" style="margin-bottom:12px"><input type="checkbox" name="petugas" ' + (x.penanda.indexOf('PETUGAS_SCAN') > -1 ? 'checked' : '') + '><span><b>Petugas Pos Scan QR</b><br><span class="redup kecil">Boleh mencatat absensi karyawan lain lewat scan QR / centang manual</span></span></label>' +
     (!k ? '<label class="centang"><input type="checkbox" name="kirimAkun"><span>Kirim info akun & sandi awal via WA/Email (bila notifikasi aktif)</span></label>' : '') + '</form>',
     kaki: '<button class="btn btn-garis" data-tutup>Batal</button><button class="btn btn-primer" data-aksi="simpan" data-sibuk="Menyimpan…">' + ikon('check') + 'Simpan</button>',
+    siap: function (api) { var f = $('#f-kar', api.el), atur = function () { var v = $('[name=status_kerja]', f).value; $('[data-kontrak]', f).hidden = !v || v === 'Tetap'; $('[data-pkwt]', f).hidden = v !== 'Kontrak (PKWT)'; }; $('[name=status_kerja]', f).addEventListener('change', atur); atur(); },
     aksi: { simpan: function (b, e, api) {
       var f = $('#f-kar', api.el), d = bacaForm(f), g = {};
       if (!d.nik) g.nik = 'Wajib diisi.'; if (!d.nama) g.nama = 'Wajib diisi.'; if (!d.id_departemen) g.id_departemen = 'Wajib dipilih.'; if (!d.id_cabang) g.id_cabang = 'Wajib dipilih.';
       if (Object.keys(g).length) return tampilGalat(f, { message: 'Lengkapi isian yang ditandai.', fields: g });
       d.penanda = d.petugas ? ['PETUGAS_SCAN'] : []; d.cakupan_cabang = d.cakupan ? [d.cakupan] : []; if (k) d.id = k.id;
-      sibuk(b, T('karyawan.simpan', d)).then(function (r) { api.tutup(); Toast.sukses(k ? 'Data karyawan diperbarui.' : 'Karyawan ditambahkan.'); Router.muatUlang(); if (r.sandi_awal) tampilSandi(d.nik, d.nama, r.sandi_awal); }, function (er) { tampilGalat(f, er); });
+      sibuk(b, T('karyawan.simpan', d)).then(function (r) { api.tutup(); Toast.sukses(k ? 'Data karyawan diperbarui.' : 'Karyawan ditambahkan.'); Router.muatUlang(); if (r.peringatan) Toast.peringatan(r.peringatan); if (r.sandi_awal) tampilSandi(d.nik, d.nama, r.sandi_awal); }, function (er) { tampilGalat(f, er); });
     } } });
 }
 
@@ -395,18 +453,18 @@ function uraiCsv(teks) {
   row.push(sel); if (row.join('').trim()) baris.push(row);
   if (!baris.length) return [];
   var h = baris[0].map(function (x) { return x.trim().toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''); });
-  var alias = { nip: 'nik', nama_lengkap: 'nama', hp: 'no_hp', no_wa: 'no_hp', whatsapp: 'no_hp', divisi: 'departemen', bagian: 'departemen', lokasi: 'cabang', shift: 'jadwal', peran: 'role', tgl_masuk: 'tanggal_masuk' };
+  var alias = { nip: 'nik', nama_lengkap: 'nama', hp: 'no_hp', no_wa: 'no_hp', whatsapp: 'no_hp', divisi: 'departemen', bagian: 'departemen', lokasi: 'cabang', shift: 'jadwal', peran: 'role', tgl_masuk: 'tanggal_masuk', gender: 'jenis_kelamin', l_p: 'jenis_kelamin', status_kepegawaian: 'status_kerja', status_karyawan: 'status_kerja', tanggal_akhir_kontrak: 'akhir_kontrak', kontrak_berakhir: 'akhir_kontrak', perpanjangan: 'perpanjangan_ke' };
   h = h.map(function (x) { return alias[x] || x; });
   return baris.slice(1).map(function (r) { var o = {}; h.forEach(function (k, i) { o[k] = (r[i] || '').trim(); }); return o; });
 }
 function imporKaryawan() {
   var rows = [];
-  var m = Modal.buka({ judul: 'Impor karyawan dari CSV', lebar: 'lebar', isi: '<p class="redup">Kolom: <code>nik, nama, email, no_hp, jabatan, departemen, cabang, jadwal, role, tanggal_masuk</code>. Departemen/cabang/jadwal ditulis sesuai nama di aplikasi. NIK yang sudah ada akan diperbarui (peran & sandi tidak ditimpa).</p>' +
+  var m = Modal.buka({ judul: 'Impor karyawan dari CSV', lebar: 'lebar', isi: '<p class="redup">Kolom: <code>nik, nama, email, no_hp, jabatan, departemen, cabang, jadwal, role, tanggal_masuk, jenis_kelamin, status_kerja, akhir_kontrak, perpanjangan_ke</code>. Departemen/cabang/jadwal ditulis sesuai nama di aplikasi. Jenis kelamin: L atau P. Status kerja: Tetap, Kontrak (PKWT), Percobaan, Harian lepas, atau Magang. NIK yang sudah ada akan diperbarui (peran & sandi tidak ditimpa).</p>' +
     '<div class="grup-btn" style="margin:12px 0"><button class="btn btn-garis btn-kecil" data-aksi="templat">' + ikon('download') + 'Unduh templat CSV</button></div>' +
     '<label class="dropzone" style="display:block">' + ikon('upload', 'ik-b') + '<div id="imp-nama">Pilih atau seret berkas CSV ke sini</div><input type="file" accept=".csv,text/csv" hidden></label><div id="imp-hasil" style="margin-top:14px"></div>',
     kaki: '<button class="btn btn-garis" data-tutup>Tutup</button><button class="btn btn-garis" data-aksi="pindai" disabled>' + ikon('search') + 'Pindai (uji coba)</button><button class="btn btn-primer" data-aksi="jalankan" disabled>' + ikon('upload') + 'Impor sekarang</button>',
     aksi: {
-      templat: function () { unduhBlob(new Blob(['\ufeffnik,nama,email,no_hp,jabatan,departemen,cabang,jadwal,role,tanggal_masuk\n20250001,Contoh Nama,contoh@perusahaan.co.id,081234567890,Staf,Operasional,Kantor Pusat,Reguler,KARYAWAN,2025-01-06\n'], { type: 'text/csv' }), 'templat-karyawan.csv'); },
+      templat: function () { unduhBlob(new Blob(['\ufeffnik,nama,email,no_hp,jabatan,departemen,cabang,jadwal,role,tanggal_masuk,jenis_kelamin,status_kerja,akhir_kontrak,perpanjangan_ke\n20250001,Contoh Nama,contoh@perusahaan.co.id,081234567890,Staf,Operasional,Kantor Pusat,Reguler,KARYAWAN,2025-01-06,P,Kontrak (PKWT),2027-01-05,0\n'], { type: 'text/csv' }), 'templat-karyawan.csv'); },
       pindai: function (b, e, api) { jalan(b, api, true); }, jalankan: function (b, e, api) { jalan(b, api, false); }
     }, siap: function (api) {
       $('input[type=file]', api.el).onchange = function () { var f = this.files[0]; if (!f) return; var r = new FileReader(); r.onload = function () { rows = uraiCsv(r.result); $('#imp-nama', api.el).textContent = f.name + ' · ' + rows.length + ' baris'; $$('.m-kaki .btn', api.el).forEach(function (x) { x.disabled = false; }); $('[data-aksi=jalankan]', api.el).disabled = true; }; r.readAsText(f); };
@@ -453,7 +511,7 @@ Router.daftar('organisasi', {
         (boleh && st.tab !== 'cabang' ? '<button class="btn btn-primer" data-aksi="tambah">' + ikon('plus') + 'Tambah ' + (st.tab === 'departemen' ? 'departemen' : 'hari libur') + '</button>' : '') + '</div>' +
         '<div class="tab-garis">' + [['cabang', 'Cabang & Lokasi', 'map-pin'], ['departemen', 'Departemen', 'building-2'], ['libur', 'Hari Libur', 'calendar-x']].map(function (t) { return '<button data-aksi="tab" data-v="' + t[0] + '" class="' + (st.tab === t[0] ? 'aktif' : '') + '">' + ikon(t[2], 'ik-k') + t[1] + '</button>'; }).join('') + '</div><div id="w-org">' + isi + '</div>';
       if (st.tab === 'departemen') { var tb = Tabel({ data: d.departemen, cari: function (x) { return x.nama; }, klik: boleh ? function (x) { formDept(x, d); } : null, kolom: [{ k: 'nama', label: 'Departemen', render: function (x) { return '<b>' + esc(x.nama) + '</b>'; } }, { k: 'manager', label: 'Manager (penyetuju tahap 1)' }, { k: 'jumlah', label: 'Karyawan aktif', angka: true }] }); var kw = document.createElement('div'); kw.className = 'kartu'; kw.appendChild(tb.el); $('#w-org', ctx.el).appendChild(kw); }
-      if (st.tab === 'libur') { var tl = Tabel({ data: d.libur, klik: boleh ? function (x) { formLibur(x); } : null, urutAwal: { k: 'tanggal', a: 1 }, kolom: [{ k: 'tanggal', label: 'Tanggal', render: function (x) { return '<b>' + hariIndo(x.tanggal) + ', ' + tglIndo(x.tanggal, true) + '</b>'; } }, { k: 'keterangan', label: 'Keterangan' }], kosong: kosong('calendar-x', 'Belum ada hari libur', 'Tambahkan libur nasional & cuti bersama agar tidak dihitung alpa.') }); var kl = document.createElement('div'); kl.className = 'kartu'; kl.appendChild(tl.el); $('#w-org', ctx.el).appendChild(kl); }
+      if (st.tab === 'libur') { var tl = Tabel({ data: d.libur, klik: boleh ? function (x) { formLibur(x); } : null, urutAwal: { k: 'tanggal', a: 1 }, kolom: [{ k: 'tanggal', label: 'Tanggal', render: function (x) { return '<b>' + hariIndo(x.tanggal) + ', ' + tglIndo(x.tanggal, true) + '</b>'; } }, { k: 'keterangan', label: 'Keterangan' }, { k: 'jenis', label: 'Jenis', render: function (x) { return x.jenis === 'cuti_bersama' ? '<span class="lencana l-info">Cuti bersama</span>' : '<span class="lencana l-netral">Libur resmi</span>'; } }], kosong: kosong('calendar-x', 'Belum ada hari libur', 'Tambahkan libur nasional dan cuti bersama agar tidak dihitung alpa.') }); var kl = document.createElement('div'); kl.className = 'kartu'; kl.appendChild(tl.el); $('#w-org', ctx.el).appendChild(kl); }
       if (st.tab === 'cabang') ctx.nanti(function () { Peta.siap().then(function () { d.cabang.forEach(function (c) { var el = $('[data-peta="' + c.id + '"]'); if (!el) return; var m = Peta.buat(el, c.lat, c.lng, 16); m.dragging.disable(); m.scrollWheelZoom.disable(); Peta.kantor(m, c); }); }).catch(function () { }); });
       ctx.aksi({
         tab: function (b) { st.tab = b.dataset.v; Router.tampilkan({ diam: true }); },
@@ -473,7 +531,7 @@ function formDept(x, d) {
 }
 function formLibur(x) {
   x = x || {};
-  Modal.buka({ judul: x.id ? 'Ubah hari libur' : 'Tambah hari libur', isi: '<form id="f-lib"><div class="bidang"><label class="wajib">Tanggal</label><input class="input" type="date" name="tanggal" value="' + esc(x.tanggal || '') + '"></div><div class="bidang"><label>Keterangan</label><input class="input" name="keterangan" value="' + esc(x.keterangan || '') + '" placeholder="mis. Hari Raya Idul Fitri"></div></form>',
+  Modal.buka({ judul: x.id ? 'Ubah hari libur' : 'Tambah hari libur', isi: '<form id="f-lib"><div class="bidang"><label class="wajib">Tanggal</label><input class="input" type="date" name="tanggal" value="' + esc(x.tanggal || '') + '"></div><div class="bidang"><label>Keterangan</label><input class="input" name="keterangan" value="' + esc(x.keterangan || '') + '" placeholder="mis. Hari Raya Idul Fitri"></div><div class="bidang"><label class="wajib">Jenis</label><select class="select" name="jenis">' + opsiSelect([{ id: 'libur', nama: 'Libur resmi (libur nasional)' }, { id: 'cuti_bersama', nama: 'Cuti bersama' }], x.jenis || 'libur') + '</select><div class="bantu">Keduanya tidak dihitung alpa. Cuti bersama tidak memotong cuti tahunan (UU 27/2026 Pasal 118 ayat 6) dan bersifat pilihan bagi perusahaan swasta: tambahkan hanya bila kantor ikut libur.</div></div></form>',
     kaki: (x.id ? '<button class="btn btn-hantu" data-aksi="hapus" style="margin-right:auto">' + ikon('trash-2') + 'Hapus</button>' : '') + '<button class="btn btn-garis" data-tutup>Batal</button><button class="btn btn-primer" data-aksi="simpan">Simpan</button>',
     aksi: { simpan: function (b, e, api) { var f = $('#f-lib', api.el), v = bacaForm(f); v.id = x.id; sibuk(b, T('libur.simpan', v)).then(function () { api.tutup(); Toast.sukses('Hari libur disimpan.'); Router.muatUlang(); }, function (er) { tampilGalat(f, er); }); },
       hapus: function (b, e, api) { T('libur.hapus', { id: x.id }).then(function () { api.tutup(); Router.muatUlang(); }, function (er) { Toast.galat(pesanGalat(er)); }); } } });
@@ -513,25 +571,73 @@ Router.daftar('jadwal-kerja', {
     return ctx.data().then(function (h) {
       if (ctx.basi()) return;
       var d = h[0], petaJ = {}; d.jadwal.forEach(function (j) { petaJ[j.id] = j; });
-      ctx.el.innerHTML = '<div class="kepala-hal"><div><h1>Jadwal Kerja</h1><p>Shift, toleransi keterlambatan, dan hari kerja per karyawan</p></div>' + (boleh ? '<button class="btn btn-primer" data-aksi="tambah">' + ikon('plus') + 'Tambah shift</button>' : '') + '</div>' +
+      ctx.el.innerHTML = '<div class="kepala-hal"><div><h1>Jadwal Kerja</h1><p>Shift, toleransi keterlambatan, dan jadwal tiap karyawan menurut tanggal berlakunya</p></div>' + (boleh ? '<button class="btn btn-primer" data-aksi="tambah">' + ikon('plus') + 'Tambah shift</button>' : '') + '</div>' +
         '<div class="kisi k4" style="margin-bottom:16px">' + d.jadwal.map(function (j) { return '<section class="kartu kartu-isi" style="border-top:4px solid ' + j.warna + '"><div class="baris-antara"><h2>' + esc(j.nama) + '</h2><span class="lencana l-netral">' + j.jumlah + ' orang</span></div>' +
           '<div class="num" style="font-size:24px;font-weight:700;margin:6px 0">' + j.jam_masuk + ' – ' + j.jam_pulang + '</div><div class="redup kecil">Toleransi ' + j.toleransi + ' menit</div><div class="hari-pilih" style="margin-top:10px">' + HR.map(function (x, i) { return '<label><input type="checkbox" disabled ' + (j.hari_kerja.indexOf(i + 1) > -1 ? 'checked' : '') + '><span style="width:32px;height:28px">' + x + '</span></label>'; }).join('') + '</div>' + (boleh ? '<button class="btn btn-kecil btn-garis" style="margin-top:12px" data-aksi="ubah" data-id="' + j.id + '" aria-label="Ubah shift ' + esc(j.nama) + '">' + ikon('pencil') + 'Ubah shift</button>' : '') + '</section>'; }).join('') + '</div>' +
         '<div class="kartu"><div class="kartu-kepala"><h2>Penetapan jadwal karyawan</h2>' + (d.tanpa ? '<span class="lencana l-telat">' + d.tanpa + ' tanpa jadwal</span>' : '') + '</div><div id="w-jad"></div></div>';
-      var alat = boleh ? '<span id="tetapkan" hidden class="baris"><select class="select" style="width:auto" id="jad-pilih">' + opsiSelect(d.jadwal, '', 'Fleksibel (tanpa jadwal)') + '</select><button class="btn btn-kecil btn-primer" data-aksi="tetapkan">Tetapkan ke terpilih</button></span>' : '';
-      var tb = Tabel({ data: d.karyawan, st: ctx.st, alat: alat, pilih: boleh, cari: function (k) { return k.nama + ' ' + k.nik + ' ' + k.departemen; }, saatPilih: function (p) { var t = $('#tetapkan', ctx.el); if (t) t.hidden = !p.length; },
-        kolom: [{ k: 'nama', label: 'Karyawan', render: function (k) { return selOrang(k.nama, k.nik); } }, { k: 'departemen', label: 'Departemen' }, { k: 'id_jadwal', label: 'Jadwal', render: function (k) { var j = petaJ[k.id_jadwal]; return j ? '<span class="lencana l-netral"><span class="titik" style="background:' + j.warna + '" aria-hidden="true"></span>' + esc(j.nama) + ' · ' + j.jam_masuk + '–' + j.jam_pulang + '</span>' : '<span class="lencana l-netral">Fleksibel</span>'; } }] });
+      var alat = boleh ? '<span id="tetapkan" hidden><button class="btn btn-kecil btn-primer" data-aksi="tetapkan">' + ikon('calendar-clock') + 'Tetapkan jadwal terpilih</button></span>' : '';
+      var tb = Tabel({ data: d.karyawan, st: ctx.st, alat: alat, pilih: boleh, cari: function (k) { return k.nama + ' ' + k.nik + ' ' + k.departemen; }, saatPilih: function (p) { var t = $('#tetapkan', ctx.el); if (t) t.hidden = !p.length; }, klik: function (k) { riwayatJadwal(k, boleh, d.jadwal); },
+        kolom: [{ k: 'nama', label: 'Karyawan', render: function (k) { return selOrang(k.nama, k.nik); } }, { k: 'departemen', label: 'Departemen' }, { k: 'id_jadwal', label: 'Jadwal minggu ini', render: function (k) { var j = petaJ[k.id_jadwal]; return (j ? '<span class="lencana l-netral"><span class="titik" style="background:' + j.warna + '" aria-hidden="true"></span>' + esc(j.nama) + ' · ' + j.jam_masuk + '–' + j.jam_pulang + '</span>' : '<span class="lencana l-netral">Fleksibel</span>') + (k.rotasi.length ? '<div class="redup-2 kecil">Bergilir: ' + k.rotasi.map(esc).join(' → ') + '</div>' : ''); } },
+          { k: 'rencana', label: 'Rencana', render: function (k) { return k.rencana ? '<span class="lencana l-info">' + ikon('calendar-clock') + k.rencana + ' perubahan</span>' : '<span class="redup-2">-</span>'; } }] });
       $('#w-jad', ctx.el).appendChild(tb.el);
       ctx.aksi({ tambah: function () { formJadwal(); }, ubah: function (el) { if (boleh) formJadwal(petaJ[el.dataset.id]); },
-        tetapkan: function (b) { var ids = tb.terpilih().map(function (k) { return k.id; }); sibuk(b, T('jadwal.tetapkan', { id_jadwal: $('#jad-pilih', ctx.el).value, ids: ids })).then(function (r) { Toast.sukses(r.diubah + ' karyawan diperbarui.'); tb.kosongkanPilihan(); Router.muatUlang(); }, function (e) { Toast.galat(pesanGalat(e)); }); } });
+        tetapkan: function () { var p = tb.terpilih(); formTetapkan(p, d.jadwal, function () { tb.kosongkanPilihan(); }); } });
     });
   }
 });
+/* Penetapan berlaku mulai tanggal tertentu; hari sebelumnya tetap memakai jadwal lama */
+function formTetapkan(orang, jadwal, selesai) {
+  if (!orang.length) return;
+  var minggu = 2, hariIni = hariIniTz(), pilihan = function (nama, v) { return '<select class="select" name="' + nama + '">' + opsiSelect(jadwal, v, nama === 'id_jadwal' ? 'Fleksibel (tanpa jadwal)' : undefined, 'id', function (j) { return j.nama + ' · ' + j.jam_masuk + '–' + j.jam_pulang; }) + '</select>'; };
+  Modal.buka({ judul: 'Tetapkan jadwal ' + (orang.length === 1 ? orang[0].nama : orang.length + ' karyawan'), isi: '<form id="f-tet" novalidate><div class="bidang"><label class="wajib">Berlaku mulai</label><input class="input" type="date" name="mulai" value="' + hariIni + '" min="' + tambahHari(hariIni, -62) + '" max="' + tambahHari(hariIni, 366) + '"><div class="bantu" id="tet-info"></div></div>' +
+    '<div class="bidang"><label class="wajib">Pola</label><select class="select" name="pola"><option value="tetap">Shift tetap</option><option value="gilir">Bergilir tiap minggu</option></select></div>' +
+    '<div class="bidang" data-tetap><label class="wajib">Shift</label>' + pilihan('id_jadwal', orang[0].id_jadwal) + '</div>' +
+    '<div data-gilir hidden><div id="tet-minggu"></div><button type="button" class="btn btn-kecil btn-garis" data-aksi="tambahMinggu" style="margin-bottom:12px">' + ikon('plus') + 'Tambah minggu</button><p class="redup kecil">Minggu ke-1 dimulai pada Senin di minggu tanggal berlaku. Setelah minggu terakhir, urutan kembali ke minggu ke-1.</p></div>' +
+    '<div class="bidang" style="margin-top:12px"><label>Catatan</label><input class="input" name="catatan" maxlength="120" placeholder="opsional"></div></form>',
+    kaki: '<button class="btn btn-garis" data-tutup>Batal</button><button class="btn btn-primer" data-aksi="simpan" data-sibuk="Menyimpan…">Tetapkan jadwal</button>',
+    siap: function (api) {
+      var f = $('#f-tet', api.el), segar = function () {
+        var g = $('[name=pola]', f).value === 'gilir', m = $('[name=mulai]', f).value; $('[data-tetap]', f).hidden = g; $('[data-gilir]', f).hidden = !g;
+        $('#tet-info', f).textContent = m && m < hariIni ? 'Tanggal ini sudah lewat. Status terlambat dan pulang cepat sejak tanggal itu akan dinilai ulang.' : 'Hari sebelum tanggal ini tetap memakai jadwal lama.';
+      };
+      f.addEventListener('change', segar); gambar(f); segar();
+    },
+    aksi: {
+      tambahMinggu: function (b, e, api) { if (minggu < 8) { minggu++; gambar($('#f-tet', api.el)); } b.hidden = minggu >= 8; },
+      simpan: function (b, e, api) {
+        var f = $('#f-tet', api.el), v = bacaForm(f), g = v.pola === 'gilir', kirim = { ids: orang.map(function (k) { return k.id; }), mulai: v.mulai, catatan: v.catatan };
+        if (g) { kirim.bergilir = true; kirim.rotasi = []; for (var i = 0; i < minggu; i++) kirim.rotasi.push(v['m' + i]); } else kirim.id_jadwal = v.id_jadwal;
+        sibuk(b, T('jadwal.tetapkan', kirim)).then(function (r) {
+          api.tutup(); Toast.sukses(r.diubah ? 'Jadwal ' + r.diubah + ' karyawan ditetapkan.' + (r.dinilai ? ' ' + r.dinilai + ' rekaman absen dinilai ulang.' : '') : 'Tidak ada perubahan, jadwalnya sudah sama.');
+          if (r.adaRencana) Toast.peringatan(r.adaRencana + ' karyawan punya rencana jadwal setelah tanggal itu yang tetap berlaku. Klik namanya untuk melihat.');
+          if (selesai) selesai(); Router.muatUlang();
+        }, function (er) { tampilGalat(f, er); });
+      }
+    } });
+  function gambar(f) {
+    var w = $('#tet-minggu', f), lama = $$('select', w).map(function (x) { return x.value; }), h = '';
+    for (var i = 0; i < minggu; i++) h += '<div class="bidang"><label class="wajib">Minggu ke-' + (i + 1) + '</label>' + pilihan('m' + i, lama[i] || (jadwal[i % jadwal.length] || {}).id) + '</div>';
+    w.innerHTML = h; sambungLabel(w);
+  }
+}
+function riwayatJadwal(k, boleh, jadwal) {
+  var lc = Laci.buka({ judul: 'Jadwal ' + k.nama, isi: kerangka('kartu'), kaki: boleh ? '<button class="btn btn-primer" data-aksi="ubah">' + ikon('calendar-clock') + 'Tetapkan jadwal baru</button>' : '',
+    aksi: { ubah: function (b, e, api) { api.tutup(); formTetapkan([k], jadwal); },
+      hapus: function (b, e, api) { konfirmasi('Hapus rencana jadwal?', 'Jadwal sebelumnya akan terus berlaku.', { bahaya: true, label: 'Hapus rencana' }).then(function (y) { if (y) T('jadwal.riwayatHapus', { id: b.dataset.id }).then(function () { api.tutup(); Toast.sukses('Rencana jadwal dihapus.'); Router.muatUlang(); }, function (er) { Toast.galat(pesanGalat(er)); }); }); } } });
+  Q('jadwal.riwayat', { id_karyawan: k.id }).then(function (r) {
+    if (lc.ditutup) return;
+    lc.isi.innerHTML = r.daftar.length ? '<div class="daftar">' + r.daftar.map(function (x) {
+      return '<div><div class="isi"><b>' + esc(x.jadwal) + '</b><small>' + (x.mulai ? 'Mulai ' + tglIndo(x.mulai, true) : 'Sejak awal') + (x.bergilir ? ' · bergilir tiap minggu' : '') + (x.oleh ? ' · oleh ' + esc(x.oleh) : '') + (x.catatan && x.mulai ? '<br>' + esc(x.catatan) : '') + '</small></div>' + lencana(x.status) +
+        (x.bisaHapus && boleh ? '<button class="btn btn-ikon btn-hantu" data-aksi="hapus" data-id="' + x.id + '" aria-label="Hapus rencana mulai ' + tglIndo(x.mulai) + '">' + ikon('trash-2') + '</button>' : '') + '</div>'; }).join('') + '</div>'
+      : kosong('calendar-clock', 'Belum pernah berubah', 'Jadwal karyawan ini masih jadwal awalnya.');
+  }, function (e) { lc.isi.innerHTML = kosong('alert-circle', 'Gagal memuat', pesanGalat(e)); });
+}
 function formJadwal(j) {
   j = j || { hari_kerja: [1, 2, 3, 4, 5], toleransi: 10, warna: '#1F4E8C', jam_masuk: '08:00', jam_pulang: '17:00' };
   Modal.buka({ judul: j.id ? 'Ubah shift' : 'Tambah shift', isi: '<form id="f-jad"><div class="bidang"><label class="wajib">Nama shift</label><input class="input" name="nama" value="' + esc(j.nama || '') + '" placeholder="mis. Reguler, Shift Pagi"></div>' +
     '<div class="kisi-3"><div class="bidang"><label class="wajib">Jam masuk</label><input class="input" type="time" name="jam_masuk" value="' + j.jam_masuk + '"></div><div class="bidang"><label class="wajib">Jam pulang</label><input class="input" type="time" name="jam_pulang" value="' + j.jam_pulang + '"></div><div class="bidang"><label>Toleransi (menit)</label><input class="input" type="number" min="0" max="180" name="toleransi" value="' + j.toleransi + '"></div></div>' +
     '<div class="bidang"><label class="wajib">Hari kerja</label><div class="hari-pilih">' + ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(function (x, i) { return '<label><input type="checkbox" name="hari_kerja" data-multi="1" value="' + (i + 1) + '" ' + (j.hari_kerja.indexOf(i + 1) > -1 ? 'checked' : '') + '><span>' + x + '</span></label>'; }).join('') + '</div></div>' +
-    '<div class="bidang"><label>Warna penanda</label><input type="color" class="isian-warna" name="warna" value="' + j.warna + '"></div><p class="redup kecil">Jam pulang lebih awal dari jam masuk = shift lintas tengah malam (tanggal mengikuti jam masuk).</p></form>',
+    '<div class="bidang"><label>Warna penanda</label><input type="color" class="isian-warna" name="warna" value="' + j.warna + '"></div><p class="redup kecil">Jam pulang lebih awal dari jam masuk = shift lintas tengah malam (tanggal mengikuti jam masuk).</p>' + (j.id ? '<div class="info-kotak" style="margin:4px 0 12px">' + ikon('info') + '<span>Perubahan jam dan hari kerja berlaku mulai hari ini. Hari yang sudah lewat tetap dinilai dengan jam lama.</span></div><label class="centang"><input type="checkbox" name="berlakuSemua"><span>Ini perbaikan salah ketik: terapkan juga ke hari yang sudah lewat</span></label>' : '') + '</form>',
     kaki: (j.id ? '<button class="btn btn-hantu" data-aksi="hapus" style="margin-right:auto">' + ikon('trash-2') + 'Hapus</button>' : '') + '<button class="btn btn-garis" data-tutup>Batal</button><button class="btn btn-primer" data-aksi="simpan">Simpan</button>',
     aksi: { simpan: function (b, e, api) { var f = $('#f-jad', api.el), v = bacaForm(f); v.id = j.id; v.hari_kerja = (v.hari_kerja || []).map(Number); sibuk(b, T('jadwal.simpan', v)).then(function () { api.tutup(); Toast.sukses('Shift disimpan.'); Router.muatUlang(); }, function (er) { tampilGalat(f, er); }); },
       hapus: function (b, e, api) { T('jadwal.hapus', { id: j.id }).then(function () { api.tutup(); Toast.sukses('Shift dihapus.'); Router.muatUlang(); }, function (er) { Toast.galat(pesanGalat(er)); }); } } });
@@ -572,7 +678,7 @@ Router.daftar('perangkat', {
    LAPORAN
    ============================================================ */
 var JENIS_LAP = [['harian', 'Absensi Harian', 'calendar'], ['mingguan', 'Absensi Mingguan', 'calendar-range'], ['bulanan', 'Absensi Bulanan', 'calendar-days'], ['periode', 'Periode Tertentu', 'calendar-search'], ['karyawan', 'Per Karyawan', 'user-round'],
-  ['departemen', 'Per Departemen', 'building-2'], ['keterlambatan', 'Keterlambatan', 'clock'], ['lembur', 'Lembur', 'timer'], ['izincuti', 'Izin & Cuti', 'palmtree'], ['kecurigaan', 'Aktivitas Mencurigakan', 'shield-alert']];
+  ['departemen', 'Per Departemen', 'building-2'], ['keterlambatan', 'Keterlambatan', 'clock'], ['lembur', 'Lembur', 'timer'], ['izincuti', 'Izin & Cuti', 'palmtree'], ['saldocuti', 'Saldo Cuti Tahunan', 'list-checks'], ['koreksi', 'Koreksi Absen', 'history'], ['kontrak', 'Kontrak Karyawan', 'file-text'], ['kecurigaan', 'Aktivitas Mencurigakan', 'shield-alert']];
 Router.daftar('laporan', {
   judul: 'Laporan', kerangka: 'tabel', tanpaPrefetch: true,
   muat: function (q) { var p = laporanParam(q); return p.siap ? [['laporan.data', p.p], ['ref.data', {}]] : [['ref.data', {}]]; },
@@ -584,7 +690,9 @@ Router.daftar('laporan', {
       var bidangTgl = jenis === 'harian' ? '<div class="bidang"><label>Tanggal</label><input class="input" type="date" name="dari" value="' + (q.dari || hariIni) + '"></div>'
         : jenis === 'mingguan' ? '<div class="bidang"><label>Minggu yang memuat tanggal</label><input class="input" type="date" name="dari" value="' + (q.dari || hariIni) + '"></div>'
         : jenis === 'bulanan' ? '<div class="bidang"><label>Bulan</label><input class="input" type="month" name="bulan" value="' + (q.dari || hariIni).slice(0, 7) + '"></div>'
-        : '<div class="kisi-2"><div class="bidang"><label>Dari</label><input class="input" type="date" name="dari" value="' + (q.dari || hariIni.slice(0, 8) + '01') + '"></div><div class="bidang"><label>Sampai</label><input class="input" type="date" name="sampai" value="' + (q.sampai || hariIni) + '"></div></div>';
+        : jenis === 'saldocuti' ? '<div class="bidang"><label>Tahun</label><input class="input" type="number" min="2020" max="2100" name="tahun" value="' + (q.dari || hariIni).slice(0, 4) + '"></div>'
+        : jenis === 'kontrak' ? ''
+        : '<div class="bidang"><label>Dari</label><input class="input" type="date" name="dari" value="' + (q.dari || hariIni.slice(0, 8) + '01') + '"></div><div class="bidang"><label>Sampai</label><input class="input" type="date" name="sampai" value="' + (q.sampai || hariIni) + '"></div>';
       ctx.el.innerHTML = '<div class="kepala-hal"><div><h1>Laporan</h1><p>Pilih jenis laporan, atur filter, lalu unduh Excel, PDF, atau CSV</p></div></div><div class="kisi" style="grid-template-columns:minmax(220px,260px) minmax(0,1fr)" id="lap-kisi">' +
         '<aside class="kartu" style="align-self:start"><div class="daftar">' + JENIS_LAP.map(function (j) { return '<a href="#/laporan?jenis=' + j[0] + '"' + (jenis === j[0] ? ' aria-current="page"' : '') + ' style="color:' + (jenis === j[0] ? 'var(--emas-teks)' : 'var(--teks-2)') + ';font-weight:' + (jenis === j[0] ? 700 : 500) + ';background:' + (jenis === j[0] ? 'var(--emas-tint)' : 'transparent') + '">' + ikon(j[2]) + '<span class="isi">' + j[1] + '</span></a>'; }).join('') + '</div></aside>' +
         '<div class="tumpuk"><section class="kartu kartu-isi"><form id="f-lap"><div class="kisi k3" style="gap:0 16px">' + bidangTgl +
@@ -595,14 +703,14 @@ Router.daftar('laporan', {
         (jenis === 'kecurigaan' ? '<div class="bidang"><label>Tingkat</label><select class="select" name="tingkat">' + opsiSelect([{ id: 'tinggi', nama: 'Tinggi' }, { id: 'sedang', nama: 'Sedang' }, { id: 'rendah', nama: 'Rendah' }], q.tingkat, 'Semua') + '</select></div>' : '') +
         '</div><div class="grup-btn"><button class="btn btn-primer">' + ikon('play') + 'Tampilkan laporan</button></div></form></section>' +
         (lap ? '<section class="kartu"><div class="kartu-kepala"><div><h2>' + esc(lap.judul) + '</h2><div class="redup kecil">' + esc(lap.periode) + ' · ' + lap.baris.length + ' baris</div></div>' + Ekspor.tombol() + '</div>' +
-          '<div class="kartu-isi" style="padding-bottom:0"><div class="baris baris-wrap">' + Object.keys(lap.ringkas || {}).map(function (k) { return '<div class="kartu kpi" style="flex:1;min-width:140px;box-shadow:none"><div class="atas">' + esc(k) + '</div><div class="nilai" style="font-size:22px">' + esc(lap.ringkas[k]) + '</div></div>'; }).join('') + '</div></div><div id="w-lap"></div></section>'
+          '<div class="kartu-isi" style="padding-bottom:0"><div class="baris baris-wrap">' + Object.keys(lap.ringkas || {}).map(function (k) { return '<div class="kartu kpi" style="flex:1;min-width:140px;box-shadow:none"><div class="atas">' + esc(k) + '</div><div class="nilai" style="font-size:22px">' + (typeof lap.ringkas[k] === 'number' ? angka(lap.ringkas[k], 2) : esc(lap.ringkas[k])) + '</div></div>'; }).join('') + '</div>' + (lap.catatan ? '<p class="redup kecil" style="margin:12px 0 0;max-width:80ch">' + esc(lap.catatan) + '</p>' : '') + '</div><div id="w-lap"></div></section>'
           : '<section class="kartu">' + kosong('file-bar-chart', 'Atur filter lalu tampilkan', jenis === 'karyawan' ? 'Pilih karyawan terlebih dahulu.' : 'Laporan akan muncul di sini dan dapat diunduh.') + '</section>') + '</div></div>';
-      if (window.innerWidth < 900) $('#lap-kisi', ctx.el).style.gridTemplateColumns = '1fr';
+      if (window.innerWidth < 900) $('#lap-kisi', ctx.el).style.gridTemplateColumns = 'minmax(0,1fr)';
       if (lap) { var tb = Tabel({ data: lap.baris.map(function (b, i) { b._i = i; return b; }), kunci: '_i', st: ctx.st, cari: function (b) { return lap.kolom.map(function (k) { return b[k[0]]; }).join(' '); }, perHalaman: 50,
-        kolom: lap.kolom.map(function (k) { return { k: k[0], label: k[1], angka: k[2] === 'angka', render: k[2] === 'tgl' ? function (b) { return tglIndo(b[k[0]]); } : k[0] === 'status' ? function (b) { var s = String(b.status).toLowerCase().split(' ')[0]; return STATUS_UI[s] ? lencana(s, b.status) : esc(b.status); } : null }; }) });
+        kolom: lap.kolom.map(function (k) { return { k: k[0], label: k[1], angka: k[2] === 'angka', render: k[2] === 'tgl' ? function (b) { return tglIndo(b[k[0]]); } : k[0] === 'status' ? function (b) { var s = String(b.status).toLowerCase().split(' ')[0]; return STATUS_UI[s] ? lencana(s, b.status) : esc(b.status); } : k[2] === 'angka' ? function (b) { var v = b[k[0]]; return v === '' || v === null || v === undefined ? '' : isFinite(v) ? angka(v, 2) : esc(v); } : null }; }) });
         $('#w-lap', ctx.el).appendChild(tb.el); }
       $('#f-lap', ctx.el).addEventListener('submit', function (e) {
-        e.preventDefault(); var v = bacaForm(e.target); if (v.bulan) { v.dari = v.bulan + '-01'; delete v.bulan; }
+        e.preventDefault(); var v = bacaForm(e.target); if (v.bulan) { v.dari = v.bulan + '-01'; delete v.bulan; } if (v.tahun) { v.dari = v.tahun + '-01-01'; delete v.tahun; }
         if (jenis === 'karyawan' && !v.id_karyawan) return tampilGalat(e.target, { message: 'Pilih karyawan.', fields: { id_karyawan: 'Wajib dipilih.' } });
         var qs = Object.keys(v).filter(function (k) { return v[k]; }).map(function (k) { return k + '=' + encodeURIComponent(v[k]); }).join('&');
         Router.ke('#/laporan?jenis=' + jenis + '&go=1&' + qs);
@@ -791,10 +899,13 @@ Router.daftar('pengumuman', {
    ============================================================ */
 var LABEL_SET = { NAMA_PERUSAHAAN: 'Nama perusahaan', WAJAH_AMBANG: 'Ambang kecocokan wajah', WAJAH_AMBANG_TANDAI: 'Ambang tandai wajah', GPS_AKURASI_MAKS: 'Akurasi GPS maksimum (m)', JAM_SELISIH_MAKS: 'Toleransi selisih jam HP (detik)',
   BUKA_SEBELUM_MENIT: 'Absen dibuka sebelum jam masuk (menit)', PERANGKAT_WAJIB_SETUJU: 'Perangkat pertama wajib disetujui', ABSEN_SEMUA_CABANG: 'Boleh absen di semua cabang', SKOR_TANDAI: 'Skor risiko untuk ditandai',
-  OWNER_AMBANG_CUTI_HARI: 'Cuti > (hari) perlu Owner', OWNER_AMBANG_LEMBUR_JAM: 'Lembur > (jam) perlu Owner', JATAH_CUTI_TAHUNAN: 'Jatah cuti tahunan (hari)', RETENSI_FOTO_BULAN: 'Retensi foto bukti (bulan)', BACKUP_SIMPAN: 'Jumlah salinan backup',
+  OWNER_AMBANG_CUTI_HARI: 'Cuti > (hari) perlu Owner', OWNER_AMBANG_LEMBUR_JAM: 'Lembur > (jam) perlu Owner', JATAH_CUTI_TAHUNAN: 'Jatah cuti tahunan (hari)', CUTI_BAWA_MAKS: 'Sisa cuti yang boleh dibawa (hari)', CUTI_BAWA_SAMPAI: 'Sisa cuti dipakai paling lambat', SAKIT_LAMPIRAN_HARI: 'Surat dokter wajib mulai (hari)',
+  LEMBUR_MAKS_HARI: 'Batas lembur per hari (jam)', LEMBUR_MAKS_MINGGU: 'Batas lembur per minggu (jam)', LEMBUR_LIBUR_DIBATASI: 'Lembur hari libur ikut dibatasi', KOREKSI_MAKS_HARI: 'Koreksi absen paling lama (hari ke belakang)', KOREKSI_MAKS_BULAN: 'Koreksi absen per bulan (kali)',
+  KONTRAK_INGAT_HARI: 'Pengingat kontrak berakhir (hari sebelumnya)', RETENSI_FOTO_BULAN: 'Retensi foto bukti (bulan)', BACKUP_SIMPAN: 'Jumlah salinan backup',
   JAM_PENGINGAT: 'Jam pengingat otomatis', APP_URL: 'Alamat aplikasi (untuk tautan pesan)', KEEP_WARM: 'Hangatkan cache tiap menit' };
 var GRUP_SET = [['Umum', ['NAMA_PERUSAHAAN', 'APP_URL']], ['Lokasi & waktu', ['GPS_AKURASI_MAKS', 'ABSEN_SEMUA_CABANG', 'JAM_SELISIH_MAKS', 'BUKA_SEBELUM_MENIT']], ['Verifikasi wajah & risiko', ['WAJAH_AMBANG', 'WAJAH_AMBANG_TANDAI', 'SKOR_TANDAI', 'PERANGKAT_WAJIB_SETUJU']],
-  ['Cuti & persetujuan', ['JATAH_CUTI_TAHUNAN', 'OWNER_AMBANG_CUTI_HARI', 'OWNER_AMBANG_LEMBUR_JAM']], ['Data & sistem', ['RETENSI_FOTO_BULAN', 'BACKUP_SIMPAN', 'JAM_PENGINGAT', 'KEEP_WARM']]];
+  ['Cuti tahunan & izin', ['JATAH_CUTI_TAHUNAN', 'CUTI_BAWA_MAKS', 'CUTI_BAWA_SAMPAI', 'SAKIT_LAMPIRAN_HARI']], ['Lembur', ['LEMBUR_MAKS_HARI', 'LEMBUR_MAKS_MINGGU', 'LEMBUR_LIBUR_DIBATASI']],
+  ['Koreksi absen & kontrak', ['KOREKSI_MAKS_HARI', 'KOREKSI_MAKS_BULAN', 'KONTRAK_INGAT_HARI']], ['Persetujuan Owner', ['OWNER_AMBANG_CUTI_HARI', 'OWNER_AMBANG_LEMBUR_JAM']], ['Data & sistem', ['RETENSI_FOTO_BULAN', 'BACKUP_SIMPAN', 'JAM_PENGINGAT', 'KEEP_WARM']]];
 Router.daftar('pengaturan', {
   judul: 'Pengaturan', kerangka: 'kartu',
   muat: function () { return [['set.get', {}], ['notif.get', {}]]; },
@@ -806,7 +917,9 @@ Router.daftar('pengaturan', {
       var bidang = function (k) { var x = v[k], ya = /^(ya|tidak|on|off)$/.test(x.nilai);
         return '<div class="bidang"><label>' + esc(LABEL_SET[k] || k) + '</label>' + (ya ? '<select class="select" name="' + k + '" ' + (sa ? '' : 'disabled') + '>' + (k === 'KEEP_WARM' ? opsiSelect([{ id: 'on', nama: 'Aktif' }, { id: 'off', nama: 'Mati' }], x.nilai) : opsiSelect([{ id: 'ya', nama: 'Ya' }, { id: 'tidak', nama: 'Tidak' }], x.nilai)) + '</select>'
           : '<input class="input" name="' + k + '" value="' + esc(x.nilai) + '" ' + (sa ? '' : 'disabled') + (k === 'JAM_PENGINGAT' ? ' type="time"' : '') + '>') + '<div class="bantu">' + esc(x.ket) + '</div></div>'; };
-      if (st.tab === 'kebijakan') isi = '<form id="f-set">' + GRUP_SET.map(function (g) { return '<section class="kartu kartu-isi" style="margin-bottom:16px"><h2 style="margin-bottom:14px">' + g[0] + '</h2><div class="kisi-2">' + g[1].map(bidang).join('') + '</div></section>'; }).join('') +
+      if (st.tab === 'kebijakan') isi = '<form id="f-set" novalidate>' + GRUP_SET.map(function (g) { return '<section class="kartu kartu-isi" style="margin-bottom:16px"><h2 style="margin-bottom:14px">' + g[0] + '</h2><div class="kisi-2">' + g[1].map(bidang).join('') + '</div></section>'; }).join('') +
+        '<section class="kartu kartu-isi" style="margin-bottom:16px"><h2 style="margin-bottom:6px">Jatah cuti khusus</h2><p class="redup kecil" style="margin-bottom:14px">Boleh lebih besar dari undang-undang, tidak boleh lebih kecil. Cuti ini tidak mengurangi cuti tahunan. Melahirkan (3 bulan, bisa ditambah 3 bulan) mengikuti UU dan tidak diatur di sini.</p><div class="kisi-2">' +
+        (s.cutiKhusus || []).map(function (c) { return '<div class="bidang"><label>' + esc(c.id) + ' (hari' + (c.satuan === 'kalender' ? ' kalender' : ' kerja') + ')</label><input class="input" type="number" min="' + (c.hukum || 1) + '" max="180" data-ck="' + esc(c.id) + '" name="CK ' + esc(c.id) + '" value="' + c.nilai + '" ' + (sa ? '' : 'disabled') + '><div class="bantu">' + (c.hukum ? 'Menurut UU: ' + c.hukum + ' hari' : '') + (c.dasar ? ' (' + esc(c.dasar) + ')' : '') + (c.catatan ? '. ' + esc(c.catatan) : '') + '</div></div>'; }).join('') + '</div><input type="hidden" name="CUTI_KHUSUS"></section>' +
         (sa ? '<div class="grup-btn" style="justify-content:flex-end"><button class="btn btn-primer" data-sibuk="Menyimpan…">' + ikon('check') + 'Simpan perubahan</button></div>' : '<p class="redup">Hanya Super Admin yang dapat mengubah pengaturan.</p>') + '</form>';
       if (st.tab === 'notifikasi') isi = '<form id="f-notif"><section class="kartu kartu-isi" style="margin-bottom:16px"><h2 style="margin-bottom:14px">Saklar utama</h2>' +
         '<label class="baris-antara" style="margin-bottom:12px"><span><b>WhatsApp (Fonnte)</b><br><span class="redup kecil">Token: ' + (n.token.ada ? esc(n.token.samar) : 'belum diisi') + '</span></span><span class="saklar"><input type="checkbox" name="wa_aktif" ' + (n.wa_aktif ? 'checked' : '') + ' ' + (sa ? '' : 'disabled') + '><span></span></span></label>' +
@@ -826,7 +939,8 @@ Router.daftar('pengaturan', {
         '<section class="kartu"><div class="kartu-kepala"><h2>Backup spreadsheet</h2>' + (sa ? '<button class="btn btn-kecil btn-primer" data-aksi="backup">' + ikon('database-backup') + 'Backup sekarang</button>' : '') + '</div><div class="daftar">' + (s.info.backup.length ? s.info.backup.slice(0, 10).map(function (b) { return '<div><span class="avatar">' + ikon('file-spreadsheet', 'ik-k') + '</span><div class="isi"><b>' + esc(b.nama) + '</b><small>' + esc(b.waktu) + '</small></div>' + (b.url ? '<a class="btn btn-kecil btn-hantu" href="' + esc(b.url) + '" target="_blank" rel="noopener">' + ikon('external-link', 'ik-k') + '</a>' : '') + '</div>'; }).join('') : '<div class="redup">Belum ada backup. Backup otomatis berjalan tiap hari pukul 01:00.</div>') + '</div></section></div>';
       ctx.el.innerHTML = '<div class="kepala-hal"><div><h1>Pengaturan</h1><p>Kebijakan absensi, notifikasi, dan sistem</p></div></div><div class="tab-garis">' + [['kebijakan', 'Kebijakan absensi', 'sliders-horizontal'], ['notifikasi', 'Notifikasi WA & Email', 'bell'], ['sistem', 'Sistem & backup', 'server']].map(function (t) { return '<button data-aksi="tab" data-v="' + t[0] + '" class="' + (st.tab === t[0] ? 'aktif' : '') + '">' + ikon(t[2], 'ik-k') + t[1] + '</button>'; }).join('') + '</div>' + isi;
       var tplUbah = {};
-      var fs = $('#f-set', ctx.el); if (fs) fs.addEventListener('submit', function (e) { e.preventDefault(); sibuk($('button.btn-primer', fs), T('set.simpan', { nilai: bacaForm(fs) })).then(function () { Toast.sukses('Pengaturan disimpan.'); Sesi.segarkanBoot(); Router.muatUlang(); }, function (er) { tampilGalat(fs, er); }); });
+      var fs = $('#f-set', ctx.el); if (fs) fs.addEventListener('submit', function (e) { e.preventDefault(); var nl = bacaForm(fs), ck = {}, kurang = {}; $$('[data-ck]', fs).forEach(function (el) { ck[el.dataset.ck] = el.value; delete nl[el.name]; if (!(+el.value >= +el.min)) kurang[el.name] = 'Minimal ' + el.min + ' hari.'; });
+        if (Object.keys(kurang).length) return tampilGalat(fs, { message: 'Jatah cuti khusus tidak boleh di bawah undang-undang.', fields: kurang }); nl.CUTI_KHUSUS = ck; sibuk($('button.btn-primer', fs), T('set.simpan', { nilai: nl })).then(function () { Toast.sukses('Pengaturan disimpan.'); Sesi.segarkanBoot(); Router.muatUlang(); }, function (er) { tampilGalat(fs, er); }); });
       var fn = $('#f-notif', ctx.el); if (fn) fn.addEventListener('submit', function (e) {
         e.preventDefault(); var v = bacaForm(fn);
         v.kejadian = n.kejadian.map(function (k) { var t = tplUbah[k.id] || {}; return { id: k.id, wa: $('[data-ev="' + k.id + '"][data-k=wa]', fn).checked, email: $('[data-ev="' + k.id + '"][data-k=email]', fn).checked, pesan: t.pesan !== undefined ? t.pesan : k.pesan, subjek: t.subjek !== undefined ? t.subjek : k.subjek }; });

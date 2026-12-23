@@ -7,7 +7,7 @@
 'use strict';
 var CFG = window.CONFIG || {};
 var MODE_DEMO = !CFG.GAS_API_URL || /^demo$/i.test(CFG.GAS_API_URL);
-var VERSI_APP = '1.0.1';
+var VERSI_APP = '1.1.0';
 
 /* ---------- Utilitas ---------- */
 function $(s, el) { return (el || document).querySelector(s); }
@@ -49,6 +49,7 @@ var STATUS_UI = {
   disetujui: ['l-valid', 'Disetujui', 'check'], dibatalkan: ['l-netral', 'Dibatalkan', 'ban'], aktif: ['l-valid', 'Aktif', 'check'], nonaktif: ['l-netral', 'Nonaktif', 'ban'],
   diblokir: ['l-tolak', 'Diblokir', 'ban'], diganti: ['l-netral', 'Diganti', 'repeat'], dilepas: ['l-netral', 'Dilepas', 'ban'], baru: ['l-tandai', 'Baru', 'flag'], diterima: ['l-valid', 'Diterima', 'check'],
   minta_ulang: ['l-info', 'Minta ulang', 'rotate-ccw'], tinggi: ['l-tolak', 'Tinggi', 'alert-triangle'], sedang: ['l-tandai', 'Sedang', 'alert-triangle'], rendah: ['l-telat', 'Rendah', 'alert-triangle'],
+  dikoreksi: ['l-info', 'Dikoreksi', 'pencil'], berlaku: ['l-valid', 'Berlaku', 'check'], rencana: ['l-info', 'Rencana', 'calendar-clock'], lewat: ['l-netral', 'Lewat', 'history'],
   boleh_ulang: ['l-info', 'Boleh daftar ulang', 'rotate-ccw'], dihapus: ['l-netral', 'Dihapus', 'trash-2'], belum_wajah: ['l-netral', 'Belum daftar', 'scan-face']
 };
 function lencana(st, teks) { var u = STATUS_UI[st] || ['l-netral', st || '-', 'circle']; return '<span class="lencana ' + u[0] + '">' + ikon(u[2]) + esc(teks || u[1]) + '</span>'; }
@@ -156,7 +157,7 @@ function sibuk(btn, janji) {
    ============================================================ */
 var BACA = {};
 function aksiBaca(daftar) { daftar.split(/\s+/).forEach(function (a) { if (a) BACA[a] = 1; }); }
-aksiBaca('auth.boot badge.data beranda.data absen.mulai absen.riwayat absen.foto jadwal.saya profil.data pengajuan.saya pengajuan.lampiran persetujuan.list dash.data monitor.list monitor.detail ' +
+aksiBaca('cuti.saldo jadwal.riwayat auth.boot badge.data beranda.data absen.mulai absen.riwayat absen.foto jadwal.saya profil.data pengajuan.saya pengajuan.lampiran persetujuan.list dash.data monitor.list monitor.detail ' +
   'curiga.list karyawan.list org.list jadwal.list perangkat.list ref.data laporan.data scan.index scan.report blast.list set.get notif.get audit.list akses.get migrasi.pindai');
 function ApiError(code, message, fields, reason) { this.code = code || 'SERVER'; this.message = message || 'Terjadi kesalahan.'; this.fields = fields || null; this.reason = reason || ''; }
 ApiError.prototype = Object.create(Error.prototype);
@@ -374,7 +375,7 @@ var Router = {
     var u = this.urai(), id = u.id, self = this;
     if (!Sesi.token) { if (id !== 'login') { location.replace('#/login'); return; } return Login.tampil(); }
     if (id === 'login' || !id) { location.replace('#/' + halamanAwal()); return; }
-    if (Sesi.me && Sesi.me.wajib_ganti_sandi && id !== 'ganti-sandi') { location.replace('#/ganti-sandi'); return; }
+    if (Sesi.me && Sesi.me.wajib_ganti_sandi && id !== 'ganti-sandi') { if (this.kini === 'ganti-sandi') Toast.info('Ganti kata sandi awal dulu. Setelah tersimpan, semua menu terbuka.'); location.replace('#/ganti-sandi'); return; }
     if (!this.boleh(id)) { Toast.peringatan('Menu tidak tersedia untuk akun Anda.'); location.replace('#/' + halamanAwal()); return; }
     var def = Halaman[id];
     if (!def && HAL_ADMIN.indexOf(id) > -1) { Shell.pastikan(); Muat.mulai(); muatSkrip('js/admin.js').then(function () { Muat.selesai(); self.tampilkan(opsi); }, function (e) { Muat.selesai(); Toast.galat(pesanGalat(e)); }); return; }
@@ -516,6 +517,16 @@ var Shell = {
   gambarMenu: function () {
     if (!this.terpasang || !Sesi.boot) return;
     var b = Sesi.boot, me = b.me, menu = b.menu, badge = b.badge || {}, html = '';
+    // Sandi awal belum diganti: menu belum bisa dipakai, jadi jangan ditampilkan sebagai tautan yang tidak berfungsi.
+    var wajibSandi = !!((Sesi.me && Sesi.me.wajib_ganti_sandi) || me.wajib_ganti_sandi);
+    $('#app').classList.toggle('mode-sandi', wajibSandi);
+    if (wajibSandi) {
+      $('#nav-samping').innerHTML = '<p class="catatan-sandi">Menu akan muncul setelah kata sandi awal diganti.</p><div class="grup">Akun</div><button type="button" class="menu" data-keluar>' + ikon('log-out') + '<span class="teks-menu">Keluar</span></button>';
+      $('#nav-samping [data-keluar]').onclick = function (e) { e.preventDefault(); Sesi.keluar(); };
+      $('#bawahnav').innerHTML = '';
+      $('#nama-kaki').textContent = me.nama; $('#peran-kaki').textContent = me.labelPeran || ''; $('#av-kaki').textContent = inisial(me.nama); $('#av-top').textContent = inisial(me.nama);
+      return;
+    }
     GRUP_UI.forEach(function (g) {
       var isi = g[2].filter(function (m) { return menu.indexOf(m) > -1; });
       if (!isi.length || (g[0] === 'saya' && !me.admin)) { if (g[0] === 'saya' && !me.admin) isi = g[2]; else return; }

@@ -1,6 +1,6 @@
-# Panduan Instalasi Smart Attendance v1.0.1
+# Panduan Instalasi Smart Attendance v1.1.0
 
-Sistem absensi online dan manajemen karyawan untuk HP dan laptop. Absensi memakai verifikasi wajah, tantangan liveness, dan GPS. Ada dashboard HRD/Owner, pengajuan izin/cuti/lembur, laporan XLSX/PDF/CSV, hak akses per peran, audit log, scan QR petugas, dan notifikasi WhatsApp/email.
+Sistem absensi online dan manajemen karyawan untuk HP dan laptop. Absensi memakai verifikasi wajah, tantangan liveness, dan GPS. Ada dashboard HRD/Owner, pengajuan izin/cuti/lembur dan koreksi absen, laporan XLSX/PDF/CSV, hak akses per peran, audit log, scan QR petugas, dan notifikasi WhatsApp/email.
 
 Panduan ini ditulis untuk orang yang belum pernah memakai Apps Script maupun Git. Kerjakan berurutan, dari atas ke bawah. Total waktunya kira-kira **60–90 menit**.
 
@@ -11,7 +11,7 @@ Panduan ini ditulis untuk orang yang belum pernah memakai Apps Script maupun Git
 | Berkas | Isi | Dipakai di |
 |---|---|---|
 | `appsscript.json` + 15 berkas `.gs` (diberikan satu per satu) | Backend: server API, database, keamanan | Google Apps Script (Tahap A) |
-| `smart-attendance-v1.0.1.zip` | Frontend: tampilan aplikasi (PWA) | GitHub Pages (Tahap B) |
+| `smart-attendance-v1.1.0.zip` | Frontend: tampilan aplikasi (PWA) | GitHub Pages (Tahap B) |
 | `PANDUAN-INSTALASI.md` | Dokumen ini (salinannya juga ada di dalam ZIP) | Dibaca lebih dulu |
 
 Yang Anda perlukan:
@@ -62,7 +62,7 @@ Urutan yang disarankan (urutan sebenarnya bebas, karena semua berkas dibaca bers
 | 7 | `05_Auth.gs` | Login dan boot aplikasi |
 | 8 | `06_Absensi.gs` | Absensi: GPS, wajah, liveness, skor risiko |
 | 9 | `07_Wajah.gs` | Pendaftaran wajah (dengan persetujuan UU PDP) |
-| 10 | `08_Pengajuan.gs` | Izin, cuti, lembur, persetujuan bertahap |
+| 10 | `08_Pengajuan.gs` | Izin, cuti, lembur, koreksi absen, persetujuan |
 | 11 | `09_Admin.gs` | Dashboard, monitoring, karyawan, organisasi |
 | 12 | `10_Laporan.gs` | Data laporan |
 | 13 | `11_ScanQR.gs` | Pos scan QR petugas |
@@ -84,7 +84,7 @@ Pastikan tidak ada titik oranye (tanda belum disimpan) di nama berkas mana pun.
 2. Di toolbar atas, pada pilihan fungsi (di sebelah **▷ Jalankan**), pilih **setupAppEnvironment**.
 3. Klik **▷ Jalankan**. Saat muncul **Otorisasi diperlukan**, klik **Tinjau izin** dan pilih akun Anda.
 4. Google menampilkan **Google belum memverifikasi aplikasi ini**. Ini wajar untuk aplikasi buatan sendiri. Klik **Lanjutan** → **Buka Smart Attendance Backend (tidak aman)** → **Izinkan**.
-5. Tunggu sampai **Log eksekusi** menulis `✅ SETUP SELESAI: Smart Attendance 1.0.1`.
+5. Tunggu sampai **Log eksekusi** menulis `✅ SETUP SELESAI: Smart Attendance 1.1.0`.
 
 Setup ini otomatis membuat:
 - Folder Drive **📁 Smart Attendance** dengan subfolder `Bukti_Absensi`, `Referensi_Wajah`, `Lampiran_Pengajuan`, dan `Backup`.
@@ -110,7 +110,7 @@ Log eksekusi menampilkan:
 1. Klik **Deploy** (kanan atas) → **Deployment baru**.
 2. Klik ikon roda gigi di samping **Pilih jenis** → **Aplikasi web**.
 3. Isi kolomnya:
-   - **Deskripsi**: `v1.0.1`
+   - **Deskripsi**: `v1.1.0`
    - **Jalankan sebagai**: **Saya**
    - **Yang memiliki akses**: **Siapa saja**
 4. Klik **Deploy**, lalu salin **URL Aplikasi web** (berakhiran `/exec`).
@@ -121,7 +121,7 @@ Log eksekusi menampilkan:
 Buka URL `/exec` di tab baru. Tes berhasil bila muncul teks yang diawali:
 
 ```
-{"ok":true,"data":{"app":"Smart Attendance","versi":"1.0.1"
+{"ok":true,"data":{"app":"Smart Attendance","versi":"1.1.0"
 ```
 
 ---
@@ -135,12 +135,12 @@ Buka URL `/exec` di tab baru. Tes berhasil bila muncul teks yang diawali:
 > - **Branch** adalah cabang versi proyek; yang dipakai di sini bernama `main`.
 
 ### B1. Ekstrak ZIP dan kenali folder kerjanya
-1. Klik kanan `smart-attendance-v1.0.1.zip` → **Extract All / Ekstrak Semua**.
-2. Hasilnya adalah folder **`smart-attendance-v1.0.1`**. Di dalamnya **langsung** ada `index.html`, `sw.js`, `manifest.webmanifest`, serta folder `css`, `js`, `vendor`, `icons`, dan `demo`.
+1. Klik kanan `smart-attendance-v1.1.0.zip` → **Extract All / Ekstrak Semua**.
+2. Hasilnya adalah folder **`smart-attendance-v1.1.0`**. Di dalamnya **langsung** ada `index.html`, `sw.js`, `manifest.webmanifest`, serta folder `css`, `js`, `vendor`, `icons`, dan `demo`.
 
-**Folder `smart-attendance-v1.0.1` inilah folder tempat Anda menjalankan `git init`.** Jangan masuk lebih dalam, dan jangan naik satu level. Berkas backend `.gs` sengaja tidak ada di dalam ZIP.
+**Folder `smart-attendance-v1.1.0` inilah folder tempat Anda menjalankan `git init`.** Jangan masuk lebih dalam, dan jangan naik satu level. Berkas backend `.gs` sengaja tidak ada di dalam ZIP.
 
-> Bila saat mengekstrak Windows membuat dua folder bersarang (`smart-attendance-v1.0.1\smart-attendance-v1.0.1\`), pakai folder **yang di dalamnya langsung terlihat `index.html`**.
+> Bila saat mengekstrak Windows membuat dua folder bersarang (`smart-attendance-v1.1.0\smart-attendance-v1.1.0\`), pakai folder **yang di dalamnya langsung terlihat `index.html`**.
 
 ### B2. Isi alamat server di `js/config.js`
 Buka `js/config.js` dengan Notepad (klik kanan → **Buka dengan** → **Notepad**). Ganti seluruh isinya dengan baris berikut, memakai URL `/exec` dari langkah A6:
@@ -172,7 +172,7 @@ git config --global user.email "email-akun-github@contoh.com"
 5. Klik **Create repository**.
 
 ### B5. Kirim folder ke GitHub
-1. Di File Explorer, buka folder `smart-attendance-v1.0.1`. Klik kolom alamat di atas, ketik `powershell`, lalu tekan Enter.
+1. Di File Explorer, buka folder `smart-attendance-v1.1.0`. Klik kolom alamat di atas, ketik `powershell`, lalu tekan Enter.
 2. **Periksa dulu** dengan perintah berikut. Hasilnya harus menampilkan `index.html`, `css`, dan `js` langsung di daftar:
    ```powershell
    dir
@@ -182,7 +182,7 @@ git config --global user.email "email-akun-github@contoh.com"
    ```bash
    git init
    git add .
-   git commit -m "Smart Attendance v1.0.1"
+   git commit -m "Smart Attendance v1.1.0"
    git branch -M main
    git remote add origin https://github.com/USERNAME/smart-attendance.git
    git push -u origin main
@@ -214,7 +214,7 @@ git commit -m "Keterangan perubahan"
 git push
 ```
 
-Bila Anda mengubah berkas JS/CSS, naikkan juga nilai `VERSI` di `sw.js` (misal dari `'sa-1.0.1'` menjadi `'sa-1.0.2'`). Dengan begitu HP pengguna mengambil versi baru, bukan versi lama dari cache aplikasi.
+Bila Anda mengubah berkas JS/CSS, naikkan juga nilai `VERSI` di `sw.js` (misal dari `'sa-1.1.0'` menjadi `'sa-1.1.1'`). Dengan begitu HP pengguna mengambil versi baru, bukan versi lama dari cache aplikasi.
 
 ---
 
@@ -226,7 +226,7 @@ Bila Anda mengubah berkas JS/CSS, naikkan juga nilai `VERSI` di `sw.js` (misal d
    - akurasi GPS;
    - jam buka absen;
    - ambang persetujuan Owner;
-   - jatah cuti;
+   - jatah cuti, batas lembur, dan koreksi absen (lihat bagian K);
    - masa simpan foto.
 3. **Lokasi kantor.** Buka menu **Departemen & Cabang**. Pada "Kantor Pusat", klik **Atur lokasi**. Klik peta atau geser penanda ke titik pusat kantor, atau tekan **Lokasi saya** bila Anda sedang berada di kantor. Isian **Latitude** dan **Longitude** terisi otomatis. Atur **Radius** (misal 100 m), lalu klik **Simpan**. Tambah cabang lain dengan **Tambah cabang**. Departemen dan hari libur juga diatur di menu ini.
 4. **Shift.** Buka menu **Jadwal Kerja**. Sesuaikan shift Reguler, Pagi, dan Malam. Shift yang melewati tengah malam didukung.
@@ -277,6 +277,27 @@ Kosongkan `GAS_API_URL` di `js/config.js`, atau buka `index.html` lewat server l
 
 Setelah aplikasi online, folder `demo/` boleh dihapus dari repo. Folder itu hanya dimuat saat mode demo aktif.
 
+### Data contoh di aplikasi sungguhan (opsional)
+
+Untuk uji coba atau presentasi sebelum karyawan asli dimasukkan, isi aplikasi dengan data contoh yang tampak seperti dipakai sehari-hari:
+
+1. Di Apps Script, buka `14_Setup.gs`, pilih fungsi **isiDataContoh**, lalu klik **▷ Jalankan**. Prosesnya kurang dari satu menit.
+2. Catat isi **Log eksekusi**: sandi bersama untuk semua akun contoh (hanya tampil sekali) dan empat akun untuk mencoba tiap peran (Owner, HRD, Manager, Karyawan). Akun tersebut bisa masuk dengan NIK atau email.
+3. Buka aplikasi lalu muat ulang (Ctrl+Shift+R).
+
+Yang dibuat:
+- 32 karyawan di Kantor Pusat, Cabang Bandung, dan Cabang Surabaya, dengan 7 departemen dan 3 shift.
+- Absensi 60 hari terakhir sampai jam saat fungsi dijalankan, termasuk yang terlambat, pulang cepat, scan QR oleh petugas, dan kasus mencurigakan (sebagian sudah ditinjau).
+- Pengajuan izin, cuti, lembur, dan koreksi absen (menunggu, disetujui, ditolak), lengkap dengan riwayat persetujuan, saldo cuti, dan rekap lembur.
+- Perangkat dan wajah terdaftar, termasuk 2 HP yang menunggu persetujuan.
+- Shift bergilir, rencana pindah jadwal, dan karyawan kontrak yang segera berakhir.
+- Hari libur nasional (Natal dan Tahun Baru) serta cuti bersama 24 Desember 2026.
+
+Catatan:
+- Akun coba **Karyawan** sengaja belum mendaftarkan HP dan wajah, dan belum absen hari ini. Dengan begitu Anda bisa mencoba seluruh alur absen dengan wajah Anda sendiri.
+- Email contoh memakai domain `example.com`, dan nomor HP contoh dibuat acak. Aplikasi **tidak pernah** mengirim WA atau email ke karyawan contoh, tidak memasukkannya ke pengumuman, dan tidak mengecek nomornya ke Fonnte, karena nomor acak bisa saja milik orang lain.
+- **Sebelum dipakai sungguhan**, jalankan fungsi **hapusDataContoh**. Semua karyawan contoh beserta absensi, pengajuan, perangkat, wajah, kasus, dan scan miliknya akan dihapus. Departemen dan cabang yang dibuat oleh data contoh juga dihapus, kecuali sudah dipakai karyawan asli. Data asli dan hari libur nasional tidak disentuh.
+
 ---
 
 ## G. Pemeliharaan
@@ -289,8 +310,22 @@ Setelah aplikasi online, folder `demo/` boleh dihapus dari repo. Folder itu hany
 | Cek kesehatan sistem | Jalankan `cekKesehatan` dari editor: versi, pemicu aktif, sisa kuota email |
 | Lupa sandi Super Admin | Jalankan `resetSandiSuperAdmin` dari editor |
 | Curiga ada sesi bocor | Jalankan `rotasiSecretSesi`. Semua pengguna harus masuk ulang |
-| Mencoba data contoh | Jalankan `isiDataContoh` (hanya untuk uji; menambah akun dan absensi contoh) |
-| Naik dari versi 1.0.0 ke 1.0.1 | **Backend:** di Apps Script, ganti isi 7 berkas berikut: `00_Config`, `02_Keamanan`, `06_Absensi`, `10_Laporan`, `12_Notifikasi`, `13_Migrasi`, `14_Setup`. Simpan, lalu buat **Versi baru** pada deployment. Data dan Script Properties tidak berubah, jadi `setupAppEnvironment` tidak perlu dijalankan ulang. **Frontend:** timpa isi folder repository dengan isi ZIP 1.0.1, kecuali `js/config.js` (pertahankan URL Anda). Setelah itu jalankan `git add .` → `git commit -m "v1.0.1"` → `git push` |
+| Mencoba data contoh | Jalankan `isiDataContoh`, lalu hapus dengan `hapusDataContoh` sebelum dipakai sungguhan. Lihat bagian F |
+| Naik dari versi 1.0.x ke 1.1.0 | Lihat bagian **G2** di bawah tabel ini |
+
+### G2. Naik dari versi 1.0.x ke 1.1.0
+
+1. **Backup dulu.** Di aplikasi, buka **Pengaturan** → **Sistem & backup** → **Backup sekarang**.
+2. **Backend.** Di Apps Script, ganti isi 11 berkas berikut, lalu simpan: `00_Config`, `01_Inti`, `04_Kode`, `06_Absensi`, `08_Pengajuan`, `09_Admin`, `10_Laporan`, `11_ScanQR`, `12_Notifikasi`, `13_Migrasi`, `14_Setup`. Bila Anda masih memakai 1.0.0 atau 1.0.1, ganti juga `02_Keamanan`.
+3. **Terbitkan.** **Deploy** → **Kelola deployment** → ikon pensil → **Versi: Versi baru** → **Deploy**.
+4. **Frontend.** Timpa isi folder repository dengan isi ZIP 1.1.0, kecuali `js/config.js`. Setelah itu jalankan `git add .` → `git commit -m "v1.1.0"` → `git push`.
+5. **Buka aplikasi** dan muat ulang (Ctrl+Shift+R). Pada permintaan pertama, server menambahkan tab dan kolom baru secara otomatis. Data lama tidak berubah, dan `setupAppEnvironment` tidak perlu dijalankan ulang.
+
+Setelah naik versi, HRD perlu melengkapi data berikut:
+
+- **Karyawan**: isi jenis kelamin, tanggal bergabung, dan status kepegawaian. Pakai saringan **Data belum lengkap** di halaman Karyawan, atau impor CSV dengan kolom `nik, nama, jenis_kelamin, tanggal_masuk, status_kerja, akhir_kontrak`.
+- **Saldo cuti**: buka **Karyawan** → tab **Saldo cuti**, lalu masukkan cuti yang sudah dipakai sebelum aplikasi dipasang.
+- **Hari libur**: tandai cuti bersama dengan jenis **Cuti bersama**, bukan libur resmi.
 
 ---
 
@@ -346,7 +381,7 @@ Kuota bergantung pada jenis akun pemilik:
 | Tampilan tanpa warna/gaya | File diunggah lewat **Upload files** di web GitHub sehingga struktur folder rusak. Selalu kirim lewat terminal (B5) |
 | Aplikasi menampilkan lencana **Demo** padahal ingin tersambung | `js/config.js` masih kosong. Isi `GAS_API_URL` (B2), lalu `git add .` → `git commit -m "isi config"` → `git push` |
 | "Tidak dapat terhubung ke server" / "Respons bukan JSON" | URL harus berakhiran `/exec`, dan deployment harus diatur **Yang memiliki akses: Siapa saja**. Uji URL seperti di A7 |
-| Saat menjalankan setup muncul "… is not defined" | Ada berkas `.gs` yang belum ditempel atau belum disimpan. Cocokkan dengan daftar 16 berkas di A3 |
+| Saat menjalankan setup muncul "… is not defined" atau "Berkas belum lengkap: …" | Ada berkas `.gs` yang isinya belum ditempel atau belum disimpan. Contoh: `ZONA_DEFAULT is not defined` berarti `00_Config.gs` masih berisi kode bawaan `function myFunction() {}`. Buka berkas yang disebut, klik area kode, Ctrl+A, tempel isi dari panduan, Ctrl+S, lalu jalankan setup lagi. Folder dan spreadsheet dari percobaan yang gagal akan dipakai ulang, tidak dibuat ganda |
 | Kamera/GPS tidak bisa dipakai | Situs harus dibuka lewat **https** (centang Enforce HTTPS). Izinkan kamera dan lokasi di setelan situs browser |
 | "Lokasi di luar radius" padahal di kantor | Periksa titik dan radius cabang di **Departemen & Cabang**. Di dalam gedung, akurasi GPS bisa buruk: minta karyawan menyalakan Wi-Fi (meningkatkan akurasi lokasi) dan berdiri dekat jendela, atau perbesar radius secukupnya |
 | "Perangkat belum disetujui" | Karyawan memakai HP lain atau data situs terhapus. HRD menyetujui di **Perangkat & Wajah** |
@@ -354,3 +389,35 @@ Kuota bergantung pada jenis akun pemilik:
 | Notifikasi WA tidak terkirim | Cek saklar WhatsApp dan token Fonnte di **Pengaturan → Notifikasi**, perangkat Fonnte harus tersambung, lalu coba **Kirim uji**. Bagian **Antrean terakhir** di tab yang sama menampilkan pesan yang antre, terkirim, dan gagal |
 | Mengubah kode backend tapi tidak berubah | Buat **Versi baru** pada deployment (lihat Bagian G) |
 | Tampilan masih versi lama | Tekan **Ctrl+Shift+R** di laptop. Di HP, tutup aplikasi lalu buka lagi. Bila Anda mengubah berkas frontend, naikkan `VERSI` di `sw.js` |
+
+---
+
+## K. Aturan kerja yang diterapkan aplikasi
+
+Nilai bawaan mengikuti **UU 27/2026 tentang Pelindungan Ketenagakerjaan** (berlaku sejak 28 Oktober 2026, menggantikan UU 13/2003). Peraturan perusahaan atau PKB boleh lebih baik dari angka ini. Ubah lewat **Pengaturan** → **Kebijakan absensi**. Panduan ini bukan nasihat hukum: minta HRD atau penasihat hukum memeriksanya sebelum dipakai.
+
+| Hal | Aturan bawaan | Dasar |
+|---|---|---|
+| Lembur hari kerja | Paling lama 4 jam per hari dan 18 jam per minggu (Senin sampai Minggu). Karyawan harus menyatakan bersedia | Pasal 116 |
+| Lembur hari libur | Tidak ikut batas 4/18 jam, paling lama 12 jam (5 hari kerja) atau 11 jam (6 hari kerja). Bila perusahaan ingin membatasinya juga, ubah **Lembur hari libur ikut dibatasi** | Pasal 125, PP 35/2021 Pasal 26 |
+| Jam upah lembur | Hari kerja: jam pertama 1,5 kali, berikutnya 2 kali. Hari libur: 2, 3, lalu 4 kali. Laporan Lembur menampilkan jam upah; nominalnya dihitung bagian penggajian (upah pokok + tunjangan tetap, dibagi 173) | Pasal 116, 125 |
+| Cuti tahunan | 12 hari kerja setelah 12 bulan bekerja. Hak penuh diberikan di tahun kalender saat genap 12 bulan, tanpa dihitung sebagian | Pasal 118 ayat (5) |
+| Sisa cuti | Tidak dibawa ke tahun berikutnya, kecuali diatur di Pengaturan (jumlah dan batas tanggalnya) | Kebijakan perusahaan |
+| Cuti bersama | Tidak memotong cuti tahunan | Pasal 118 ayat (6) |
+| Istirahat panjang | 30 hari kalender setelah setiap 5 tahun. Cuti tahunan pada tahun itu menjadi 0 | Pasal 118 |
+| Melahirkan | 3 bulan, bisa ditambah paling lama 3 bulan dengan surat dokter | Pasal 121 |
+| Keguguran, haid | 45 hari kalender dengan surat dokter atau bidan; haid sampai 2 hari | Pasal 120, 121 |
+| Mendampingi istri | Melahirkan 2 hari, sampai 5 hari bila disepakati; keguguran 2 hari | Pasal 124 |
+| Menikah, menikahkan/khitan/baptis anak, duka | 3 hari; 2 hari; 2 hari untuk keluarga inti dan 1 hari untuk anggota serumah | Pasal 149 ayat (4) |
+| Koreksi absen | Karyawan: 7 hari ke belakang, 3 kali per bulan, lewat persetujuan. HRD: 90 hari ke belakang, tercatat di Audit Log | Kebijakan perusahaan |
+| Kontrak (PKWT) | Akhir kontrak wajib diisi, perpanjangan paling banyak 2 kali. HRD diingatkan 30, 14, dan 10 hari sebelumnya. Pemberitahuan tertulis ke karyawan paling lambat 7 hari sebelum berakhir | Pasal 82 |
+
+Yang **tidak** ada di aplikasi: perhitungan gaji, BPJS, uang kompensasi kontrak, dan penilaian kinerja.
+
+### Jadwal dan shift
+- Mengubah jam shift berlaku mulai hari ini. Hari yang sudah lewat tetap dinilai dengan jam lama. Untuk memperbaiki salah ketik, centang pilihan **perbaikan salah ketik**.
+- Memindahkan karyawan ke shift lain: centang namanya di **Jadwal Kerja**, klik **Tetapkan jadwal terpilih**, lalu isi tanggal berlakunya. Shift bergilir tiap minggu diatur di tempat yang sama.
+
+### Data pribadi karyawan
+Aplikasi memproses data wajah, jadi UU 27/2022 tentang Pelindungan Data Pribadi mewajibkan **penilaian dampak** sebelum aplikasi dipakai. Drafnya disediakan sebagai dokumen terpisah: lengkapi, sahkan, dan bagikan pemberitahuan privasinya ke karyawan. PP 33/2026 yang merinci kewajiban ini berlaku mulai 16 Januari 2027.
+

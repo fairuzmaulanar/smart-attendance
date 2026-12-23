@@ -55,3 +55,10 @@ Motif yang diulang di seluruh aplikasi adalah **bidang navy datar dengan aksen e
 - **Ikon Lucide (R-04 / R-37):** arahan Stitch meminta Lucide, sedangkan antislop menyebut gaya Lucide sebagai pola yang perlu alasan. Pada perbaikan audit (22 Des 2026), pemilik memilih "semuanya" tanpa menentukan pertahankan atau ganti. Ikon **dipertahankan** sesuai arahan, dengan alasan tertulis di atas. Untuk menggantinya, cukup tukar sprite di `js/ikon.js` (dibangun oleh `tools/bangun-ikon.js`); nama ikon di kode tidak perlu diubah.
 - **Logo (R-23):** belum ada logo resmi, jadi aplikasi memakai placeholder yang jujur, yaitu monogram dan nama aplikasi sebagai teks.
 - **Mode gelap (R-21):** dibuat lengkap dengan toggle. Kontras kedua tema diperiksa otomatis (lihat `anti-slop/audit-002`).
+
+## Tambahan 1.1.0
+
+- **Aturan disebut di tempat keputusan dibuat.** Form pengajuan dan laci persetujuan menampilkan batas, dasar pasal, dan akibatnya dalam satu kotak info, supaya karyawan dan penyetuju tidak perlu membuka dokumen lain.
+- **Kotak oranye hanya untuk hal yang menahan persetujuan** (melebihi batas lembur, lampiran belum ada). Penjelasan biasa memakai kotak biru.
+- **Saldo cuti menjadi tab di halaman Karyawan,** bukan menu baru, karena dipakai jarang dan selalu dimulai dari nama karyawan.
+- **Tanggal berlaku selalu ditampilkan** saat mengubah jadwal, karena perubahan jadwal memengaruhi penilaian absensi.
