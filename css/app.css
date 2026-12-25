@@ -303,6 +303,48 @@ button.thumb:hover { border-color: var(--garis-hover); }
   .tbl.tumpuk-hp td::before { content: attr(data-l); color: var(--teks-3); font-size: 12px; font-weight: 500; text-align: left; flex: none; }
   .tbl.tumpuk-hp td.utama-hp { display: block; text-align: left; padding-bottom: 8px; } .tbl.tumpuk-hp td.utama-hp::before { display: none; }
   .tbl.tumpuk-hp td:empty { display: none; }
+  .sel-nilai { min-width: 0; overflow-wrap: anywhere; } .tbl .sel-nilai .sel-orang { text-align: left; }
+}
+/* Kartu ringkas di HP (ringkasHp di inti.js): satu orang 2-4 baris, bukan tumpukan label dan nilai. Di desktop sel ini tidak tampil. */
+.sel-ringkas, .btn-saring { display: none; } .tbl-saring { display: contents; }
+.tbl-saring > *, .tbl-alat .aksi-massal { order: 1; }
+.rk { display: flex; gap: 12px; align-items: flex-start; } .rk .avatar { width: 40px; height: 40px; } .tbl tr.terpilih .rk .avatar { background: var(--surface); }
+.rk-isi { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.rk-atas { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; min-height: 24px; } .rk-atas > b { font-size: 14px; line-height: 20px; font-weight: 600; padding-top: 2px; overflow-wrap: anywhere; min-width: 0; }
+.rk-kanan { flex: none; font-size: 12px; line-height: 24px; color: var(--teks-2); } .rk-kanan b { font-size: 16px; font-weight: 700; color: var(--teks); }
+.rk-baris { font-size: 13px; line-height: 19px; color: var(--teks-2); overflow-wrap: anywhere; } .rk-baris b { font-weight: 600; color: var(--teks); } .rk-baris code { font-size: 12px; color: var(--teks); }
+.rk-pesan { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; } .rk-pesan.satu { -webkit-line-clamp: 1; line-clamp: 1; }
+.rk-pasang { display: flex; flex-wrap: wrap; gap: 0 12px; } .rk-pasang > span { min-width: 0; }
+.lap-pilih { display: none; } @media (max-width: 899px) { .lap-pilih { display: block; } .lap-daftar { display: none; } }
+.rk-tanda { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 4px; } .rk-aksi { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 8px; }
+@media (max-width: 760px) {
+  .tbl.pakai-ringkas tr { display: flex; gap: 8px; align-items: flex-start; } .tbl.pakai-ringkas td:not(.sel-ringkas):not(.sel-pilih):not(.sel-kosong) { display: none; }
+  .tbl.pakai-ringkas td.sel-ringkas, .tbl.pakai-ringkas td.sel-pilih, .tbl.pakai-ringkas td.sel-kosong { display: block; padding: 0; text-align: left; } .tbl.pakai-ringkas td::before { display: none; }
+  .tbl.pakai-ringkas td.sel-ringkas, .tbl.pakai-ringkas td.sel-kosong { flex: 1; min-width: 0; } .tbl.pakai-ringkas td.sel-pilih { flex: none; width: auto; } .tbl.pakai-ringkas .sel-pilih .kotak-sentuh { margin: -2px 0 -2px -10px; }
+  /* alat tabel: pencarian + tombol Filter sebaris; isi filter dilipat di bawahnya */
+  .tbl-alat { padding: 12px 14px; } .tbl-alat .input-ikon { min-width: 0; max-width: none; } .tbl-alat > input[type=date] { flex: 1; min-width: 0; }
+  .btn-saring { display: inline-flex; flex: none; padding: 0 14px; } .btn-saring .jml { min-width: 20px; padding: 0 6px; border-radius: 99px; background: var(--primer); color: var(--primer-teks); font-size: 12px; line-height: 20px; }
+  .tbl-saring { display: none; } .tbl-saring.buka { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; flex: 1 0 100%; } .tbl-saring .select { width: 100% !important; text-overflow: ellipsis; }
+  .tbl-saring .select:only-child { grid-column: 1 / -1; }
+  .tbl-alat > .segmen { flex: 1 0 100%; flex-wrap: nowrap; } .tbl-alat > .segmen button { flex: 1 1 auto; padding: 0 8px; }
+  /* tindakan massal menempel di atas navigasi bawah, jadi tetap terjangkau saat mencentang baris yang jauh di bawah */
+  .aksi-massal { position: fixed; left: 12px; right: 12px; bottom: calc(96px + var(--aman-bawah)); z-index: 34; display: flex; gap: 8px; padding: 8px; background: var(--surface); border: 1px solid var(--garis); border-radius: var(--r-kartu); box-shadow: var(--bayang-3); } .aksi-massal .btn { flex: 1; padding: 0 8px; }
+  /* tombol kepala halaman satu baris (bisa digeser), tombol utama paling depan */
+  .kepala-hal { margin-bottom: 14px; gap: 12px; } .kepala-hal > .grup-btn { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -16px; padding: 2px 16px; width: auto; max-width: calc(100% + 32px); } .kepala-hal > .grup-btn::-webkit-scrollbar { display: none; }
+  .kepala-hal > .grup-btn > * { flex: none; } .kepala-hal > .grup-btn .grup-btn { flex-wrap: nowrap; width: auto; } .kepala-hal > .grup-btn > .btn-primer { order: -1; }
+  /* empat angka ringkas menjadi satu strip */
+  .kpi-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; background: var(--surface); border: 1px solid var(--garis); border-radius: var(--r-kartu); box-shadow: var(--bayang); }
+  .kpi-strip .kpi { border: 0; box-shadow: none; background: none; border-radius: 0; padding: 12px 6px; flex-direction: column-reverse; justify-content: flex-end; gap: 2px; text-align: center; } .kpi-strip .kpi + .kpi { border-left: 1px solid var(--garis-2); }
+  .kpi-strip .atas { justify-content: center; font-size: 12px; line-height: 16px; } .kpi-strip .ubin { display: none; } .kpi-strip .nilai { font-size: 20px; line-height: 26px; }
+  .kpi-lap { gap: 8px; } .kpi-lap .kpi { padding: 10px 12px; gap: 2px; min-width: 96px !important; border-radius: 10px; } .kpi-lap .kpi .atas { font-size: 12px; line-height: 16px; } .kpi-lap .kpi .nilai { font-size: 18px !important; line-height: 24px; }
+  .kisi-form { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px !important; }
+  /* ekspor cukup teks supaya ketiganya muat sebaris; audit log punya dua tanggal, jadi boleh dua baris */
+  .ekspor .ik { display: none; } .ekspor .btn { min-width: 44px; padding: 0 10px; }
+  .kepala-hal > .grup-btn.lipat { flex-wrap: wrap; } .kepala-hal > .grup-btn.lipat > input { flex: 1 1 40%; min-width: 0; }
+  /* kartu shift digeser menyamping, supaya daftar karyawan di bawahnya cepat terlihat */
+  .kisi-shift { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 0 16px; scrollbar-width: none; margin: 0 -16px 8px !important; padding: 0 16px 8px; } .kisi-shift::-webkit-scrollbar { display: none; }
+  .kisi-shift > * { flex: 0 0 272px; scroll-snap-align: start; padding: 14px 16px; } .kisi-shift .hari-pilih { flex-wrap: nowrap; gap: 4px; } .kisi-shift .hari-pilih label { flex: 1; } .kisi-shift .hari-pilih span { width: 100% !important; min-width: 0; padding: 0; }
+  .urut-hp { display: flex; flex-direction: column; } .urut-hp > .akhir-hp { order: 1; margin: 16px 0 0 !important; }
 }
 
 /* ---------- Kerangka muat (skeleton) & kosong ---------- */

@@ -7,7 +7,7 @@
 'use strict';
 var CFG = window.CONFIG || {};
 var MODE_DEMO = !CFG.GAS_API_URL || /^demo$/i.test(CFG.GAS_API_URL);
-var VERSI_APP = '1.1.0';
+var VERSI_APP = '1.1.1';
 
 /* ---------- Utilitas ---------- */
 function $(s, el) { return (el || document).querySelector(s); }
@@ -595,16 +595,50 @@ var Polling = {
 };
 
 /* ============================================================
-   TABEL (cari, urut, halaman, tumpuk di HP)
+   DAFTAR DI HP: kartu ringkas & filter yang dilipat
+   ============================================================ */
+/* Isi satu baris di HP: judul + status, lalu 1-3 baris keterangan. Semua nilai berupa HTML yang sudah di-esc oleh pemanggil.
+   o = { orang: nama untuk avatar (opsional), judul, kanan, baris: [..], aksi } */
+function ringkasHp(o) {
+  return '<div class="rk">' + (o.orang ? '<span class="avatar" aria-hidden="true">' + esc(inisial(o.orang)) + '</span>' : '') +
+    '<div class="rk-isi"><div class="rk-atas"><b>' + o.judul + '</b>' + (o.kanan ? '<span class="rk-kanan">' + o.kanan + '</span>' : '') + '</div>' +
+    (o.baris || []).filter(Boolean).map(function (b) { return '<div class="rk-baris">' + b + '</div>'; }).join('') +
+    (o.aksi ? '<div class="rk-aksi">' + o.aksi + '</div>' : '') + '</div></div>';
+}
+/* Filter: berjajar di desktop, dilipat di balik tombol "Filter" di HP. Nilai bawaan tiap isian ditulis di data-awal (kosong bila tidak ada). */
+var Saring = {
+  buka: {},
+  html: function (kunci, isi) {
+    var b = !!this.buka[kunci];
+    return '<button type="button" class="btn btn-garis btn-saring" data-saring="' + kunci + '" aria-expanded="' + b + '" aria-controls="saring-' + kunci + '">' + ikon('sliders-horizontal') + 'Filter<span class="jml" hidden></span></button>' +
+      '<div class="tbl-saring' + (b ? ' buka' : '') + '" id="saring-' + kunci + '">' + isi + '</div>';
+  },
+  hitung: function (akar) {
+    $$('.tbl-saring', akar).forEach(function (p) {
+      var n = $$('select, input', p).filter(function (x) { return x.value !== (x.dataset.awal || ''); }).length, j = p.parentElement.querySelector('.btn-saring .jml');
+      if (j) { j.hidden = !n; j.innerHTML = n ? n + '<span class="sr"> aktif</span>' : ''; }
+    });
+  }
+};
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-saring]'); if (!b) return;
+  var buka = Saring.buka[b.dataset.saring] = !Saring.buka[b.dataset.saring];
+  b.setAttribute('aria-expanded', buka); b.parentElement.querySelector('.tbl-saring').classList.toggle('buka', buka);
+});
+document.addEventListener('change', function (e) { var p = e.target.closest && e.target.closest('.tbl-saring'); if (p) Saring.hitung(p.parentElement); });
+
+/* ============================================================
+   TABEL (cari, urut, halaman; di HP memakai o.ringkas, atau ditumpuk bila tidak ada)
    ============================================================ */
 function Tabel(o) {
   var st = o.st || {}; st.q = st.q || ''; st.hal = st.hal || 1; st.urut = st.urut || o.urutAwal || null;
   var wadah = document.createElement('div'), per = o.perHalaman || 25, data = o.data || [], terpilih = {};
-  wadah.innerHTML = (o.cari || o.alat ? '<div class="tbl-alat">' + (o.cari ? '<div class="input-ikon">' + ikon('search') + '<input class="input" type="search" placeholder="' + esc(o.placeholder || 'Cari…') + '" value="' + esc(st.q) + '" aria-label="' + esc(o.labelCari || (o.placeholder ? String(o.placeholder).replace(/…$/, '') : 'Cari di tabel')) + '"></div>' : '') + (o.alat || '') + '</div>' : '') +
-    '<div class="tbl-bungkus"><table class="tbl ' + (o.tumpuk === false ? '' : 'tumpuk-hp') + '"><thead><tr>' + (o.pilih ? '<th style="width:44px"><label class="kotak-sentuh"><input type="checkbox" aria-label="Pilih semua baris di halaman ini" data-semua></label></th>' : '') +
+  wadah.innerHTML = (o.cari || o.alat || o.saringan ? '<div class="tbl-alat">' + (o.cari ? '<div class="input-ikon">' + ikon('search') + '<input class="input" type="search" placeholder="' + esc(o.placeholder || 'Cari…') + '" value="' + esc(st.q) + '" aria-label="' + esc(o.labelCari || (o.placeholder ? String(o.placeholder).replace(/…$/, '') : 'Cari di tabel')) + '"></div>' : '') + (o.saringan ? Saring.html(o.saringan.kunci, o.saringan.isi) : '') + (o.alat || '') + '</div>' : '') +
+    '<div class="tbl-bungkus"><table class="tbl ' + (o.tumpuk === false ? '' : 'tumpuk-hp') + (o.ringkas ? ' pakai-ringkas' : '') + '"><thead><tr>' + (o.pilih ? '<th style="width:44px"><label class="kotak-sentuh"><input type="checkbox" aria-label="Pilih semua baris di halaman ini" data-semua></label></th>' : '') +
     o.kolom.map(function (k) { var u = k.urut !== false && k.k; return '<th class="' + (u ? 'urut ' : '') + (k.angka ? 'angka' : '') + '" data-k="' + (k.k || '') + '"' + (k.w ? ' style="width:' + k.w + '"' : '') + (u ? ' aria-sort="none"' : '') + '>' + (u ? '<button type="button" class="urut-btn">' + esc(k.label) + '<span class="panah" aria-hidden="true"></span></button>' : esc(k.label)) + '</th>'; }).join('') +
     '</tr></thead><tbody></tbody></table></div><div class="tbl-kaki"></div>';
   var tbody = wadah.querySelector('tbody'), kaki = wadah.querySelector('.tbl-kaki');
+  if (o.saringan) Saring.hitung(wadah);
   function saring() {
     var q = st.q.toLowerCase(), rows = data;
     if (q && o.cari) rows = rows.filter(function (r) { return o.cari(r).toLowerCase().indexOf(q) > -1; });
@@ -617,9 +651,9 @@ function Tabel(o) {
     var irisan = rows.slice((st.hal - 1) * per, st.hal * per);
     tbody.innerHTML = irisan.length ? irisan.map(function (r) {
       var id = r[o.kunci || 'id'];
-      return '<tr class="' + (o.klik ? 'klik ' : '') + (terpilih[id] ? 'terpilih ' : '') + (o.kelasBaris ? o.kelasBaris(r) : '') + '" data-id="' + esc(id) + '"' + (o.klik ? ' tabindex="0" aria-label="' + esc((o.labelBaris ? o.labelBaris(r) : (r.nama || id)) + ', buka detail') + '"' : '') + '>' + (o.pilih ? '<td data-l=""><label class="kotak-sentuh"><input type="checkbox" aria-label="Pilih ' + esc(r.nama || id) + '" data-pilih ' + (terpilih[id] ? 'checked' : '') + '></label></td>' : '') +
-        o.kolom.map(function (k, i) { var v = k.render ? k.render(r) : esc(r[k.k] === undefined || r[k.k] === '' ? '-' : r[k.k]); return '<td class="' + (k.angka ? 'angka ' : '') + (k.kelas || '') + (i === 0 && !o.pilih ? ' utama-hp' : '') + '" data-l="' + esc(k.label) + '">' + v + '</td>'; }).join('') + '</tr>';
-    }).join('') : '<tr><td colspan="' + (o.kolom.length + (o.pilih ? 1 : 0)) + '" style="display:table-cell">' + (o.kosong || kosong('inbox', 'Tidak ada data', st.q ? 'Tidak ada hasil untuk "' + st.q + '".' : 'Belum ada data untuk ditampilkan.')) + '</td></tr>';
+      return '<tr class="' + (o.klik ? 'klik ' : '') + (terpilih[id] ? 'terpilih ' : '') + (o.kelasBaris ? o.kelasBaris(r) : '') + '" data-id="' + esc(id) + '"' + (o.klik ? ' tabindex="0" aria-label="' + esc((o.labelBaris ? o.labelBaris(r) : (r.nama || id)) + ', buka detail') + '"' : '') + '>' + (o.pilih ? '<td class="sel-pilih" data-l=""><label class="kotak-sentuh"><input type="checkbox" aria-label="Pilih ' + esc(r.nama || id) + '" data-pilih ' + (terpilih[id] ? 'checked' : '') + '></label></td>' : '') +
+        o.kolom.map(function (k, i) { var v = k.render ? k.render(r) : esc(r[k.k] === undefined || r[k.k] === '' ? '-' : r[k.k]); return '<td class="' + (k.angka ? 'angka ' : '') + (k.kelas || '') + (i === 0 && !o.pilih ? ' utama-hp' : '') + '" data-l="' + esc(k.label) + '">' + (o.ringkas || v === '' ? v : '<div class="sel-nilai">' + v + '</div>') + '</td>'; }).join('') + (o.ringkas ? '<td class="sel-ringkas">' + o.ringkas(r) + '</td>' : '') + '</tr>';
+    }).join('') : '<tr><td class="sel-kosong" colspan="' + (o.kolom.length + (o.pilih ? 1 : 0)) + '">' + (o.kosong || kosong('inbox', 'Tidak ada data', st.q ? 'Tidak ada hasil untuk "' + st.q + '".' : 'Belum ada data untuk ditampilkan.')) + '</td></tr>';
     kaki.innerHTML = '<span>' + (rows.length ? ((st.hal - 1) * per + 1) + '–' + Math.min(st.hal * per, rows.length) + ' dari ' + rows.length : '0 data') + '</span>' + (hal > 1 ? '<div class="halaman">' + halamanTombol(st.hal, hal) + '</div>' : '');
     $$('th.urut', wadah).forEach(function (th) { var aktif = st.urut && st.urut.k === th.dataset.k; th.querySelector('.panah').textContent = aktif ? (st.urut.a > 0 ? '▲' : '▼') : ''; th.setAttribute('aria-sort', aktif ? (st.urut.a > 0 ? 'ascending' : 'descending') : 'none'); });
     if (o.saatGambar) o.saatGambar(irisan, rows);

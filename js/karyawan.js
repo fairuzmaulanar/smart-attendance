@@ -116,11 +116,14 @@ Router.daftar('absen', {
       s.jenis = ctx.q.jenis === 'pulang' || b.berikut === 'pulang' ? 'pulang' : 'masuk';
       if (b.berikut === 'selesai') { hasilLayar({ warna: 'u-hijau', ikon: 'check-circle-2', judul: 'Absensi hari ini selesai', pesan: 'Anda sudah absen masuk dan pulang hari ini.', tombol: '<button class="btn btn-primer btn-besar" data-h="beranda">Ke Beranda</button>' }); return; }
       setInstr(s.jenis === 'masuk' ? 'ABSEN MASUK' : 'ABSEN PULANG', 'Menyiapkan kamera', 'Izinkan akses kamera dan lokasi bila diminta', 'camera', .05);
-      GPS.mulai(function (g, err) { if (!s.aktif) return; perbaruiGps(g, err); });
+      // GPS, Wajah, dan Liveness ada di js/wajah.js yang dimuat malas: jangan dipakai sebelum berkas itu siap
+      // (tombol Absen bisa diketuk segera, atau halaman dibuka lewat pintasan "Absen sekarang").
+      var gagalModel = function (e) { throw Object.assign(e, { kode: 'MODEL' }); };
+      var modul = muatSkrip('js/wajah.js').then(function () { if (s.aktif) GPS.mulai(function (g, err) { if (!s.aktif) return; perbaruiGps(g, err); }); }, gagalModel);
       return Promise.all([
         API.panggil('absen.mulai', {}, { diam: true }),
-        muatSkrip('js/wajah.js').then(function () { return Wajah.siapkan(function (t, p) { if (s.aktif && !s.kamSiap) setInstr('PERSIAPAN', 'Memuat pengenal wajah', t, 'loader', p / 100 * .6); }); }).catch(function (e) { throw Object.assign(e, { kode: 'MODEL' }); }),
-        muatSkrip('js/wajah.js').then(function () { return Wajah.kameraMulai(video); })
+        modul.then(function () { return Wajah.siapkan(function (t, p) { if (s.aktif && !s.kamSiap) setInstr('PERSIAPAN', 'Memuat pengenal wajah', t, 'loader', p / 100 * .6); }).catch(gagalModel); }),
+        modul.then(function () { if (s.aktif) return Wajah.kameraMulai(video); })
       ]).then(function (r) {
         if (!s.aktif) return;
         s.mulai = r[0]; s.mulaiTs = Date.now(); s.kamSiap = true; s.live = new Liveness(s.mulai.tantangan); s.fase = 'posisi'; s.pas = 0;

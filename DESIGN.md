@@ -62,3 +62,11 @@ Motif yang diulang di seluruh aplikasi adalah **bidang navy datar dengan aksen e
 - **Kotak oranye hanya untuk hal yang menahan persetujuan** (melebihi batas lembur, lampiran belum ada). Penjelasan biasa memakai kotak biru.
 - **Saldo cuti menjadi tab di halaman Karyawan,** bukan menu baru, karena dipakai jarang dan selalu dimulai dari nama karyawan.
 - **Tanggal berlaku selalu ditampilkan** saat mengubah jadwal, karena perubahan jadwal memengaruhi penilaian absensi.
+
+## Tambahan 1.1.1
+
+- **Daftar di HP memakai kartu ringkas** (`ringkasHp` di `js/inti.js`, opsi `ringkas` pada `Tabel`). Urutannya tetap: nama dan status di baris pertama, identitas di baris kedua, lalu satu fakta yang paling dibutuhkan halaman itu. Tabel desktop tidak berubah.
+- **Lencana di kartu Karyawan hanya untuk pengecualian** (wajah belum daftar, kontrak hampir habis, perangkat menunggu, peran khusus). Tanpa lencana berarti normal.
+- **Filter dilipat di balik satu tombol di HP** (`Saring`). Angka di tombol menunjukkan jumlah filter yang aktif, supaya daftar yang tersaring tidak disangka lengkap. Nilai bawaan ditandai `data-awal` dan tidak dihitung.
+- **Tindakan massal menempel di atas navigasi bawah** (`.aksi-massal`), supaya tetap terjangkau setelah mencentang baris yang jauh di bawah.
+- **Empat angka ringkas menjadi satu strip di HP** (`.kpi-strip`), dan catatan penjelas di Pusat Kecurigaan pindah ke bawah daftar.

@@ -3,8 +3,8 @@
    - Pustaka & model wajah (vendor/): cache-dulu (berversi, tidak berubah)
    - Navigasi: jaringan-dulu, cadangan index.html saat offline
    - API Google Apps Script & config.js: TIDAK PERNAH di-cache */
-const VERSI = 'sa-1.1.0';
-const INTI = ['./', './index.html', './js/tema.js?v=1.1.0', './css/app.css?v=1.1.0', './js/ikon.js?v=1.1.0', './js/inti.js?v=1.1.0', './js/karyawan.js?v=1.1.0', './js/mulai.js?v=1.1.0',
+const VERSI = 'sa-1.1.1';
+const INTI = ['./', './index.html', './js/tema.js?v=1.1.1', './css/app.css?v=1.1.1', './js/ikon.js?v=1.1.1', './js/inti.js?v=1.1.1', './js/karyawan.js?v=1.1.1', './js/mulai.js?v=1.1.1',
   './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png', './vendor/fonts/pjs-400.woff2', './vendor/fonts/pjs-500.woff2', './vendor/fonts/pjs-600.woff2', './vendor/fonts/pjs-700.woff2'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSI).then(c => c.addAll(INTI)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x !== VERSI && x !== 'sa-vendor').map(x => caches.delete(x)))).then(() => self.clients.claim())); });
