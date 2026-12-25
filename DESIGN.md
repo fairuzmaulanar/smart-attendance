@@ -17,10 +17,11 @@ Arahan desain disusun dari berkas pemilik produk, `smart_attendance_design_syste
 - **Warna inti:**
   - Navy `#0F2A4A`: fondasi, sidebar, dan tombol utama.
   - Biru `#1F4E8C`: tautan dan fokus.
-  - Emas `#C9A227`: satu-satunya aksen, khusus tombol Absen, indikator menu aktif, dan sorotan data utama.
+  - Emas `#E2B93B` (`--emas`): satu-satunya aksen, khusus tombol Absen, bidang menu samping yang aktif, dan bilah kemajuan di atas navy (lama kerja, kehadiran). Di atas putih dipakai versi gelapnya `--emas-2` untuk garis tab aktif dan tanda hari ini di kalender. Lencana, avatar, seri grafik, dan tombol lain tidak memakai emas.
+  - Warna lembut `--w-*` (biru, hijau, ungu, jingga, kuning, mawar, abu, merah): pasangan latar dan isi untuk ikon menu cepat, avatar, dan ubin angka. Lihat Tambahan 1.2.0.
 - **Status:** hijau, kuning, oranye, dan merah dengan latar lembut. Status selalu disertai ikon dan label teks, tidak pernah hanya warna.
 - **Huruf:** Plus Jakarta Sans, cadangan Inter. Angka memakai `tabular-nums`.
-- **Bentuk:** kartu 14 px, tombol dan isian 10 px, lembar bawah (bottom sheet) di HP 20 px. Bentuk pil hanya untuk lencana dan chip.
+- **Bentuk:** kartu 20 px, kartu shift 28 px, tombol dan isian 12 px, tombol Absen 18 px, avatar kotak bulat 14 px, lembar bawah (bottom sheet) di HP 24 px. Bentuk pil untuk lencana, chip, dan tab bawah yang aktif.
 - **Jarak:** kelipatan 8 px. Padding halaman 16 px di HP dan 24 px di desktop.
 - **Target sentuh:** minimal 44 px di HP. Tombol utama 48–58 px.
 
@@ -28,9 +29,9 @@ Arahan desain disusun dari berkas pemilik produk, `smart_attendance_design_syste
 
 Motif yang diulang di seluruh aplikasi adalah **bidang navy datar dengan aksen emas tunggal**. Bentuknya:
 - garis emas di bawah nama aplikasi di halaman masuk dan di ikon;
-- batang emas penanda menu aktif;
-- tombol Absen berwarna emas;
-- jam server besar di kartu sapaan beranda.
+- kartu shift navy di beranda, dengan jam besar atau lama kerja dan tombol Absen emas;
+- kartu kehadiran navy di dashboard, dengan bilah emas;
+- bidang emas pada menu samping yang aktif.
 
 ## Alasan per keputusan
 
@@ -41,10 +42,10 @@ Motif yang diulang di seluruh aplikasi adalah **bidang navy datar dengan aksen e
 | Tata letak kartu dan tabel | Data absensi berbentuk tabel; kartu memisahkan kelompok data tanpa garis berlebih (arahan Stitch). |
 | Satu angka utama di dashboard | "Hadir hari ini" adalah pertanyaan pertama HRD setiap pagi. Angka lain menjadi baris ringkas yang langsung membuka Monitoring dengan filter. |
 | Jarak 8 px | Mengikuti arahan Stitch, supaya ritme antar-bagian seragam di HP dan desktop. |
-| Bayangan halus di kartu | Penanda elevasi dari arahan Stitch (`0 2px 8px`); kartu yang bisa diklik naik 2 px saat hover sebagai umpan balik. |
+| Kartu tanpa garis tepi | Kartu putih terpisah dari latar abu kebiruan lewat warna, bukan garis atau bayangan tebal; kartu yang bisa diklik naik 2 px saat hover sebagai umpan balik. |
 | Gradien | Hanya dipakai di dua tempat yang punya fungsi: kilau skeleton sebagai penanda proses muat, dan lapisan gelap di atas video kamera agar chip status tetap terbaca. Selain itu semua bidang datar. |
 | Huruf kapital | Tidak dipakai untuk label. Semua label memakai huruf kapital hanya di awal kalimat; kepala tabel hanya memakai spasi huruf 0,5 px sesuai arahan Stitch. |
-| Garis warna di tepi kiri | Hanya pada menu sidebar aktif (arahan Stitch: indikator aktif berwarna emas). Toast tidak memakai garis tepi; jenis pesannya ditunjukkan ikon berwarna dan teks. |
+| Garis warna di tepi kiri | Tidak dipakai. Menu aktif berupa bidang emas penuh. Toast tidak memakai garis tepi; jenis pesannya ditunjukkan ikon berwarna dan teks. |
 | Ikon Lucide | Diminta arahan Stitch ("Icons: Lucide"). Setiap ikon dipilih karena relevan dengan isinya (scan-face, map-pin, shield-alert), bukan sebagai hiasan. Lihat catatan keputusan di bawah. |
 | Tema gelap | Aplikasi dipakai juga saat shift malam dan di ruangan redup. Gelap adalah gagasan yang sama di malam hari: token yang sama, kontras diperiksa di kedua mode. Pilihan ada di Profil: Terang, Gelap, atau Ikuti sistem. |
 | Animasi | Hover dan status 150–200 ms memberi umpan balik klik. Modal dan laci masuk 250 ms (arahan Stitch, drawer-enter) agar jelas dari mana panel muncul. Kilau skeleton menandai proses muat. Semuanya berhenti bila sistem meminta gerak dikurangi. |
@@ -70,3 +71,32 @@ Motif yang diulang di seluruh aplikasi adalah **bidang navy datar dengan aksen e
 - **Filter dilipat di balik satu tombol di HP** (`Saring`). Angka di tombol menunjukkan jumlah filter yang aktif, supaya daftar yang tersaring tidak disangka lengkap. Nilai bawaan ditandai `data-awal` dan tidak dihitung.
 - **Tindakan massal menempel di atas navigasi bawah** (`.aksi-massal`), supaya tetap terjangkau setelah mencentang baris yang jauh di bawah.
 - **Empat angka ringkas menjadi satu strip di HP** (`.kpi-strip`), dan catatan penjelas di Pusat Kecurigaan pindah ke bawah daftar.
+
+## Tambahan 1.1.2
+
+- **Dashboard diurutkan menurut tindakan.** Angka kehadiran, lalu tiga kartu yang perlu dikerjakan (Belum absen, Menunggu keputusan, Kecurigaan terbaru), baru grafik. Setiap kartu paling banyak lima baris dan ditutup tautan ke daftar lengkapnya; tidak ada daftar yang bergulir di dalam kartu.
+- **Yang jam masuknya sudah lewat tampil lebih dulu** di Belum absen. Shift yang belum mulai diberi keterangan "shift mulai …" supaya tidak disangka terlambat.
+- **Hanya satu grafik yang langsung tampil,** yaitu tren 14 hari. Empat grafik lain dilipat di "Grafik lainnya" (`details.lipat`), digambar saat dibuka, dan pilihannya diingat per perangkat.
+- **Perbandingan kategori memakai batang mendatar** (`Grafik.datar`), bukan donat: nama tampil utuh, angkanya tertulis, dan tidak bergantung pada warna. Izin, cuti, dan lembur berdampingan, tidak ditumpuk, karena satuannya berbeda (hari dan kali).
+- **Terlambat selalu kuning,** di lencana, peta, dan grafik. Emas bukan warna status.
+- **Emas hanya untuk tombol Absen dan penanda posisi.** Tombol utama lain memakai navy (`btn-primer`), peran memakai biru atau netral, dan angka di menu samping memakai putih transparan.
+- **Keadaan kosong di dalam kartu cukup satu baris** (`.beres`). Ilustrasi besar (`kosong`) hanya untuk halaman atau tabel yang kosong.
+
+## Tambahan 1.1.3
+
+- **"Ingatkan semua" melewati shift yang belum mulai,** dan pesan hasilnya menyebut berapa orang yang dilewati. Tombol "Ingatkan" per orang tetap bisa dipakai kapan saja, karena itu pilihan yang disengaja.
+
+## Tambahan 1.2.0: arah "Kartu shift"
+
+Pemilik memilih arah ini dari tiga rancangan yang dibandingkan (25 Des 2026), karena tampilan sebelumnya terasa datar dan kaku.
+
+- **Beranda dipimpin satu kartu navy** (`kartuShift` di `js/karyawan.js`) yang isinya berganti menurut keadaan: jam dan tombol Absen sebelum masuk, lama kerja dan bilah kemajuan saat bekerja, total jam setelah pulang. Di HP topbar disembunyikan khusus di beranda (`.app.di-beranda`), karena sapaan sudah menggantikannya.
+- **Tombol Absen emas berarti "ini langkah Anda sekarang".** Bila absen masih mungkin tetapi bukan yang diharapkan (pulang sebelum jamnya, hari libur, sedang cuti), tombolnya berupa garis, supaya tidak tertekan tanpa sengaja.
+- **Lokasi ditulis sebagai chip** "Di area kantor" atau "350 m dari kantor", hanya bila izin lokasi sudah pernah diberikan. Tanpa izin, chip menyebut nama cabang; beranda tidak memunculkan dialog izin.
+- **Menu cepat delapan ikon** dengan bidang berwarna lembut. Warna di sini pengenal tempat, bukan status, dan selalu disertai nama.
+- **Minggu ini** menampilkan Senin sampai Minggu dengan ikon per status; hari yang belum datang memakai tanggal. Datanya menyusul (`susulan` pada definisi halaman) agar beranda tetap tampil cepat dan tetap jalan bila bagian ini gagal dimuat.
+- **Navigasi bawah empat tab tanpa tombol bulat di tengah.** Absen selalu dimulai dari beranda, tab paling kiri, supaya karyawan melihat keadaan shift-nya sebelum absen.
+- **Avatar berwarna tetap per nama** (`avatar()` di `js/inti.js`), supaya orang yang sama mudah dikenali di semua daftar.
+- **Dashboard: satu kartu navy, empat ubin, dua kolom.** Merah untuk belum absen, kuning untuk terlambat, biru untuk izin, jingga untuk ditandai. Kolom kiri "Perlu perhatian" menurut keadaan absen, kolom kanan pengajuan yang menunggu keputusan.
+- **Angka "Belum absen" hanya menghitung yang jam masuknya sudah lewat.** Shift yang belum mulai ditulis terpisah dalam satu baris, jadi angka merah selalu berarti ada yang perlu dikerjakan.
+- **Setujui dan Tolak langsung dari dashboard,** tetap lewat dialog konfirmasi yang menyebut nama pengajuannya. Pengajuan yang melanggar batas atau kurang lampiran hanya diberi tombol "Periksa", sehingga catatannya pasti terbaca dulu.
