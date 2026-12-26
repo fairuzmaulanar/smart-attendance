@@ -139,6 +139,7 @@ button.kartu { font: inherit; color: inherit; text-align: inherit; width: 100%; 
 .lagi-kanan { --pudar: linear-gradient(90deg, #000 calc(100% - 40px), transparent); } .lagi-kiri { --pudar: linear-gradient(90deg, transparent, #000 40px); } .lagi-kiri.lagi-kanan { --pudar: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
 .baris-chip:is(.lagi-kanan, .lagi-kiri), .tab-garis:is(.lagi-kanan, .lagi-kiri) { -webkit-mask-image: var(--pudar); mask-image: var(--pudar); }
 .avatar { width: 40px; height: 40px; border-radius: 14px; background: var(--w-biru-bg); color: var(--w-biru); display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px; flex: none; }
+.avatar { overflow: hidden; } .avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .avatar.besar { width: 56px; height: 56px; border-radius: 18px; font-size: 19px; }
 /* satu orang selalu satu warna di semua halaman (avatar() di inti.js); warnanya hiasan pengenal, bukan status */
 .w-biru { background: var(--w-biru-bg); color: var(--w-biru); } .w-hijau { background: var(--w-hijau-bg); color: var(--w-hijau); } .w-ungu { background: var(--w-ungu-bg); color: var(--w-ungu); } .w-jingga { background: var(--w-jingga-bg); color: var(--w-jingga); }

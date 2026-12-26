@@ -176,7 +176,8 @@
     File.prototype.getName = function () { return state.files[this.id].nama; };
     File.prototype.getUrl = function () { return 'https://drive.google.com/file/d/' + this.id + '/view'; };
     File.prototype.getDateCreated = function () { return new Date(state.files[this.id].dibuat); };
-    File.prototype.getBlob = function () { var f = state.files[this.id]; return new Blob(b64dec(f.b64 || ''), f.mime, f.nama); };
+    File.prototype.getBlob = function () { var f = state.files[this.id], ulang = !f.b64 && opsi.gambarUlang ? opsi.gambarUlang(this.id, f) : ''; return new Blob(ulang ? keBytes(ulang) : b64dec(f.b64 || ''), f.mime, f.nama); };
+    File.prototype.isTrashed = Folder.prototype.isTrashed = function () { return !!(state.files[this.id] || state.folders[this.id]).trash; };
     File.prototype.setTrashed = function (t) { state.files[this.id].trash = !!t; tandai(); return this; };
     File.prototype.moveTo = function (f) { state.files[this.id].induk = f.id; tandai(); return this; };
     File.prototype.makeCopy = function (n, folder) { var id = 'FL' + uuid().replace(/-/g, '').slice(0, 20); state.files[id] = { nama: n, jenis: 'salinan', induk: folder.id, dibuat: Date.now() }; tandai(); return new File(id); };
@@ -212,12 +213,20 @@ window.DEMO = (function () {
     clearTimeout(simpanT);
     simpanT = setTimeout(function () {
       var salin = { ss: st.ss, props: st.props, folders: st.folders, files: {} }, ids = Object.keys(st.files).sort(function (a, b) { return st.files[b].dibuat - st.files[a].dibuat; });
+      // foto contoh tidak disimpan isinya: digambar ulang saat dibuka, supaya tidak menghabiskan jatah foto absen yang baru
+      var contoh = function (f) { return f.mime === 'image/svg+xml'; }, asli = ids.filter(function (id) { return !contoh(st.files[id]); });
+      ids.forEach(function (id) { if (contoh(st.files[id])) salin.files[id] = Object.assign({}, st.files[id], { b64: '' }); }); ids = asli;
       ids.forEach(function (id, i) { var f = st.files[id]; salin.files[id] = i < 40 ? f : Object.assign({}, f, { b64: '' }); });
       try { localStorage.setItem(KUNCI, JSON.stringify(salin)); }
       catch (e) { ids.forEach(function (id, i) { if (i >= 8) salin.files[id] = Object.assign({}, st.files[id], { b64: '' }); }); try { localStorage.setItem(KUNCI, JSON.stringify(salin)); } catch (e2) { console.warn('Penyimpanan demo penuh'); } }
     }, 500);
   }
-  var G = buatGas({ state: state || undefined, simpan: simpan });
+  function gambarUlang(id, f) {
+    var m = /^(.+)_(profil|masuk1|masuk2|pulang1|pulang2|surat_[\d-]+)\.svg$/.exec(f.nama || ''), k = m && DB.find('Karyawan', function (x) { return x.nik === m[1]; }); if (!k) return '';
+    if (m[2].indexOf('surat_') !== 0) return gambarContoh_(k.nama, k.jenis_kelamin, m[2]);
+    var p = DB.find('Pengajuan', function (x) { return x.lampiran === id; }); return p ? suratContoh_(k, p) : '';
+  }
+  var G = buatGas({ state: state || undefined, simpan: simpan, gambarUlang: gambarUlang });
   var SpreadsheetApp = G.SpreadsheetApp, CacheService = G.CacheService, PropertiesService = G.PropertiesService, LockService = G.LockService, Utilities = G.Utilities,
     Session = G.Session, DriveApp = G.DriveApp, MailApp = G.MailApp, UrlFetchApp = G.UrlFetchApp, ContentService = G.ContentService, ScriptApp = G.ScriptApp, Logger = G.Logger;
 /* ===== backend/00_Config.gs ===== */
@@ -4015,10 +4024,106 @@ function prngContoh_(seed) {
 }
 /** 'yyyy-MM-dd HH:mm:ss' + menit → teks waktu yang sama formatnya */
 function tambahWaktuContoh_(w, menit) { var ts = epochDari_(String(w).slice(0, 10), String(w).slice(11, 16), ZONA_DEFAULT) + menit * 60000; return fmt_(new Date(ts), ZONA_DEFAULT, 'yyyy-MM-dd HH:mm:ss'); }
+/* ===== backend/15_Foto_Contoh.gs (bagian gambarnya ada di js/orang-contoh.js) ===== */
+/**
+ * 15_Foto_Contoh.gs: melengkapi DATA CONTOH dengan foto orang tanpa wajah (faceless). Untuk server 1.1.0 ke atas.
+ *
+ * Yang dijalankan dari editor Apps Script (pilih nama fungsinya, lalu klik Jalankan):
+ *   isiContohLengkap()   : karyawan, absensi 60 hari, pengajuan, dan semua fotonya. Aman diulang.
+ *   isiFotoContoh()      : fotonya saja, bila data contoh sudah ada.
+ *   hapusContohLengkap() : menghapus semua data contoh dan fotonya. Jalankan sebelum aplikasi dipakai sungguhan.
+ *
+ * Hanya karyawan berpenanda CONTOH yang diisi. Foto dan data karyawan asli tidak pernah disentuh.
+ * Foto berupa gambar SVG kecil (±3 KB) di folder Drive "Foto Contoh", di dalam folder Smart Attendance.
+ * Berkas ini berdiri sendiri: tidak ada berkas lain yang perlu diubah, dan tidak perlu deploy ulang.
+ */
+var RAGAM_CONTOH = ['profil', 'masuk1', 'masuk2', 'pulang1', 'pulang2'];
+
+function isiContohLengkap() {
+  var mulai = Date.now();
+  siapContoh_();
+  var sudah = !!DB.find('Karyawan', penandaContoh_), log = sudah ? ['Data contoh sudah ada, jadi hanya fotonya yang dilengkapi.'] : isiDataContoh();
+  var f = isiFotoContoh(mulai);
+  Logger.log((f.selesai ? '✅ SELESAI.' : '⏳ BELUM SELESAI: jalankan isiFotoContoh sekali lagi.') + (sudah ? '' : ' Salin sandi di bawah ini sekarang.') + '\n' + log.concat(f.pesan).join('\n') + '\nSetelah selesai, muat ulang aplikasi di peramban (Ctrl+Shift+R).');
+  return f;
+}
+
+/** Membuat foto yang belum ada, lalu memasangnya ke data contoh. Bila waktu Apps Script hampir habis, cukup jalankan lagi: yang sudah jadi tidak diulang. */
+function isiFotoContoh(sejak) {
+  siapContoh_();
+  var mulai = typeof sejak === 'number' ? sejak : Date.now(), BATAS = 270000, orang = DB.all('Karyawan').filter(penandaContoh_), hasil = { foto: 0, absensi: 0, wajah: 0, lampiran: 0, selesai: false, pesan: [] };
+  if (!orang.length) { hasil.pesan.push('Belum ada data contoh. Jalankan isiContohLengkap.'); Logger.log(hasil.pesan[0]); return hasil; }
+  var folder = folderContoh_() || DriveApp.getFolderById(prop_('FOLDER_ROOT')).createFolder('Foto Contoh'), ada = {}, it = folder.getFiles();
+  while (it.hasNext()) { var f = it.next(); if (!f.isTrashed()) ada[f.getName()] = f.getId(); }
+  var simpan = function (nama, svg) { if (!ada[nama]) { ada[nama] = folder.createFile(Utilities.newBlob(svg, 'image/svg+xml', nama)).getId(); hasil.foto++; } return ada[nama]; };
+  var sakit = DB.all('Pengajuan').filter(function (p) { return p.kategori === 'Sakit' && p.status === 'disetujui' && !p.lampiran && orang.some(function (k) { return k.id === p.id_karyawan; }); });
+  var lanjut = function () { hasil.pesan.push('Belum selesai karena batas waktu Apps Script. Jalankan isiFotoContoh sekali lagi untuk melanjutkan.'); Logger.log('⏳ ' + hasil.pesan[0]); return hasil; };
+  for (var i = 0; i < orang.length; i++) for (var r = 0; r < RAGAM_CONTOH.length; r++) {
+    if (Date.now() - mulai > BATAS) return lanjut();
+    simpan(orang[i].nik + '_' + RAGAM_CONTOH[r] + '.svg', gambarContoh_(orang[i].nama, orang[i].jenis_kelamin, RAGAM_CONTOH[r]));
+  }
+  var idSurat = {}; sakit.forEach(function (p) { var k = orang.filter(function (x) { return x.id === p.id_karyawan; })[0]; idSurat[p.id] = simpan(k.nik + '_surat_' + String(p.tanggal_mulai).slice(0, 10) + '.svg', suratContoh_(k, p)); });
+
+  var nik = {}; orang.forEach(function (k) { nik[k.id] = k.nik; });
+  kunci_(function () {
+    DB.all('Biometrik').forEach(function (b) { if (nik[b.id_karyawan] && b.status !== 'dihapus' && !b.foto_ref) { DB.update('Biometrik', b.id, { foto_ref: ada[nik[b.id_karyawan] + '_profil.svg'] }); hasil.wajah++; } });
+    sakit.forEach(function (p) { DB.update('Pengajuan', p.id, { lampiran: idSurat[p.id] }); hasil.lampiran++; });
+  });
+  // absensi: hanya rekaman "wajah" yang memang berfoto (bukan scan QR, centang manual, atau koreksi)
+  var tabs = ss_().getSheets().map(function (sh) { return sh.getName(); }).filter(function (n) { return /^Absensi_\d{6}$/.test(n); });
+  for (var t = 0; t < tabs.length; t++) {
+    if (Date.now() - mulai > BATAS) return lanjut();
+    pasangAbsensi_(tabs[t]);
+  }
+  function pasangAbsensi_(tab) {
+    kunci_(function () {
+      DB.all(tab).forEach(function (a) {
+        if (!nik[a.id_karyawan] || a.metode !== 'WAJAH' || a.link_foto) return;
+        DB.update(tab, a.id, { link_foto: ada[nik[a.id_karyawan] + '_' + a.jenis + (1 + (+String(a.tanggal).slice(8, 10)) % 2) + '.svg'] }); hasil.absensi++;
+      });
+    });
+  }
+  hasil.selesai = true;
+  hasil.pesan.push('Foto contoh: ' + hasil.foto + ' gambar baru, dipasang di ' + hasil.absensi + ' rekaman absensi, ' + hasil.wajah + ' data wajah, dan ' + hasil.lampiran + ' surat sakit.');
+  Logger.log('✅ ' + hasil.pesan[0]);
+  return hasil;
+}
+
+function hapusContohLengkap() {
+  siapContoh_();
+  hapusDataContoh();
+  var f = folderContoh_(); if (f) f.setTrashed(true);
+  Logger.log('🧹 Selesai. ' + (f ? 'Folder Foto Contoh dipindahkan ke Sampah Drive (terhapus sendiri setelah 30 hari).' : 'Tidak ada folder Foto Contoh.'));
+}
+
+/** Folder "Foto Contoh" yang masih dipakai. Folder yang sudah di Sampah dilewati: fotonya akan ikut terhapus. */
+function folderContoh_() {
+  var it = DriveApp.getFolderById(prop_('FOLDER_ROOT')).getFoldersByName('Foto Contoh');
+  while (it.hasNext()) { var f = it.next(); if (!f.isTrashed()) return f; }
+  return null;
+}
+
+function siapContoh_() {
+  if (typeof penandaContoh_ !== 'function' || typeof hapusDataContoh !== 'function') throw new Error('Server Anda masih versi ' + (typeof APP_VERSION === 'string' ? APP_VERSION : 'lama') + '. Perbarui dulu ke 1.1.0, baru jalankan lagi fungsi ini.');
+  if (!prop_('FOLDER_ROOT')) throw new Error('Folder Drive belum ada. Jalankan setupAppEnvironment di 14_Setup.gs lebih dulu.');
+}
+
+/** Lampiran izin sakit: jelas bertanda CONTOH, tanpa nama dokter atau klinik sungguhan. */
+function suratContoh_(k, p) {
+  var aman = function (t) { return String(t || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }, s = '', y;
+  var teks = function (x, y0, uk, t, x2) { return '<text x="' + x + '" y="' + y0 + '" font-size="' + uk + '"' + (x2 || '') + '>' + aman(t) + '</text>'; };
+  for (y = 300; y < 420; y += 24) s += '<rect x="56" y="' + y + '" width="' + (y === 396 ? 190 : 368) + '" height="7" rx="3.5" fill="#DDE3EB"/>';
+  return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 640" width="720" height="960" font-family="Arial, sans-serif" fill="#1F2D42"><rect width="480" height="640" fill="#FFFFFF"/><rect x="56" y="48" width="44" height="44" rx="10" fill="#DDEEE5"/><path d="M74 58h8v8h8v8h-8v8h-8v-8h-8v-8h8z" fill="#1A875B"/>' +
+    teks(114, 68, 18, 'Klinik Contoh', ' font-weight="700"') + teks(114, 88, 12, 'Dokumen ini hanya untuk uji coba aplikasi', ' fill="#5B6676"') + '<rect x="56" y="112" width="368" height="2" fill="#C9D2DE"/>' + teks(240, 156, 19, 'Surat keterangan sakit', ' font-weight="700" text-anchor="middle"') +
+    teks(56, 200, 14, 'Nama') + teks(150, 200, 14, ': ' + k.nama) + teks(56, 226, 14, 'NIK') + teks(150, 226, 14, ': ' + k.nik) + teks(56, 252, 14, 'Istirahat') + teks(150, 252, 14, ': ' + String(p.tanggal_mulai).slice(0, 10) + ' s.d. ' + String(p.tanggal_selesai).slice(0, 10)) + s +
+    '<path d="M306 512c14 -26 22 -26 18 0s14 8 24 -6s12 18 34 2" fill="none" stroke="#3F6FA8" stroke-width="3" stroke-linecap="round"/><rect x="290" y="534" width="134" height="1.5" fill="#8A95A5"/>' + teks(357, 554, 12, 'Dokter (contoh)', ' text-anchor="middle" fill="#5B6676"') +
+    '<text x="240" y="380" font-size="92" font-weight="700" text-anchor="middle" fill="#C94141" fill-opacity=".16" transform="rotate(-28 240 360)">CONTOH</text></svg>';
+}
 
   function __reset() { _DB = {}; _PEND = {}; _APP = {}; _NQ = 0; _PROP = null; _PROP_UBAH = {}; _PROP_HAPUS = {}; _VERS = null; _SS = null; _SH = {}; }
   function siap() {
     if (!G._state.props.SPREADSHEET_ID) { G._state.props.DEMO_MODE = '1'; __reset(); setupAppEnvironment(); __reset(); isiDataContoh(); __reset(); simpan(G._state); }
+    if (G._state.props.FOTO_CONTOH !== '1') { __reset(); isiFotoContoh(); G._state.props.FOTO_CONTOH = '1'; __reset(); simpan(G._state); }   // demo lama ikut dilengkapi
     return Promise.resolve();
   }
   function post(body) {

@@ -29,6 +29,7 @@ js/inti.js              API, cache SWR + batch + prefetch, sesi, router, tabel, 
 js/karyawan.js          beranda, absen (kamera+liveness+GPS), riwayat, jadwal, pengajuan, profil
 js/wajah.js             face-api.js: deteksi, landmark, ekspresi, deskriptor 128-d (dimuat saat absen)
 js/admin.js             dashboard & halaman admin (dimuat hanya untuk peran admin)
+js/orang-contoh.js      ilustrasi orang tanpa wajah untuk karyawan contoh (dimuat hanya bila ada)
 js/ikon.js              sprite ikon Lucide (dibangun otomatis)
 demo/demo.js            mode demo: backend yang sama berjalan di peramban (boleh dihapus setelah live)
 vendor/                 face-api + model, Leaflet, SheetJS, jsPDF, html5-qrcode, font (lihat vendor/LICENSES)

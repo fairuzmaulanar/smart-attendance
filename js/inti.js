@@ -7,7 +7,7 @@
 'use strict';
 var CFG = window.CONFIG || {};
 var MODE_DEMO = !CFG.GAS_API_URL || /^demo$/i.test(CFG.GAS_API_URL);
-var VERSI_APP = '1.3.1';
+var VERSI_APP = '1.4.0';
 
 /* ---------- Utilitas ---------- */
 function $(s, el) { return (el || document).querySelector(s); }
@@ -20,7 +20,39 @@ function ikon(n, kls) { return '<svg class="ik ' + (kls || '') + '" aria-hidden=
 /* avatar inisial dengan warna tetap per nama, supaya orang yang sama mudah dikenali di semua daftar */
 var WARNA_ORANG = ['w-biru', 'w-hijau', 'w-ungu', 'w-jingga', 'w-mawar'];
 function warnaOrang(n) { for (var i = 0, h = 7, t = String(n || ''); i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return WARNA_ORANG[h % WARNA_ORANG.length]; }
-function avatar(nama, kelas) { return '<span class="avatar ' + warnaOrang(nama) + (kelas ? ' ' + kelas : '') + '" aria-hidden="true">' + esc(inisial(nama)) + '</span>'; }
+function avatar(nama, kelas) { return '<span class="avatar ' + warnaOrang(nama) + (kelas ? ' ' + kelas : '') + '" data-n="' + esc(nama) + '" aria-hidden="true">' + isiAvatar(nama) + '</span>'; }
+function isiAvatar(nama) { var u = FotoContoh.url(nama); return u ? '<img src="' + u + '" width="56" height="56" alt="">' : esc(inisial(nama)); }
+/* Foto profil orang tanpa wajah: hanya untuk karyawan contoh (penanda CONTOH dari server). Karyawan asli selalu inisial,
+   juga bila namanya kebetulan sama. Daftarnya diperbarui setiap kali daftar karyawan diterima, jadi hilang sendiri setelah data contoh dihapus. */
+var FotoContoh = {
+  orang: {}, gambar: {},
+  url: function (n) {
+    if (!this.orang[n] || !window.gambarContoh_) return '';
+    return this.gambar[n] || (this.gambar[n] = 'data:image/svg+xml,' + encodeURIComponent(gambarContoh_(n, this.orang[n], 'profil', '40 56 220 220')));
+  },
+  adalah: function (k) { return !!k && [].concat(k.penanda || []).indexOf('CONTOH') > -1; },
+  /** dari karyawan.list: satu-satunya sumber yang tahu siapa saja karyawan contoh */
+  dariDaftar: function (daftar) {
+    var o = {}, asli = {}, self = this;
+    (daftar || []).forEach(function (k) { if (self.adalah(k)) o[k.nama] = k.jenis_kelamin || 'L'; else asli[k.nama] = 1; });
+    Object.keys(asli).forEach(function (n) { delete o[n]; });
+    try { if (Object.keys(o).length) localStorage.setItem('sa_contoh', JSON.stringify(o)); else localStorage.removeItem('sa_contoh'); } catch (e) { }
+    this.pakai(o);
+  },
+  /** saat masuk: karyawan biasa hanya tahu dirinya sendiri, admin memakai daftar terakhir sampai yang baru diterima */
+  dariBoot: function (b) {
+    var o = {}, me = b.me;
+    if (b.menu.indexOf('karyawan') > -1) { try { o = JSON.parse(localStorage.getItem('sa_contoh') || '{}') || {}; } catch (e) { } if (MODE_DEMO && !Object.keys(o).length) Object.keys(window.ORANG_CONTOH || {}).forEach(function (n) { o[n] = 'L'; }); }
+    if (this.adalah(me)) o[me.nama] = o[me.nama] || 'L'; else delete o[me.nama];
+    this.pakai(o);
+  },
+  pakai: function (o) {
+    var self = this, sama = JSON.stringify(o) === JSON.stringify(this.orang); this.orang = o; if (sama) return;
+    this.gambar = {};
+    if (window.gambarContoh_ || !Object.keys(o).length) this.pasang(); else muatSkrip('js/orang-contoh.js').then(function () { self.pasang(); }, function () { });
+  },
+  pasang: function () { $$('.avatar[data-n]').forEach(function (e) { var isi = isiAvatar(e.dataset.n); if (e.innerHTML !== isi) e.innerHTML = isi; }); }
+};
 function inisial(n) { return String(n || '?').trim().split(/\s+/).slice(0, 2).map(function (x) { return x[0]; }).join('').toUpperCase(); }
 var BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -205,6 +237,7 @@ function serverLama() {
 }
 function catatanServer(teks) { return serverLama() ? '<div class="peringatan-kotak">' + ikon('alert-triangle') + '<div><b>Server perlu diperbarui.</b> Server masih versi ' + esc(versiServer()) + ', sedangkan aplikasi ini butuh ' + SERVER_MIN + '. ' + teks + '</div></div>' : ''; }
 var LENGKAPI = {
+  'karyawan.list': function (d) { FotoContoh.dariDaftar(d.daftar); },
   'jadwal.list': function (d) { (d.karyawan || []).forEach(function (k) { k.rotasi = k.rotasi || []; k.rencana = k.rencana || 0; }); },
   'pengajuan.saya': function (d) { var s = d.saldo; if (s && s.berhak === undefined) { s.berhak = true; s.bawaan = s.bawaan || 0; } d.aturan = d.aturan || {}; }
 };
@@ -373,7 +406,7 @@ var Sesi = {
   berakhir: function (pesan) { if (!this.token) return; this.hapus(); Toast.peringatan(pesan || 'Sesi berakhir. Silakan masuk kembali.'); Router.ke('#/login'); },
   bootTersimpan: function () { try { return JSON.parse(sessionStorage.getItem('boot_' + this.uid) || 'null'); } catch (e) { return null; } },
   terapkanBoot: function (b) {
-    this.boot = b; this.me = b.me; Jam.setel(b.server.waktu); Jam.zona = b.server.zona || 'Asia/Jakarta';
+    this.boot = b; this.me = b.me; Jam.setel(b.server.waktu); Jam.zona = b.server.zona || 'Asia/Jakarta'; FotoContoh.dariBoot(b);
     try { sessionStorage.setItem('boot_' + this.uid, JSON.stringify(b)); localStorage.setItem('sa_admin', b.me.admin ? '1' : '0'); } catch (e) { }
     if (b.me.admin && !window.HalAdmin) muatSkrip('js/admin.js').catch(function () { });
   },
@@ -599,7 +632,7 @@ var Shell = {
       $('#nav-samping').innerHTML = '<p class="catatan-sandi">Menu akan muncul setelah kata sandi awal diganti.</p><div class="grup">Akun</div><button type="button" class="menu" data-keluar>' + ikon('log-out') + '<span class="teks-menu">Keluar</span></button>';
       $('#nav-samping [data-keluar]').onclick = function (e) { e.preventDefault(); Sesi.keluar(); };
       $('#bawahnav').innerHTML = '';
-      $('#nama-kaki').textContent = me.nama; $('#peran-kaki').textContent = me.labelPeran || ''; $('#av-kaki').textContent = inisial(me.nama);
+      $('#nama-kaki').textContent = me.nama; $('#peran-kaki').textContent = me.labelPeran || ''; this.avatarKaki(me.nama);
       return;
     }
     GRUP_UI.forEach(function (g) {
@@ -621,10 +654,11 @@ var Shell = {
     }).join('');
     var lain = $('#bawahnav [data-m=lainnya]'); if (lain) lain.onclick = function () { $('#app').classList.add('laci'); var m = $('#nav-samping .menu'); if (m) setTimeout(function () { m.focus(); }, 260); };
     $('#nama-pt').textContent = b.setting.NAMA_PERUSAHAAN || ''; try { localStorage.setItem('sa_pt', b.setting.NAMA_PERUSAHAAN || ''); } catch (e) { } $('#nama-kaki').textContent = me.nama; $('#peran-kaki').textContent = me.labelPeran + (me.departemen ? ' · ' + me.departemen : '');
-    $('#av-kaki').textContent = inisial(me.nama);
+    this.avatarKaki(me.nama);
     var tot = (badge.persetujuan || 0) + (badge.kecurigaan || 0) + (badge.perangkat || 0); $('#bdg-lonceng').hidden = !tot;
     this.aktifkan(Router.kini);
   },
+  avatarKaki: function (nama) { var e = $('#av-kaki'); e.dataset.n = nama; e.innerHTML = isiAvatar(nama); },
   aktifkan: function (id, def) {
     if (!this.terpasang) return;
     $('#app').classList.toggle('di-beranda', id === 'beranda');
@@ -959,7 +993,7 @@ PWA.dengar();
    ============================================================ */
 function mulaiAplikasi() {
   PWA.daftar(); Polling.mulai();
-  var siap = MODE_DEMO ? muatSkrip('demo/demo.js').then(function () { return DEMO.siap(); }) : Promise.resolve();
+  var siap = MODE_DEMO ? muatSkrip('js/orang-contoh.js').then(function () { return muatSkrip('demo/demo.js'); }).then(function () { return DEMO.siap(); }) : Promise.resolve();
   siap.then(function () {
     var punya = Sesi.muat();
     if (!punya) { Router.tampilkan(); return; }

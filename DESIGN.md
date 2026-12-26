@@ -144,3 +144,10 @@ Semua halaman diperiksa di lebar 280–430 px (tegak), HP mendatar, dan tablet. 
 - **Urutan isi:** logo, nama perusahaan (paling besar), garis emas, lalu "Smart Attendance" sebagai keterangan. Nama diambil dari Pengaturan pada sesi terakhir di perangkat itu, lalu `NAMA_PERUSAHAAN` di `js/config.js`. Bila keduanya kosong, "Smart Attendance" yang tampil besar.
 - **Tinggi kepala di HP** 40% layar, paling tinggi 340 px. Pada layar dengan tinggi ≤ 600 px logo pindah ke samping nama supaya tombol Masuk tidak terdorong.
 - **Foto tanpa orang, papan nama lembaga, layar, atau dokumen.** Berkas ada di `gambar/` (WebP, ±100 KB dan ±45 KB); sumber dan lisensinya di `gambar/LISENSI.md`. Kredit di kaki halaman login wajib tampil selama foto ini dipakai.
+
+## Tambahan 1.4.0: foto karyawan contoh
+
+- **Ilustrasi tanpa wajah** (`gambarContoh_()` di `js/orang-contoh.js`): bidang warna datar, tanpa mata, hidung, dan mulut. Semua orang di dalamnya fiktif.
+- **Satu orang satu penampilan.** Rambut atau kerudung, kulit, pakaian, dan kacamata ditetapkan per nama di `ORANG_CONTOH`, jadi foto profil, referensi, dan absennya selalu orang yang sama. Pakaian mengikuti pekerjaannya: rompi untuk gudang, seragam untuk keamanan, batik, kemeja, atau blazer untuk kantor.
+- **Foto absen berbeda dari foto profil:** lebih dekat, sedikit miring, latar tempat kerja yang buram. Masuk bercahaya pagi, pulang bercahaya sore, shift malam gelap.
+- **Hanya untuk karyawan contoh.** Karyawan asli tetap memakai inisial berwarna, juga bila namanya sama. Foto wajah untuk verifikasi tidak pernah dipakai sebagai foto profil, karena persetujuannya hanya untuk absensi.
