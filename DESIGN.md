@@ -106,3 +106,33 @@ Pemilik memilih arah ini dari tiga rancangan yang dibandingkan (25 Des 2026), ka
 - Fitur yang belum bisa dikerjakan server lama disembunyikan atau dijelaskan lewat `catatanServer()`. Penetapan jadwal bergilir ditahan, karena server 1.0.x akan mengosongkan jadwal karyawan.
 - Yang tidak boleh mengubah melihat daftar label dan nilai (`.set-baca`), bukan deretan isian mati, beserta cara mendapatkan izin. Izin selalu lewat `Sesi.bolehUbah`, bukan nama peran.
 - Form panjang memakai `bilahSimpan()` + `pantauUbah()`: tombol simpan menempel di bawah layar begitu ada perubahan, menyebut jumlahnya, dan hanya yang berubah yang dikirim. Form yang belum disimpan (`data-ubah`) tidak ditimpa penyegaran latar.
+
+## Tambahan 1.3.0: layar HP dan tombol Instal
+
+Semua halaman diperiksa di lebar 280–430 px (tegak), HP mendatar, dan tablet. Ukuran acuan terkecil adalah 320 px; di 280 px (HP lipat) tampilan boleh lebih rapat, tetapi tidak boleh terpotong atau meluber.
+
+**Tombol Instal**
+- Tampil di kepala aplikasi setelah masuk, hanya bila aplikasi belum terpasang (`PWA` di `js/inti.js`, elemen beratribut `data-instal`). Di Beranda tombol ini duduk di samping lonceng, dan sapaan turun ke baris sendiri supaya nama tidak terpotong.
+- Warnanya biru lembut, bukan emas. Emas tetap milik tombol Absen.
+- Android dan desktop: satu ketukan membuka jendela instal peramban. iPhone tidak menyediakan itu untuk situs, jadi yang terbuka adalah tiga langkah singkat beserta ikon yang dicari.
+- Kartu "Instal aplikasi" tetap ada di Profil walau tombol di kepala sudah disembunyikan.
+
+**Batas lebar**
+
+| Lebar | Yang berubah |
+|---|---|
+| ≤ 1023 px | Kerangka HP (menu geser, navigasi bawah). Tabel menjadi baris ringkas; empat angka ringkas menjadi satu strip. Di 761–1023 px judul kolom menjadi bilah "Urutkan" yang bisa digeser. |
+| ≤ 760 px | Filter dilipat di balik satu tombol. Tombol kepala halaman satu baris; sisanya masuk "Lainnya" atau "Unduh". Kartu shift digeser menyamping. |
+| ≤ 640 px | Isian dua kolom menjadi satu. Kata tambahan pada label disembunyikan (`.lbr`). |
+| ≤ 480 px dan ≤ 350 px | Jarak dari tepi mengecil lewat token `--tepi` dan `--isi`. |
+| ≤ 300 px | Tombol Instal tinggal ikon; tombol panjang boleh dua baris. |
+
+**Aturan**
+- **Nama, judul, dan angka tidak pernah dipotong dengan "…".** Teksnya turun baris. Yang boleh dibatasi hanya ringkasan isi pesan di daftar (`.rk-pesan`) dan pilihan di kotak pilihan, karena teks utuhnya ada di detail.
+- **Tanggal, rentang jam, dan satuan tidak terpisah baris:** `.utuh`, `jamUtuh()`, dan spasi tak terputus sebelum "m" atau "km".
+- **Label dengan bagian yang disembunyikan ditulis dalam satu `<span>`** (`<span>Kebijakan<span class="lbr"> absensi</span></span>`). Bila langsung di dalam tombol, jarak antar-elemen membuat spasinya melebar.
+- **Beberapa tindakan di balik satu tombol memakai `pilihLembar()`,** lembar bawah dengan ikon, nama, dan satu baris keterangan. Hanya satu tindakan utama yang tampil di kepala halaman.
+- **Baris yang bisa digeser selalu memudar di tepinya** (`rapikanGeser()`), dan pilihan yang aktif digulir ke tampilan. Halamannya sendiri tidak boleh bergeser menyamping.
+- **Kalender jadwal memakai titik berwarna per shift** di HP dengan legenda jam di bawahnya. Jam seperti "08:00" tidak muat di kotak tanggal 320 px.
+- **Batas aman notch** memakai token `--aman-*` di setiap bidang yang menempel ke tepi layar, termasuk kiri dan kanan saat HP mendatar.
+- **Kamera saat HP mendatar:** oval di tengah, petunjuk di kanan, status di kiri, supaya wajah tidak tertutup.

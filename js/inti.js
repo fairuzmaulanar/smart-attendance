@@ -7,7 +7,7 @@
 'use strict';
 var CFG = window.CONFIG || {};
 var MODE_DEMO = !CFG.GAS_API_URL || /^demo$/i.test(CFG.GAS_API_URL);
-var VERSI_APP = '1.2.1';
+var VERSI_APP = '1.3.0';
 
 /* ---------- Utilitas ---------- */
 function $(s, el) { return (el || document).querySelector(s); }
@@ -26,6 +26,10 @@ var BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Ag
 var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 var HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 function tglIndo(t, panjang) { t = String(t || ''); if (t.length < 10) return t || '-'; var b = +t.slice(5, 7) - 1; return (+t.slice(8, 10)) + ' ' + (panjang ? BULAN[b] : BLN[b]) + ' ' + t.slice(0, 4); }
+/* rentang jam ditulis utuh dalam satu baris; masukannya teks yang sudah di-esc */
+function jamUtuh(t) { return t.replace(/\d\d[:.]\d\d ?[–-] ?\d\d[:.]\d\d/g, '<span class="utuh">$&</span>'); }
+/* "2026-12-21 08:44" → "21 Des 2026, 08:44" */
+function waktuIndo(w) { w = String(w || ''); return tglIndo(w) + (w.length >= 16 ? ', ' + w.slice(11, 16) : ''); }
 function hariIndo(t) { return HARI[new Date(String(t).slice(0, 10) + 'T12:00:00Z').getUTCDay()]; }
 function bulanIndo(b) { return BULAN[+String(b).slice(5, 7) - 1] + ' ' + String(b).slice(0, 4); }
 function angka(n, d) { return Number(n || 0).toLocaleString('id-ID', { maximumFractionDigits: d === undefined ? 1 : d }); }
@@ -35,7 +39,11 @@ function tambahHari(t, n) { var d = new Date(t + 'T12:00:00Z'); d.setUTCDate(d.g
 function haversine(a, b, c, d) { var R = 6371000, r = Math.PI / 180, x = (c - a) * r, y = (d - b) * r, h = Math.sin(x / 2) * Math.sin(x / 2) + Math.cos(a * r) * Math.cos(c * r) * Math.sin(y / 2) * Math.sin(y / 2); return 2 * R * Math.asin(Math.min(1, Math.sqrt(h))); }
 function zonaSingkat(z) { return { 'Asia/Jakarta': 'WIB', 'Asia/Makassar': 'WITA', 'Asia/Jayapura': 'WIT' }[z] || 'WIB'; }
 function hashData(d) { var s = JSON.stringify(d), h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return h; }
-function salin(teks) { return navigator.clipboard ? navigator.clipboard.writeText(teks).then(function () { Toast.sukses('Disalin ke papan klip.'); }) : Promise.resolve(); }
+function salin(teks, pesan) {
+  var cadangan = function () { var t = document.createElement('textarea'); t.value = teks; t.style.cssText = 'position:fixed;top:0;opacity:0'; document.body.appendChild(t); t.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) { } t.remove(); if (!ok) throw new Error('gagal'); };
+  return (navigator.clipboard ? navigator.clipboard.writeText(teks).catch(cadangan) : new Promise(function (ok) { cadangan(); ok(); }))
+    .then(function () { Toast.sukses(pesan || 'Disalin ke papan klip.'); }, function () { Toast.peringatan('Tidak bisa menyalin otomatis. Salin secara manual.'); });
+}
 function unduhBlob(blob, nama) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nama; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1500); }
 var _skrip = {};
 function muatSkrip(src) {
@@ -126,6 +134,16 @@ function konfirmasi(judul, pesan, o) {
     var m = Modal.buka({ judul: judul, isi: '<p class="redup">' + pesan + '</p>' + (o.catatan ? '<div class="bidang" style="margin-top:14px"><label for="kf-catatan" class="' + (o.catatanWajib ? 'wajib' : '') + '">' + esc(o.catatan) + '</label><textarea class="textarea" id="kf-catatan" rows="3"></textarea></div>' : ''),
       kaki: '<button class="btn btn-garis" data-tutup>Batal</button><button class="btn ' + (o.bahaya ? 'btn-bahaya' : 'btn-primer') + '" data-aksi="ya">' + esc(o.label || 'Lanjutkan') + '</button>',
       aksi: { ya: function (b, e, api) { var c = $('#kf-catatan', api.el); if (o.catatanWajib && c && c.value.trim().length < 3) { c.classList.add('salah'); c.focus(); return; } api.hasil = c ? c.value.trim() : true; api.tutup(); } },
+      saatTutup: function () { ok(m && m.hasil !== undefined ? m.hasil : false); } });
+  });
+}
+
+/* Lembar pilihan: beberapa tindakan di balik satu tombol, untuk kepala halaman di HP. pilihan = [[nilai, ikon, judul, keterangan], …]; hasilnya nilai yang diketuk, atau false. */
+function pilihLembar(judul, pilihan) {
+  return new Promise(function (ok) {
+    var m = Modal.buka({ judul: judul, kaki: false, isi: '<div class="daftar">' + pilihan.map(function (p) {
+        return '<button type="button" class="baris-klik" data-aksi="pilih" data-v="' + p[0] + '"><span class="avatar w-abu">' + ikon(p[1]) + '</span><span class="isi"><b>' + p[2] + '</b>' + (p[3] ? '<small>' + p[3] + '</small>' : '') + '</span></button>'; }).join('') + '</div>',
+      aksi: { pilih: function (b, e, api) { api.hasil = b.dataset.v; api.tutup(); } },
       saatTutup: function () { ok(m && m.hasil !== undefined ? m.hasil : false); } });
   });
 }
@@ -441,7 +459,8 @@ var Router = {
     var selesai = function () {
       if (seq !== self.seq) return; clearTimeout(self._sk);
       if (opsi.diam) el.style.animation = 'none';
-      isi.innerHTML = ''; isi.appendChild(el);
+      var h1 = el.querySelector('.kepala-hal h1'); if (h1 && h1.textContent === $('#judul-hal').textContent) h1.classList.add('judul-sama');   // di HP judul ini sudah tertulis di kepala aplikasi
+      isi.innerHTML = ''; isi.appendChild(el); rapikanGeser(el);
       if (opsi.diam) window.scrollTo(0, gulir); else if (pindah) window.scrollTo(0, 0);
       antrNanti.forEach(function (f) { try { f(); } catch (e) { console.error(e); } });
     };
@@ -476,6 +495,22 @@ var _niat = {};
   }, { passive: true });
 });
 window.addEventListener('hashchange', function () { if (_tumpukan.length) _tumpukan.slice().forEach(function (p) { p.tutup(); }); Router.tampilkan(); });
+
+/* ---------- Baris yang digeser menyamping (tab, chip, kartu shift) ---------- */
+/* Pilihan yang aktif selalu digulir ke tampilan, dan tepi yang masih menyimpan isi dibuat memudar supaya terlihat bisa digeser. */
+var GESER = '.tab-garis, .baris-chip, .kisi-shift';
+function tandaiGeser(w) {
+  var sisa = w.scrollWidth - w.clientWidth;
+  w.classList.toggle('lagi-kanan', sisa - w.scrollLeft > 4); w.classList.toggle('lagi-kiri', sisa > 4 && w.scrollLeft > 4);
+}
+function rapikanGeser(akar) {
+  $$(GESER, akar).forEach(function (w) {
+    var a = w.querySelector('.aktif'), r = w.getBoundingClientRect(), ra = a && a.getBoundingClientRect();
+    if (a && w.scrollWidth > w.clientWidth + 1) w.scrollLeft += ra.left - r.left - (w.clientWidth - ra.width) / 2;
+    tandaiGeser(w); w.addEventListener('scroll', function () { tandaiGeser(w); }, { passive: true });
+  });
+}
+window.addEventListener('resize', debounce(function () { $$(GESER + ', .pakai-ringkas thead tr').forEach(tandaiGeser); }, 150));
 
 /* ---------- Kerangka muat & kosong ---------- */
 function kerangka(tipe) {
@@ -537,9 +572,8 @@ var Shell = {
     app.innerHTML = '<aside class="sidebar" id="sidebar"><div class="merek"><span class="panjang">Smart Attendance</span><span class="singkat" aria-hidden="true">SA</span><small id="nama-pt"></small></div><nav id="nav-samping" aria-label="Menu utama"></nav>' +
       '<div class="kaki"><button type="button" class="pengguna" id="pengguna-kaki" aria-haspopup="dialog"><span class="avatar" id="av-kaki"></span><div style="min-width:0"><b id="nama-kaki" style="font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></b><small id="peran-kaki"></small></div></button></div></aside>' +
       '<div class="tirai" id="tirai"></div><div class="utama"><header class="topbar"><button class="btn btn-hantu btn-ikon" id="btn-menu" aria-label="Buka atau tutup menu">' + ikon('menu') + '</button>' +
-      '<div class="judul-hal" id="judul-hal"></div>' + (MODE_DEMO ? '<span class="lencana l-info" title="Data tersimpan di peramban ini">Demo</span>' : '') + '<span class="lencana l-netral hanya-desktop" id="jam-top" style="font-variant-numeric:tabular-nums"></span>' +
-      '<button class="btn btn-hantu btn-ikon lonceng" id="btn-lonceng" aria-label="Notifikasi">' + ikon('bell') + '<span class="bdg" id="bdg-lonceng" hidden></span></button>' +
-      '<button class="btn btn-hantu btn-ikon hanya-hp" id="btn-profil-top" aria-label="Profil saya"><span class="avatar" id="av-top" style="width:32px;height:32px;font-size:12px"></span></button></header>' +
+      '<div class="judul-hal" id="judul-hal"></div>' + (MODE_DEMO ? '<span class="lencana l-info hanya-desktop" title="Data tersimpan di peramban ini">Demo</span>' : '') + '<span class="lencana l-netral hanya-desktop" id="jam-top" style="font-variant-numeric:tabular-nums"></span>' + tombolInstal() +
+      '<button class="btn btn-hantu btn-ikon lonceng" id="btn-lonceng" aria-label="Notifikasi">' + ikon('bell') + '<span class="bdg" id="bdg-lonceng" hidden></span></button></header>' +
       '<div class="offline-bar" id="bar-offline" hidden>' + ikon('wifi-off', 'ik-k') + '<span>Tidak ada koneksi. Data yang tampil adalah salinan terakhir.</span></div>' +
       '<main class="konten" id="isi"></main><footer class="kaki-app">Smart Attendance · versi ' + VERSI_APP + (MODE_DEMO ? ' · mode demo' : '') + '</footer></div><nav class="bawahnav" id="bawahnav" aria-label="Navigasi bawah"></nav>';
     $('#btn-menu').onclick = function () {
@@ -549,10 +583,10 @@ var Shell = {
     $('#tirai').onclick = function () { app.classList.remove('laci'); };
     // laci menu HP ditutup dengan Escape, fokus kembali ke tombol menu
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && app.classList.contains('laci') && !_tumpukan.length) { app.classList.remove('laci'); var b = $('#btn-menu'); if (b) b.focus(); } });
-    $('#pengguna-kaki').onclick = Shell.menuPengguna; $('#btn-profil-top').onclick = function () { Router.ke('#/profil'); };
+    $('#pengguna-kaki').onclick = Shell.menuPengguna;
     $('#btn-lonceng').onclick = Shell.panelNotif;
     $('#nav-samping').addEventListener('click', function (e) { if (e.target.closest('a')) app.classList.remove('laci'); });
-    this.gambarMenu(); this.statusJaringan();
+    this.gambarMenu(); this.statusJaringan(); PWA.segar();
     clearInterval(this._jam); this._jam = setInterval(function () { var e = $('#jam-top'); if (e) e.textContent = jamLokal(Jam.sekarang(), Jam.zona) + ' ' + zonaSingkat(Jam.zona); }, 1000);
   },
   gambarMenu: function () {
@@ -565,7 +599,7 @@ var Shell = {
       $('#nav-samping').innerHTML = '<p class="catatan-sandi">Menu akan muncul setelah kata sandi awal diganti.</p><div class="grup">Akun</div><button type="button" class="menu" data-keluar>' + ikon('log-out') + '<span class="teks-menu">Keluar</span></button>';
       $('#nav-samping [data-keluar]').onclick = function (e) { e.preventDefault(); Sesi.keluar(); };
       $('#bawahnav').innerHTML = '';
-      $('#nama-kaki').textContent = me.nama; $('#peran-kaki').textContent = me.labelPeran || ''; $('#av-kaki').textContent = inisial(me.nama); $('#av-top').textContent = inisial(me.nama); $('#av-top').className = 'avatar ' + warnaOrang(me.nama);
+      $('#nama-kaki').textContent = me.nama; $('#peran-kaki').textContent = me.labelPeran || ''; $('#av-kaki').textContent = inisial(me.nama);
       return;
     }
     GRUP_UI.forEach(function (g) {
@@ -587,7 +621,7 @@ var Shell = {
     }).join('');
     var lain = $('#bawahnav [data-m=lainnya]'); if (lain) lain.onclick = function () { $('#app').classList.add('laci'); var m = $('#nav-samping .menu'); if (m) setTimeout(function () { m.focus(); }, 260); };
     $('#nama-pt').textContent = b.setting.NAMA_PERUSAHAAN || ''; try { localStorage.setItem('sa_pt', b.setting.NAMA_PERUSAHAAN || ''); } catch (e) { } $('#nama-kaki').textContent = me.nama; $('#peran-kaki').textContent = me.labelPeran + (me.departemen ? ' · ' + me.departemen : '');
-    $('#av-kaki').textContent = inisial(me.nama); $('#av-top').textContent = inisial(me.nama); $('#av-top').className = 'avatar ' + warnaOrang(me.nama);
+    $('#av-kaki').textContent = inisial(me.nama);
     var tot = (badge.persetujuan || 0) + (badge.kecurigaan || 0) + (badge.perangkat || 0); $('#bdg-lonceng').hidden = !tot;
     this.aktifkan(Router.kini);
   },
@@ -609,7 +643,7 @@ var Shell = {
     if (b.persetujuan) baris.push(['persetujuan', 'check-check', b.persetujuan + ' pengajuan menunggu keputusan Anda', 'u-kuning']);
     if (b.kecurigaan) baris.push(['kecurigaan', 'shield-alert', b.kecurigaan + ' absensi ditandai perlu ditinjau', 'u-oranye']);
     if (b.perangkat) baris.push(['perangkat', 'smartphone', b.perangkat + ' perangkat menunggu persetujuan', 'u-biru']);
-    Modal.buka({ judul: 'Notifikasi', kaki: false, isi: baris.length ? '<div class="daftar" style="margin:0 -20px">' + baris.map(function (x) {
+    Modal.buka({ judul: 'Notifikasi', kaki: false, isi: baris.length ? '<div class="daftar">' + baris.map(function (x) {
       return '<a href="#/' + x[0] + '" style="color:inherit"><span class="kpi" style="padding:0"><span class="ubin ' + x[3] + '">' + ikon(x[1]) + '</span></span><span class="isi"><b>' + esc(x[2]) + '</b><small>Ketuk untuk membuka</small></span>' + ikon('chevron-right', 'ik-k') + '</a>';
     }).join('') + '</div>' : kosong('bell', 'Semua beres', 'Tidak ada tugas yang menunggu Anda.') });
   }
@@ -678,7 +712,8 @@ function Tabel(o) {
     '<div class="tbl-bungkus"><table class="tbl ' + (o.tumpuk === false ? '' : 'tumpuk-hp') + (o.ringkas ? ' pakai-ringkas' : '') + '"><thead><tr>' + (o.pilih ? '<th style="width:44px"><label class="kotak-sentuh"><input type="checkbox" aria-label="Pilih semua baris di halaman ini" data-semua></label></th>' : '') +
     o.kolom.map(function (k) { var u = k.urut !== false && k.k; return '<th class="' + (u ? 'urut ' : '') + (k.angka ? 'angka' : '') + '" data-k="' + (k.k || '') + '"' + (k.w ? ' style="width:' + k.w + '"' : '') + (u ? ' aria-sort="none"' : '') + '>' + (u ? '<button type="button" class="urut-btn">' + esc(k.label) + '<span class="panah" aria-hidden="true"></span></button>' : esc(k.label)) + '</th>'; }).join('') +
     '</tr></thead><tbody></tbody></table></div><div class="tbl-kaki"></div>';
-  var tbody = wadah.querySelector('tbody'), kaki = wadah.querySelector('.tbl-kaki');
+  var tbody = wadah.querySelector('tbody'), kaki = wadah.querySelector('.tbl-kaki'), judul = wadah.querySelector('thead tr');
+  judul.addEventListener('scroll', function () { tandaiGeser(judul); }, { passive: true });   // di tablet judul kolom menjadi bilah "Urutkan" yang bisa digeser
   if (o.saringan) Saring.hitung(wadah);
   function saring() {
     var q = st.q.toLowerCase(), rows = data;
@@ -698,6 +733,7 @@ function Tabel(o) {
     kaki.innerHTML = '<span>' + (rows.length ? ((st.hal - 1) * per + 1) + '–' + Math.min(st.hal * per, rows.length) + ' dari ' + rows.length : '0 data') + '</span>' + (hal > 1 ? '<div class="halaman">' + halamanTombol(st.hal, hal) + '</div>' : '');
     $$('th.urut', wadah).forEach(function (th) { var aktif = st.urut && st.urut.k === th.dataset.k; th.querySelector('.panah').textContent = aktif ? (st.urut.a > 0 ? '▲' : '▼') : ''; th.setAttribute('aria-sort', aktif ? (st.urut.a > 0 ? 'ascending' : 'descending') : 'none'); });
     if (o.saatGambar) o.saatGambar(irisan, rows);
+    requestAnimationFrame(function () { tandaiGeser(judul); });
   }
   function halamanTombol(h, n) {
     var b = '<button data-hal="' + (h - 1) + '" ' + (h <= 1 ? 'disabled' : '') + ' aria-label="Sebelumnya">‹</button>', set = {};
@@ -709,7 +745,7 @@ function Tabel(o) {
   var cariEl = wadah.querySelector('input[type=search]');
   if (cariEl) cariEl.addEventListener('input', debounce(function () { st.q = cariEl.value.trim(); st.hal = 1; gambar(); }, 250));
   wadah.addEventListener('click', function (e) {
-    var th = e.target.closest('th.urut'); if (th) { var k = th.dataset.k; st.urut = st.urut && st.urut.k === k ? { k: k, a: -st.urut.a } : { k: k, a: 1 }; gambar(); return; }
+    var th = e.target.closest('th.urut'); if (th) { var k = th.dataset.k; st.urut = st.urut && st.urut.k === k ? { k: k, a: -st.urut.a } : { k: k, a: 1 }; gambar(); var a = th.getBoundingClientRect(), b = judul.getBoundingClientRect(); judul.scrollLeft += Math.max(0, a.right - b.right + 40) || Math.min(0, a.left - b.left - 40); return; }
     var hb = e.target.closest('[data-hal]'); if (hb && !hb.disabled) { st.hal = +hb.dataset.hal; gambar(); wadah.scrollIntoView({ block: 'nearest' }); return; }
     if (e.target.matches('[data-semua]')) { saring().slice((st.hal - 1) * per, st.hal * per).forEach(function (r) { if (e.target.checked) terpilih[r[o.kunci || 'id']] = r; else delete terpilih[r[o.kunci || 'id']]; }); gambar(); if (o.saatPilih) o.saatPilih(api.terpilih()); return; }
     var tr = e.target.closest('tbody tr[data-id]'); if (!tr) return;
@@ -741,7 +777,7 @@ var Grafik = {
   _tip: function (el) { var t = el.querySelector('.grafik-tip'); if (!t) { t = document.createElement('div'); t.className = 'grafik-tip'; el.appendChild(t); } return t; },
   _skala: function (maks) { if (maks <= 0) return { maks: 4, langkah: 1 }; var p = Math.pow(10, Math.floor(Math.log10(maks))), n = maks / p, l = n <= 1 ? .2 : n <= 2 ? .5 : n <= 5 ? 1 : 2; l = Math.max(1, l * p); return { maks: Math.max(l, Math.ceil(maks / l) * l), langkah: l }; },
   garis: function (el, o) {
-    var W = Math.max(320, Math.round(el.clientWidth || 640)), H = o.tinggi || 240, pl = 36, pr = 12, pt = 12, pb = 28, n = o.label.length;
+    var W = Math.max(220, Math.round(el.clientWidth || 640)), H = o.tinggi || 240, pl = 36, pr = 12, pt = 12, pb = 28, n = o.label.length;
     var maks = 0; o.seri.forEach(function (s) { s.data.forEach(function (v) { maks = Math.max(maks, v || 0); }); });
     var sk = this._skala(o.maks || maks), x = function (i) { return pl + (n <= 1 ? 0 : i * (W - pl - pr) / (n - 1)); }, y = function (v) { return pt + (H - pt - pb) * (1 - (v || 0) / sk.maks); };
     var g = '<g class="kisi-g">'; for (var v = 0; v <= sk.maks + 1e-9; v += sk.langkah) g += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y(v) + '" y2="' + y(v) + '"/>'; g += '</g><g class="sumbu">';
@@ -760,7 +796,7 @@ var Grafik = {
     });
   },
   batang: function (el, o) {
-    var W = Math.max(320, Math.round(el.clientWidth || 640)), H = o.tinggi || 240, pl = 36, pr = 8, pt = 12, pb = 28, n = o.label.length, ns = o.seri.length, tumpuk = !!o.tumpuk;
+    var W = Math.max(220, Math.round(el.clientWidth || 640)), H = o.tinggi || 240, pl = 36, pr = 8, pt = 12, pb = 28, n = o.label.length, ns = o.seri.length, tumpuk = !!o.tumpuk;
     var maks = 0; for (var i = 0; i < n; i++) { var t = 0; o.seri.forEach(function (s) { t = tumpuk ? t + (s.data[i] || 0) : Math.max(t, s.data[i] || 0); }); maks = Math.max(maks, t); }
     var sk = this._skala(maks), y = function (v) { return pt + (H - pt - pb) * (1 - v / sk.maks); }, lebarGrup = (W - pl - pr) / Math.max(1, n), lb = Math.min(36, lebarGrup * .6 / (tumpuk ? 1 : ns));
     var g = '<g class="kisi-g">'; for (var v = 0; v <= sk.maks + 1e-9; v += sk.langkah) g += '<line x1="' + pl + '" x2="' + (W - pr) + '" y1="' + y(v) + '" y2="' + y(v) + '"/>'; g += '</g><g class="sumbu">';
@@ -840,9 +876,14 @@ var Login = {
 };
 
 /* ============================================================
-   PWA: service worker + pembaruan
+   PWA: service worker, pembaruan, dan tombol instal
    ============================================================ */
+/* Tombol instal: elemen beratribut data-instal (kepala aplikasi, kepala Beranda, dan Profil).
+   - Chrome, Edge, dan Samsung Internet mengirim beforeinstallprompt: satu ketukan membuka jendela instal bawaan peramban.
+   - iPhone tidak memberi situs cara membuka jendela itu, dan Chrome bisa belum siap pada kunjungan pertama. Yang terbuka: langkah singkat sesuai perangkatnya.
+   - Tombol di kepala hilang bila aplikasi dibuka dari layar utama atau sudah ditandai terpasang (sa_terpasang). Di Profil tetap ada. */
 var PWA = {
+  prompt: null, lembar: null,
   daftar: function () {
     if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
     navigator.serviceWorker.register('./sw.js').then(function (reg) {
@@ -851,10 +892,63 @@ var PWA = {
         w.addEventListener('statechange', function () { if (w.state === 'installed' && navigator.serviceWorker.controller) Toast.info('Versi baru aplikasi tersedia.', { aksi: 'Muat ulang', klik: function () { location.reload(); }, lama: 15000 }); });
       });
     }).catch(function () { });
-    window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); PWA.prompt = e; });
   },
-  pasang: function () { if (!PWA.prompt) return false; PWA.prompt.prompt(); PWA.prompt = null; return true; }
+  dengar: function () {
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault(); PWA.prompt = e; PWA.tandai(false);                    // peramban menyatakan belum terpasang, mis. setelah dicopot
+      if (PWA.lembar && !PWA.lembar.ditutup) {                                  // sedang membaca langkah manual: ganti dengan cara satu ketukan
+        PWA.lembar.isi.innerHTML = '<p class="redup">Peramban Anda sudah siap. Ketuk tombol di bawah, lalu pilih <b>Instal</b>.</p>';
+        $('.m-kaki', PWA.lembar.el).innerHTML = '<button type="button" class="btn btn-garis" data-tutup>Nanti</button><button type="button" class="btn btn-primer" data-aksi="langsung">' + ikon('download') + 'Instal sekarang</button>';
+      }
+    });
+    window.addEventListener('appinstalled', function () {
+      PWA.prompt = null; PWA.tandai(true); if (PWA.lembar) PWA.lembar.tutup();
+      Toast.sukses(PWA.alat().hp ? 'Aplikasi terpasang. Buka Smart Absen dari layar utama.' : 'Aplikasi terpasang. Buka Smart Absen dari daftar aplikasi.', { lama: 6000 });
+    });
+    document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('[data-instal]')) PWA.instal(); });
+    if (this.mandiri()) this.tandai(true);
+  },
+  mandiri: function () { return navigator.standalone === true || ['standalone', 'minimal-ui', 'window-controls-overlay'].some(function (m) { return window.matchMedia && matchMedia('(display-mode: ' + m + ')').matches; }); },
+  alat: function () {
+    var u = navigator.userAgent, ios = /iPhone|iPad|iPod/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1), android = /Android/.test(u);
+    return { hp: ios || android, ios: ios, samsung: /SamsungBrowser/.test(u), iosLain: ios && /CriOS|EdgiOS|FxiOS|OPT\//.test(u),
+      // halaman dibuka di dalam aplikasi lain (Instagram, Facebook, dan sejenisnya): dari sana tidak bisa diinstal
+      tempelan: /FBAN|FBAV|FB_IAB|Instagram|Line\/|TikTok|musical_ly|BytedanceWebview|MicroMessenger/.test(u) || (android && /; wv\)/.test(u)) || (ios && !/Safari\//.test(u)) };
+  },
+  bisa: function () { return location.protocol !== 'file:' && !this.mandiri() && (!!this.prompt || this.alat().hp); },
+  perlu: function () { try { if (localStorage.getItem('sa_terpasang') === '1') return false; } catch (e) { } return this.bisa(); },
+  tandai: function (ya) { try { if (ya) localStorage.setItem('sa_terpasang', '1'); else localStorage.removeItem('sa_terpasang'); } catch (e) { } this.segar(); },
+  segar: function () {
+    var perlu = this.perlu(), bisa = this.bisa(), app = $('#app');
+    $$('[data-instal=kepala]').forEach(function (b) { b.hidden = !perlu; }); $$('[data-wadah-instal]').forEach(function (b) { b.hidden = !bisa; });
+    if (app) app.classList.toggle('ada-instal', perlu);
+  },
+  instal: function () {
+    var p = this.prompt; if (!p) return this.panduan();
+    this.prompt = null;                                                         // satu kiriman peramban hanya bisa dipakai sekali; bila dibatalkan, peramban mengirim yang baru
+    try { Promise.resolve(p.prompt()).catch(function () { }); } catch (e) { return this.panduan(); }
+    Promise.resolve(p.userChoice).then(function (h) { if (h && h.outcome === 'accepted') PWA.tandai(true); else setTimeout(function () { PWA.segar(); }, 1500); }).catch(function () { });
+  },
+  panduan: function () {
+    var a = this.alat(), salinTautan = a.tempelan || a.iosLain;
+    var langkah = a.tempelan ? [['ellipsis-vertical', 'Ketuk menu titik tiga di pojok layar.'], ['external-link', a.ios ? 'Pilih <b>Buka di Safari</b>.' : 'Pilih <b>Buka di Chrome</b> atau <b>Buka di browser</b>.'], ['download', 'Masuk lagi, lalu ketuk <b>Instal aplikasi</b>.']]
+      : a.ios ? [['share', a.iosLain ? 'Ketuk <b>Bagikan</b> di dekat kolom alamat.' : 'Ketuk <b>Bagikan</b> di bilah Safari. Bila tidak terlihat, ketuk titik tiga dulu.'], ['square-plus', 'Gulir ke bawah, lalu pilih <b>Tambah ke Layar Utama</b>.'], ['check', 'Ketuk <b>Tambah</b>.']]
+      : [a.samsung ? ['menu', 'Ketuk menu tiga garis di kanan bawah.'] : ['ellipsis-vertical', 'Ketuk menu titik tiga di samping kolom alamat.'], ['square-plus', a.samsung ? 'Pilih tambah halaman, lalu layar depan.' : 'Pilih <b>Instal aplikasi</b> atau <b>Tambahkan ke layar utama</b>.'], ['check', a.samsung ? 'Ketuk <b>Tambah</b>.' : 'Ketuk <b>Instal</b>.']];
+    this.lembar = Modal.buka({ judul: 'Instal Smart Attendance',
+      isi: '<p class="redup">' + (a.tempelan ? 'Halaman ini sedang dibuka di dalam aplikasi lain. Pindahkan dulu ke peramban HP Anda.' : 'Setelah terpasang, absen dibuka langsung dari layar utama seperti aplikasi lain.') + '</p>' +
+        '<ol class="langkah-instal">' + langkah.map(function (l) { return '<li><span>' + l[1] + '</span>' + ikon(l[0]) + '</li>'; }).join('') + '</ol>' +
+        (a.iosLain ? '<p class="redup kecil">Tidak ada pilihan itu? Salin tautannya, lalu buka di Safari.</p>' : a.ios && !a.tempelan ? '<p class="redup kecil">Saat pertama dibuka dari layar utama, Anda perlu masuk sekali lagi.</p>' : ''),
+      kaki: (salinTautan ? '<button type="button" class="btn btn-garis" data-aksi="salin">' + ikon('copy') + 'Salin tautan</button>' : '<button type="button" class="btn btn-garis" data-aksi="sudah">Sudah terpasang</button>') + '<button type="button" class="btn btn-primer" data-tutup>Mengerti</button>',
+      aksi: {
+        salin: function () { salin(location.origin + location.pathname, 'Tautan disalin.'); },
+        sudah: function (b, e, api) { api.tutup(); PWA.tandai(true); Toast.info('Tombol instal disembunyikan. Masih ada di halaman Profil.'); },
+        langsung: function (b, e, api) { api.tutup(); PWA.instal(); }
+      },
+      saatTutup: function () { PWA.lembar = null; } });
+  }
 };
+function tombolInstal() { return '<button type="button" class="btn btn-instal" data-instal="kepala" aria-label="Instal aplikasi"' + (PWA.perlu() ? '' : ' hidden') + '>' + ikon('download') + '<span>Instal<span class="lbr"> aplikasi</span></span></button>'; }
+PWA.dengar();
 
 /* ============================================================
    MULAI
