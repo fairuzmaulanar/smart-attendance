@@ -136,3 +136,11 @@ Semua halaman diperiksa di lebar 280–430 px (tegak), HP mendatar, dan tablet. 
 - **Kalender jadwal memakai titik berwarna per shift** di HP dengan legenda jam di bawahnya. Jam seperti "08:00" tidak muat di kotak tanggal 320 px.
 - **Batas aman notch** memakai token `--aman-*` di setiap bidang yang menempel ke tepi layar, termasuk kiri dan kanan saat HP mendatar.
 - **Kamera saat HP mendatar:** oval di tengah, petunjuk di kanan, status di kiri, supaya wajah tidak tertutup.
+
+## Tambahan 1.3.1: foto di halaman login
+
+- **Foto hanya di bidang merek** (`.panel-merek`): setengah layar di komputer, kepala halaman di HP. Formulir selalu di bidang polos.
+- **Lapisan navy wajib ada di atas foto.** Lapisan gelapnya menempel pada blok nama (`.identitas::before`), bukan pada tinggi panel, sehingga kontras teks tetap di atas 4,5 : 1 untuk nama panjang dan layar pendek. Ini satu-satunya gradien di halaman login dan fungsinya keterbacaan.
+- **Urutan isi:** logo, nama perusahaan (paling besar), garis emas, lalu "Smart Attendance" sebagai keterangan. Nama diambil dari Pengaturan pada sesi terakhir di perangkat itu, lalu `NAMA_PERUSAHAAN` di `js/config.js`. Bila keduanya kosong, "Smart Attendance" yang tampil besar.
+- **Tinggi kepala di HP** 40% layar, paling tinggi 340 px. Pada layar dengan tinggi ≤ 600 px logo pindah ke samping nama supaya tombol Masuk tidak terdorong.
+- **Foto tanpa orang, papan nama lembaga, layar, atau dokumen.** Berkas ada di `gambar/` (WebP, ±100 KB dan ±45 KB); sumber dan lisensinya di `gambar/LISENSI.md`. Kredit di kaki halaman login wajib tampil selama foto ini dipakai.

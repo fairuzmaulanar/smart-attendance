@@ -7,7 +7,7 @@
 'use strict';
 var CFG = window.CONFIG || {};
 var MODE_DEMO = !CFG.GAS_API_URL || /^demo$/i.test(CFG.GAS_API_URL);
-var VERSI_APP = '1.3.0';
+var VERSI_APP = '1.3.1';
 
 /* ---------- Utilitas ---------- */
 function $(s, el) { return (el || document).querySelector(s); }
@@ -844,18 +844,22 @@ var Login = {
   tampil: function () {
     Shell.terpasang = false; document.title = 'Masuk · Smart Attendance';
     var app = $('#app'); app.className = '';
-    var pt = ''; try { pt = localStorage.getItem('sa_pt') || ''; } catch (e) { }
-    // Panel merek: nama aplikasi & subjudul dari arahan Stitch, nama perusahaan dari sesi terakhir. Tanpa slogan atau klaim.
-    app.innerHTML = '<div class="login"><header class="panel-merek"><span aria-hidden="true"></span>' +
-      '<div class="identitas"><p class="nama-app">Smart Attendance</p><div class="garis-emas" aria-hidden="true"></div><p class="sub">Sistem Absensi &amp; Manajemen Karyawan</p>' + (pt ? '<p class="pt">' + esc(pt) + '</p>' : '') + '</div>' +
-      '<span aria-hidden="true"></span></header>' +
+    // Nama perusahaan: dari sesi terakhir (Pengaturan), lalu dari js/config.js. Bila belum ada, nama aplikasi yang tampil besar.
+    var pt = ''; try { pt = localStorage.getItem('sa_pt') || ''; } catch (e) { } pt = pt || CFG.NAMA_PERUSAHAAN || '';
+    // Panel merek: foto kota berlapis navy, logo, lalu nama. Tanpa slogan atau klaim. Bila foto gagal dimuat, bidang navy tetap ada.
+    app.innerHTML = '<div class="login"><header class="panel-merek">' +
+      '<img class="foto-login" src="./gambar/login-1014.webp" srcset="./gambar/login-640.webp 640w, ./gambar/login-1014.webp 1014w" sizes="(max-width: 900px) 100vw, 50vw" width="1014" height="1014" alt="" fetchpriority="high" decoding="async">' +
+      '<img class="logo-login" src="./icons/icon-192.png" width="56" height="56" alt="">' +
+      '<div class="identitas"><p class="nama-app">' + esc(pt || 'Smart Attendance') + '</p><div class="garis-emas" aria-hidden="true"></div><p class="sub">' + (pt ? 'Smart Attendance, absensi karyawan' : 'Absensi dan manajemen karyawan') + '</p></div></header>' +
       '<main class="panel-form"><form id="f-login" novalidate><h1>Masuk ke akun Anda</h1><p>Gunakan email perusahaan atau NIK terdaftar.</p><div id="info-kunci"></div>' +
       '<div class="bidang"><label for="l-id" class="wajib">Email atau NIK</label><div class="input-ikon">' + ikon('user-round') + '<input class="input" id="l-id" name="id" autocomplete="username" required></div></div>' +
       '<div class="bidang"><label for="l-sandi" class="wajib">Kata sandi</label><div class="input-ikon">' + ikon('lock') + '<input class="input" id="l-sandi" name="sandi" type="password" autocomplete="current-password" required style="padding-right:48px"><button type="button" class="btn btn-hantu btn-ikon ujung" id="l-lihat" aria-label="Tampilkan sandi" aria-pressed="false">' + ikon('eye') + '</button></div></div>' +
       '<p class="kecil redup" style="margin:-4px 0 20px">Lupa sandi? Hubungi HRD untuk reset.</p>' +
       '<button class="btn btn-primer btn-besar btn-blok" id="l-masuk" data-sibuk="Masuk…">Masuk</button>' +
       (MODE_DEMO ? '<div class="info-demo"><b>Mode demo:</b> data tersimpan di peramban ini saja. Pilih akun contoh (sandi <b>Demo12345</b>):<div class="grup-btn">' + [['admin', 'Super Admin'], ['hrd', 'HRD'], ['owner', 'Owner'], ['manager', 'Manager'], ['karyawan', 'Karyawan']].map(function (a) { return '<button type="button" class="btn btn-kecil" data-demo="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div></div>' : '') +
-      '</form></main><footer class="versi kaki-login">Smart Attendance · versi ' + VERSI_APP + '</footer></div>';
+      '</form></main><footer class="versi kaki-login"><span>Smart Attendance · versi ' + VERSI_APP + '</span> ' +
+      // Kredit foto wajib tampil (lisensi CC BY-SA 2.0). Hapus baris ini hanya bila fotonya diganti; lihat gambar/LISENSI.md.
+      '<span>Foto: <a href="https://www.flickr.com/photos/thisisinbalitimur/42534174610/" target="_blank" rel="noopener noreferrer">Ya, saya inBaliTimur</a>, <a href="https://creativecommons.org/licenses/by-sa/2.0/deed.id" target="_blank" rel="noopener noreferrer">CC BY-SA 2.0</a>, dipotong</span></footer></div>';
     var f = $('#f-login');
     $('#l-lihat').onclick = function () { var s = $('#l-sandi'), lihat = s.type === 'password'; s.type = lihat ? 'text' : 'password'; this.setAttribute('aria-pressed', lihat); this.setAttribute('aria-label', lihat ? 'Sembunyikan sandi' : 'Tampilkan sandi'); };
     $$('[data-demo]').forEach(function (b) { b.onclick = function () { $('#l-id').value = b.dataset.demo; $('#l-sandi').value = 'Demo12345'; f.requestSubmit ? f.requestSubmit() : $('#l-masuk').click(); }; });

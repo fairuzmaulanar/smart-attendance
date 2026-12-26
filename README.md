@@ -24,7 +24,7 @@ DESIGN.md               arahan desain: dial, alasan tiap keputusan, catatan anti
 sw.js                   service worker (cache aset; API tidak pernah di-cache)
 css/app.css             sistem desain berbasis token (navy #0F2A4A + emas #C9A227), tema terang & gelap
 js/tema.js              tema Terang / Gelap / Ikuti sistem (dimuat lebih dulu agar tanpa kedipan)
-js/config.js            SATU-SATUNYA nilai yang diubah: GAS_API_URL
+js/config.js            SATU-SATUNYA berkas yang diubah: GAS_API_URL, dan NAMA_PERUSAHAAN (opsional)
 js/inti.js              API, cache SWR + batch + prefetch, sesi, router, tabel, grafik SVG
 js/karyawan.js          beranda, absen (kamera+liveness+GPS), riwayat, jadwal, pengajuan, profil
 js/wajah.js             face-api.js: deteksi, landmark, ekspresi, deskriptor 128-d (dimuat saat absen)
@@ -33,6 +33,7 @@ js/ikon.js              sprite ikon Lucide (dibangun otomatis)
 demo/demo.js            mode demo: backend yang sama berjalan di peramban (boleh dihapus setelah live)
 vendor/                 face-api + model, Leaflet, SheetJS, jsPDF, html5-qrcode, font (lihat vendor/LICENSES)
 icons/                  ikon PWA (SEMENTARA: monogram "SA", ganti dengan logo perusahaan)
+gambar/                 foto halaman login (sumber dan lisensi: gambar/LISENSI.md)
 ```
 
 ## Logo & tampilan
