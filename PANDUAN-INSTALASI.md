@@ -317,7 +317,7 @@ Catatan:
 
 1. **Backup dulu.** Di aplikasi, buka **Pengaturan** → **Sistem & backup** → **Backup sekarang**.
 2. **Backend.** Di Apps Script, ganti isi 11 berkas berikut, lalu simpan: `00_Config`, `01_Inti`, `04_Kode`, `06_Absensi`, `08_Pengajuan`, `09_Admin`, `10_Laporan`, `11_ScanQR`, `12_Notifikasi`, `13_Migrasi`, `14_Setup`. Bila Anda masih memakai 1.0.0 atau 1.0.1, ganti juga `02_Keamanan`.
-3. **Terbitkan.** **Deploy** → **Kelola deployment** → ikon pensil → **Versi: Versi baru** → **Deploy**.
+3. **Terbitkan.** **Deploy** → **Kelola deployment** → ikon pensil → **Versi: Versi baru** → **Deploy**. Jangan pilih **Deployment baru**, karena alamat `/exec` akan berubah dan aplikasi tidak tersambung.
 4. **Frontend.** Timpa isi folder repository dengan isi ZIP 1.1.0, kecuali `js/config.js`. Setelah itu jalankan `git add .` → `git commit -m "v1.1.0"` → `git push`.
 5. **Buka aplikasi** dan muat ulang (Ctrl+Shift+R). Pada permintaan pertama, server menambahkan tab dan kolom baru secara otomatis. Data lama tidak berubah, dan `setupAppEnvironment` tidak perlu dijalankan ulang.
 

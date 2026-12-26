@@ -459,7 +459,7 @@ Router.daftar('pengajuan', {
         '<div class="stat-mini"><b style="color:var(--peringatan)">' + r.daftar.filter(function (x) { return x.status === 'menunggu'; }).length + '</b><span>Menunggu</span></div>' +
         '<div class="stat-mini"><b style="color:var(--tautan)">' + angka(r.lemburTahunIni) + '<small class="redup" style="font-size:13px"> jam</small></b><span>Lembur ' + esc(sal.tahun) + '</span></div></div>' +
         (catatanSaldo ? '<p class="redup kecil" style="margin:0;padding:10px 16px 14px">' + catatanSaldo + '</p>' : '') + '</div>' +
-        '<div class="segmen" style="margin-bottom:14px">' + [['semua', 'Semua'], ['izin', 'Izin'], ['cuti', 'Cuti'], ['lembur', 'Lembur'], ['koreksi', 'Koreksi']].map(function (t) { return '<button data-aksi="tab" data-t="' + t[0] + '" class="' + (st.tab === t[0] ? 'aktif' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+        '<div class="segmen" style="margin-bottom:14px">' + [['semua', 'Semua'], ['izin', 'Izin'], ['cuti', 'Cuti'], ['lembur', 'Lembur'], ['koreksi', 'Koreksi']].filter(function (t) { return t[0] === 'semua' || r.kategori[t[0]]; }).map(function (t) { return '<button data-aksi="tab" data-t="' + t[0] + '" class="' + (st.tab === t[0] ? 'aktif' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
         '<div class="kartu"><div class="daftar">' + (tampil.length ? tampil.map(function (x) {
           return '<button type="button" class="baris-klik" data-aksi="detail" data-id="' + x.id + '"><span class="avatar">' + ikon(ikonPengajuan(x.jenis), 'ik-k') + '</span>' +
             '<span class="isi"><b>' + esc(judulPengajuan(x)) + ' · ' + esc(durasiPengajuan(x)) + '</b><small>' + esc(x.periode) + (x.status === 'menunggu' && x.tahap === 2 ? ' · menunggu Owner' : '') + (x.butuhLampiran ? ' · lampiran belum ada' : '') + '</small></span>' + lencana(x.status) + '</button>';
@@ -469,7 +469,7 @@ Router.daftar('pengajuan', {
         baru: function () { formPengajuan(r); },
         detail: function (el) { detailPengajuan(r.daftar.filter(function (x) { return x.id === el.dataset.id; })[0]); }
       });
-      if (ctx.q.baru) { var jn = r.kategori[ctx.q.baru] ? ctx.q.baru : ''; ctx.nanti(function () { history.replaceState(null, '', '#/pengajuan'); formPengajuan(r, jn, { tanggal: ctx.q.tgl }); }); }
+      if (ctx.q.baru) { var jn = r.kategori[ctx.q.baru] ? ctx.q.baru : ''; ctx.nanti(function () { history.replaceState(null, '', '#/pengajuan'); if (ctx.q.baru === 'koreksi' && !jn) return Toast.peringatan('Koreksi absen lewat aplikasi belum tersedia. Hubungi HRD.'); formPengajuan(r, jn, { tanggal: ctx.q.tgl }); }); }
     });
   }
 });
@@ -484,7 +484,7 @@ function formPengajuan(r, jenisAwal, awal) {
   var hariIni = tglLokal(Jam.sekarang(), Jam.zona), jenis = jenisAwal || 'izin', lampiran = '', tglAwal = /^\d{4}-\d{2}-\d{2}$/.test(awal.tanggal || '') ? awal.tanggal : hariIni;
   var bidangTgl = function (label, nama, nilai, batas) { return '<div class="bidang"><label class="wajib">' + label + '</label><input class="input" type="date" name="' + nama + '" value="' + nilai + '"' + (batas || '') + '></div>'; };
   var isiForm = function () {
-    var kat = r.kategori[jenis], h = '<div class="segmen" style="margin-bottom:16px;display:flex">' + [['izin', 'Izin'], ['cuti', 'Cuti'], ['lembur', 'Lembur'], ['koreksi', 'Koreksi']].map(function (t) { return '<button type="button" style="flex:1;padding:0 8px" data-aksi="jenis" data-j="' + t[0] + '" class="' + (jenis === t[0] ? 'aktif' : '') + '">' + t[1] + '</button>'; }).join('') + '</div><form id="f-aju" novalidate>';
+    var kat = r.kategori[jenis], h = '<div class="segmen" style="margin-bottom:16px;display:flex">' + [['izin', 'Izin'], ['cuti', 'Cuti'], ['lembur', 'Lembur'], ['koreksi', 'Koreksi']].filter(function (t) { return r.kategori[t[0]]; }).map(function (t) { return '<button type="button" style="flex:1;padding:0 8px" data-aksi="jenis" data-j="' + t[0] + '" class="' + (jenis === t[0] ? 'aktif' : '') + '">' + t[1] + '</button>'; }).join('') + '</div><form id="f-aju" novalidate>';
     if (jenis !== 'lembur') h += '<div class="bidang"><label class="wajib">' + (jenis === 'koreksi' ? 'Penyebab' : 'Kategori') + '</label><select class="select" name="kategori">' + kat.map(function (k) { return '<option>' + esc(k) + '</option>'; }).join('') + '</select></div>';
     if (jenis === 'lembur') h += bidangTgl('Tanggal lembur', 'tanggal_mulai', hariIni) + '<div class="kisi-2"><div class="bidang"><label class="wajib">Jam mulai</label><input class="input" type="time" name="jam_mulai" value="17:00"></div><div class="bidang"><label class="wajib">Jam selesai</label><input class="input" type="time" name="jam_selesai" value="19:00"></div></div>';
     else if (jenis === 'koreksi') h += bidangTgl('Tanggal absen', 'tanggal_mulai', tglAwal, ' max="' + hariIni + '"' + (r.koreksi.dari ? ' min="' + r.koreksi.dari + '"' : '')) +
@@ -513,7 +513,7 @@ function formPengajuan(r, jenisAwal, awal) {
       var kat = nilai('kategori'), a = (r.aturan || {})[kat], el = e && e.target, dok = '';
       if (jenis === 'cuti' && el && (el.name === 'kategori' || el.name === 'tanggal_mulai')) { var akhir = akhirCuti(a, nilai('tanggal_mulai')); if (akhir > nilai('tanggal_selesai') || el.name === 'kategori' || (a && (a.bulan || a.satuan === 'kalender'))) $('[name=tanggal_selesai]', f).value = akhir; }
       if (jenis === 'izin') {
-        tulis('info', kat === 'Sakit' ? 'Sakit ' + r.sakitLampiran + ' hari kerja atau lebih perlu surat keterangan dokter. Bila suratnya belum ada, kirim dulu lalu unggah menyusul.' : 'Hari libur dan akhir pekan tidak dihitung.');
+        tulis('info', kat === 'Sakit' && r.sakitLampiran ? 'Sakit ' + r.sakitLampiran + ' hari kerja atau lebih perlu surat keterangan dokter. Bila suratnya belum ada, kirim dulu lalu unggah menyusul.' : 'Hari libur dan akhir pekan tidak dihitung.');
         dok = kat === 'Sakit' ? 'Surat keterangan dokter' : '';
       } else if (jenis === 'cuti') {
         var s = r.saldo, batas = a && (a.bulan ? 'Paling lama ' + a.bulan + ' bulan.' : a.maks ? 'Paling lama ' + a.maks + (a.satuan === 'kalender' ? ' hari kalender.' : ' hari kerja.') : '');
@@ -524,7 +524,7 @@ function formPengajuan(r, jenisAwal, awal) {
         tulis('history', r.koreksi.maksHari ? 'Isi hanya jam yang perlu diperbaiki. Berlaku untuk ' + r.koreksi.maksHari + ' hari terakhir. Sisa kuota bulan ini <b>' + r.koreksi.sisa + ' dari ' + r.koreksi.maksBulan + '</b>.' : 'Koreksi lewat aplikasi sedang dimatikan. Hubungi HRD.');
       } else {
         var m = nilai('jam_mulai') && nilai('jam_selesai') ? jamMenitSelisih(nilai('jam_mulai'), nilai('jam_selesai')) : 0; if (m <= 0) m += 1440;
-        tulis('timer', 'Durasi: <b>' + angka(m / 60) + ' jam</b>. Batas hari kerja ' + angka(r.lembur.maksHari) + ' jam per hari dan ' + angka(r.lembur.maksMinggu) + ' jam per minggu.');
+        tulis('timer', 'Durasi: <b>' + angka(m / 60) + ' jam</b>.' + (r.lembur ? ' Batas hari kerja ' + angka(r.lembur.maksHari) + ' jam per hari dan ' + angka(r.lembur.maksMinggu) + ' jam per minggu.' : ''));
       }
       var lb = $('#aju-lamp', api.el); if (lb) lb.textContent = dok ? 'Lampiran: ' + dok.charAt(0).toLowerCase() + dok.slice(1) : 'Lampiran (opsional)';
     };

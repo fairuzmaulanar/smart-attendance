@@ -7,7 +7,7 @@
 'use strict';
 var CFG = window.CONFIG || {};
 var MODE_DEMO = !CFG.GAS_API_URL || /^demo$/i.test(CFG.GAS_API_URL);
-var VERSI_APP = '1.2.0';
+var VERSI_APP = '1.2.1';
 
 /* ---------- Utilitas ---------- */
 function $(s, el) { return (el || document).querySelector(s); }
@@ -151,6 +151,18 @@ function tampilGalat(f, err) {
   var pertama = f.querySelector('.salah'); if (pertama) pertama.focus();
   Toast.galat(pesanGalat(err));
 }
+/* Bilah simpan: menempel di bawah layar begitu ada isian yang berubah. Isian awal dicatat saat dipasang. */
+function bilahSimpan(teks) { return '<div class="bilah-simpan"><span data-jumlah role="status">Belum ada perubahan</span><div class="grup-btn"><button type="button" class="btn btn-garis" data-aksi="batal-ubah" disabled>Batalkan</button><button class="btn btn-primer" data-sibuk="Menyimpan…" disabled>' + ikon('check') + (teks || 'Simpan perubahan') + '</button></div></div>'; }
+function pantauUbah(f, tambahan) {
+  var isi = function (el) { return el.type === 'checkbox' ? String(el.checked) : el.value.trim(); }, el = $$('input, select, textarea', f), awal = el.map(isi), api = {};
+  api.ubah = function () { return el.filter(function (x, n) { return isi(x) !== awal[n]; }); };
+  api.jumlah = function () { return api.ubah().length + (tambahan ? tambahan() : 0); };
+  api.segar = function () {
+    var n = api.jumlah(), b = $('.bilah-simpan', f); b.classList.toggle('aktif', n > 0); if (n) f.dataset.ubah = n; else delete f.dataset.ubah;
+    $('[data-jumlah]', b).textContent = n ? n + ' perubahan belum disimpan' : 'Belum ada perubahan'; $$('button', b).forEach(function (x) { x.disabled = !n; });
+  };
+  f.addEventListener('input', api.segar); f.addEventListener('change', api.segar); return api;
+}
 function sibuk(btn, janji) {
   if (!btn) return janji; var isi = btn.innerHTML; btn.disabled = true; btn.innerHTML = '<span class="putar"></span>' + (btn.dataset.sibuk || 'Memproses…');
   return janji.then(function (r) { btn.disabled = false; btn.innerHTML = isi; return r; }, function (e) { btn.disabled = false; btn.innerHTML = isi; throw e; });
@@ -165,6 +177,24 @@ aksiBaca('cuti.saldo jadwal.riwayat auth.boot badge.data beranda.data absen.mula
   'curiga.list karyawan.list org.list jadwal.list perangkat.list ref.data laporan.data scan.index scan.report blast.list set.get notif.get audit.list akses.get migrasi.pindai');
 function ApiError(code, message, fields, reason) { this.code = code || 'SERVER'; this.message = message || 'Terjadi kesalahan.'; this.fields = fields || null; this.reason = reason || ''; }
 ApiError.prototype = Object.create(Error.prototype);
+/* Kode server (Apps Script) diperbarui terpisah dari tampilan, jadi bisa tertinggal. Jawaban server lama dilengkapi di sini
+   agar halaman tetap terbuka; yang memang belum bisa dikerjakan server disembunyikan atau dijelaskan, bukan dibiarkan gagal. */
+var SERVER_MIN = '1.1.0';
+function versiServer() { return API.versiServer || (Sesi.boot && Sesi.boot.server && Sesi.boot.server.versi) || ''; }
+function serverLama() {
+  var v = versiServer(); if (!v) return false;
+  var a = v.split('.'), b = SERVER_MIN.split('.'); for (var i = 0; i < 3; i++) { var d = (+a[i] || 0) - (+b[i] || 0); if (d) return d < 0; } return false;
+}
+function catatanServer(teks) { return serverLama() ? '<div class="peringatan-kotak">' + ikon('alert-triangle') + '<div><b>Server perlu diperbarui.</b> Server masih versi ' + esc(versiServer()) + ', sedangkan aplikasi ini butuh ' + SERVER_MIN + '. ' + teks + '</div></div>' : ''; }
+var LENGKAPI = {
+  'jadwal.list': function (d) { (d.karyawan || []).forEach(function (k) { k.rotasi = k.rotasi || []; k.rencana = k.rencana || 0; }); },
+  'pengajuan.saya': function (d) { var s = d.saldo; if (s && s.berhak === undefined) { s.berhak = true; s.bawaan = s.bawaan || 0; } d.aturan = d.aturan || {}; }
+};
+function lengkapi(aksi, r) {
+  if (!r) return;
+  if (r.ok && r.data && LENGKAPI[aksi]) LENGKAPI[aksi](r.data);
+  if (!r.ok && r.error && /^Aksi tidak dikenal/.test(r.error.message || '')) r.error = { code: 'SERVER_LAMA', message: 'Fitur ini belum ada di server' + (versiServer() ? ' versi ' + versiServer() : '') + '. Server perlu diperbarui ke versi ' + SERVER_MIN + '.' };
+}
 var API = {
   putus: false, lastMs: 0, versiServer: '',
   panggil: function (action, payload, o) {
@@ -181,7 +211,7 @@ var API = {
       if (!o.diam) Muat.selesai();
       if (res.tokenBaru) Sesi.simpanToken(res.tokenBaru);
       if (res.st) Jam.setel(res.st + Math.min(800, (res.ms || 0) / 4));
-      if (res.ms != null) self.lastMs = res.ms; if (res.v) self.versiServer = res.v;
+      if (res.ms != null) self.lastMs = res.ms;
       if (res.nq > 0) kurasNotif();
       if (!res.ok) {
         var er = res.error || {};
@@ -210,6 +240,10 @@ var API = {
     }
     return p.then(function (res) {
       if (self.putus) { self.putus = false; Shell.statusJaringan(); }
+      if (res.v) self.versiServer = res.v;
+      lengkapi(req.action, res);
+      if (req.action === 'batch' && res.ok) (res.data || []).forEach(function (r, n) { lengkapi((req.payload.calls[n] || {}).action, r); });
+      (res.sesudah || []).forEach(function (r, n) { lengkapi((req.payload._sesudah && req.payload._sesudah[n] || [])[0], r); });
       if (!res.ok && res.error && res.error.code === 'SERVER_BUSY' && coba < 3) return jeda(700 * (coba + 1)).then(function () { return self._kirim(req, o, coba + 1); });
       return res;
     }, function (err) {
@@ -286,7 +320,7 @@ var Data = {
   },
   segarkan: function (daftar) { var self = this; daftar.forEach(function (x) { var k = self.kunci(x[0], x[1]); if (!self.inflight[k]) self._jaringan(x[0], x[1] || {}, k, true); }); },
   simpanSesi: debounce(function () { try { var o = {}; Object.keys(Data.c).sort(function (a, b) { return Data.c[b].t - Data.c[a].t; }).slice(0, 30).forEach(function (k) { if (k.indexOf('absen.foto') !== 0 && k.indexOf('pengajuan.lampiran') !== 0) o[k] = Data.c[k]; }); sessionStorage.setItem('swr_' + Sesi.uid, JSON.stringify(o)); } catch (e) { } }, 1200),
-  pulihkanSesi: function () { try { var o = JSON.parse(sessionStorage.getItem('swr_' + Sesi.uid) || '{}'); Object.keys(o).forEach(function (k) { o[k].basi = true; Data.c[k] = o[k]; }); } catch (e) { } }
+  pulihkanSesi: function () { try { var o = JSON.parse(sessionStorage.getItem('swr_' + Sesi.uid) || '{}'); Object.keys(o).forEach(function (k) { o[k].basi = true; lengkapi(k.split('|')[0], { ok: true, data: o[k].d }); Data.c[k] = o[k]; }); } catch (e) { } }
 };
 function Q(a, p, o) { return Data.ambil(a, p || {}, o); }
 function T(a, p, o) { return API.panggil(a, p || {}, o); }
@@ -423,7 +457,8 @@ var Router = {
       Data.prefetch(menuPrefetch());
     }
   },
-  segarkanDiam: debounce(function () { if (!Sesi.token || _tumpukan.length) return; var d = Halaman[Router.kini]; if (d && !d.penuh && !d.tanpaSegarDiam) Router.tampilkan({ diam: true }); }, 120),
+  segarkanDiam: debounce(function () { if (!Sesi.token || _tumpukan.length || $('#isi form[data-ubah]')) return;   // isian yang belum disimpan tidak ditimpa
+    var d = Halaman[Router.kini]; if (d && !d.penuh && !d.tanpaSegarDiam) Router.tampilkan({ diam: true }); }, 120),
   muatUlang: function () { var isi = $('#isi .isi-hal'); if (isi) isi.classList.add('redupkan'); this.tampilkan({ diam: true }); }
 };
 function menuPrefetch() {
@@ -800,7 +835,7 @@ var Login = {
     });
     API.hangatkan('login');
     try { if (localStorage.getItem('sa_admin') === '1') muatSkrip('js/admin.js').catch(function () { }); } catch (e) { }
-    if (window.innerWidth > 640) setTimeout(function () { var i = $('#l-id'); if (i) i.focus(); }, 50);
+    if (window.innerWidth > 640) setTimeout(function () { var i = $('#l-id'); if (i && !f.contains(document.activeElement)) i.focus(); }, 50);   // jangan merebut kursor dari isian yang sudah dipilih
   }
 };
 

@@ -100,3 +100,9 @@ Pemilik memilih arah ini dari tiga rancangan yang dibandingkan (25 Des 2026), ka
 - **Dashboard: satu kartu navy, empat ubin, dua kolom.** Merah untuk belum absen, kuning untuk terlambat, biru untuk izin, jingga untuk ditandai. Kolom kiri "Perlu perhatian" menurut keadaan absen, kolom kanan pengajuan yang menunggu keputusan.
 - **Angka "Belum absen" hanya menghitung yang jam masuknya sudah lewat.** Shift yang belum mulai ditulis terpisah dalam satu baris, jadi angka merah selalu berarti ada yang perlu dikerjakan.
 - **Setujui dan Tolak langsung dari dashboard,** tetap lewat dialog konfirmasi yang menyebut nama pengajuannya. Pengajuan yang melanggar batas atau kurang lampiran hanya diberi tombol "Periksa", sehingga catatannya pasti terbaca dulu.
+
+## Tambahan 1.2.1: server lama dan Pengaturan
+- Tampilan dan server (Apps Script) diperbarui terpisah. Versi server minimum ada di `SERVER_MIN` (`js/inti.js`). Jawaban server lama dilengkapi di `LENGKAPI`; halaman tidak boleh gagal hanya karena satu isian belum dikirim server.
+- Fitur yang belum bisa dikerjakan server lama disembunyikan atau dijelaskan lewat `catatanServer()`. Penetapan jadwal bergilir ditahan, karena server 1.0.x akan mengosongkan jadwal karyawan.
+- Yang tidak boleh mengubah melihat daftar label dan nilai (`.set-baca`), bukan deretan isian mati, beserta cara mendapatkan izin. Izin selalu lewat `Sesi.bolehUbah`, bukan nama peran.
+- Form panjang memakai `bilahSimpan()` + `pantauUbah()`: tombol simpan menempel di bawah layar begitu ada perubahan, menyebut jumlahnya, dan hanya yang berubah yang dikirim. Form yang belum disimpan (`data-ubah`) tidak ditimpa penyegaran latar.
