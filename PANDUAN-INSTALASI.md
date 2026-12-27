@@ -273,30 +273,41 @@ Untuk rencana pindah ke PostgreSQL nanti, jalankan fungsi `eksporSkemaPostgres` 
 
 ## F. Mode demo
 
-Kosongkan `GAS_API_URL` di `js/config.js`, atau buka `index.html` lewat server lokal. Tersedia tombol masuk cepat untuk akun demo `admin`, `hrd`, `owner`, `manager`, dan `karyawan` (sandi `Demo12345`). Semua data hanya tersimpan di browser itu.
+Di halaman login ada kotak **Akun demo, masuk cepat sebagai** dengan lima tombol: Super Admin, HRD, Owner, Manager, dan Karyawan. Satu klik langsung masuk, tanpa email dan sandi.
 
-Setelah aplikasi online, folder `demo/` boleh dihapus dari repo. Folder itu hanya dimuat saat mode demo aktif.
+- Isinya data contoh yang berjalan di browser itu saja. Server, spreadsheet, dan akun asli **tidak disentuh**, dan absen di mode demo **tidak tercatat**.
+- Bilah biru **Mode demo** di atas halaman dipakai untuk berganti peran tanpa kembali ke halaman login. **Keluar demo** menghapus data percobaan dan kembali ke login biasa.
+- Mode demo hanya berlaku di tab itu. Tab lain yang sedang memakai akun asli tidak terpengaruh.
+
+**Matikan tombolnya saat aplikasi mulai dipakai karyawan**, supaya tidak ada yang mengira sudah absen padahal sedang di mode demo. Di `js/config.js`, ubah `TOMBOL_DEMO: true` menjadi `TOMBOL_DEMO: false`, lalu push. Setelah dimatikan, folder `demo/` boleh dihapus dari repo.
+
+Bila `GAS_API_URL` di `js/config.js` dikosongkan, seluruh aplikasi berjalan dalam mode demo. Akun demo `admin`, `hrd`, `owner`, `manager`, dan `karyawan` juga bisa diketik di form dengan sandi `Demo12345`.
 
 ### Data contoh di aplikasi sungguhan (opsional)
 
 Untuk uji coba atau presentasi sebelum karyawan asli dimasukkan, isi aplikasi dengan data contoh yang tampak seperti dipakai sehari-hari:
 
-1. Di Apps Script, buka `14_Setup.gs`, pilih fungsi **isiDataContoh**, lalu klik **▷ Jalankan**. Prosesnya kurang dari satu menit.
-2. Catat isi **Log eksekusi**: sandi bersama untuk semua akun contoh (hanya tampil sekali) dan empat akun untuk mencoba tiap peran (Owner, HRD, Manager, Karyawan). Akun tersebut bisa masuk dengan NIK atau email.
-3. Buka aplikasi lalu muat ulang (Ctrl+Shift+R).
+1. Di Apps Script, klik **+** di samping **Berkas** → **Skrip**, beri nama `15_Foto_Contoh`, tempel isi `15_Foto_Contoh.gs`, lalu simpan (Ctrl+S). Berkas ini butuh server versi 1.1.0. Tidak ada berkas lain yang diubah, dan **tidak perlu deploy ulang**.
+2. Pilih fungsi **isiContohLengkap**, lalu klik **▷ Jalankan**. Bila log menulis "Belum selesai karena batas waktu", jalankan **isiFotoContoh** sekali lagi: yang sudah jadi tidak diulang.
+3. Catat isi **Log eksekusi**: sandi bersama untuk semua akun contoh (hanya tampil sekali) dan empat akun untuk mencoba tiap peran (Owner, HRD, Manager, Karyawan). Akun tersebut bisa masuk dengan NIK atau email.
+4. Buka aplikasi lalu muat ulang (Ctrl+Shift+R).
+
+Tanpa `15_Foto_Contoh.gs`, jalankan **isiDataContoh** di `14_Setup.gs`: datanya sama, hanya tanpa foto.
 
 Yang dibuat:
 - 32 karyawan di Kantor Pusat, Cabang Bandung, dan Cabang Surabaya, dengan 7 departemen dan 3 shift.
 - Absensi 60 hari terakhir sampai jam saat fungsi dijalankan, termasuk yang terlambat, pulang cepat, scan QR oleh petugas, dan kasus mencurigakan (sebagian sudah ditinjau).
 - Pengajuan izin, cuti, lembur, dan koreksi absen (menunggu, disetujui, ditolak), lengkap dengan riwayat persetujuan, saldo cuti, dan rekap lembur.
 - Perangkat dan wajah terdaftar, termasuk 2 HP yang menunggu persetujuan.
+- Foto orang **tanpa wajah** (ilustrasi, bukan orang sungguhan): foto profil, foto referensi, foto absen masuk dan pulang, serta surat sakit bertanda CONTOH. Absen lewat scan QR, centang manual, dan koreksi memang tidak berfoto.
 - Shift bergilir, rencana pindah jadwal, dan karyawan kontrak yang segera berakhir.
 - Hari libur nasional (Natal dan Tahun Baru) serta cuti bersama 24 Desember 2026.
 
 Catatan:
 - Akun coba **Karyawan** sengaja belum mendaftarkan HP dan wajah, dan belum absen hari ini. Dengan begitu Anda bisa mencoba seluruh alur absen dengan wajah Anda sendiri.
 - Email contoh memakai domain `example.com`, dan nomor HP contoh dibuat acak. Aplikasi **tidak pernah** mengirim WA atau email ke karyawan contoh, tidak memasukkannya ke pengumuman, dan tidak mengecek nomornya ke Fonnte, karena nomor acak bisa saja milik orang lain.
-- **Sebelum dipakai sungguhan**, jalankan fungsi **hapusDataContoh**. Semua karyawan contoh beserta absensi, pengajuan, perangkat, wajah, kasus, dan scan miliknya akan dihapus. Departemen dan cabang yang dibuat oleh data contoh juga dihapus, kecuali sudah dipakai karyawan asli. Data asli dan hari libur nasional tidak disentuh.
+- **Sebelum dipakai sungguhan**, jalankan fungsi **hapusContohLengkap** (atau **hapusDataContoh** bila tidak memakai `15_Foto_Contoh.gs`). Semua karyawan contoh beserta absensi, pengajuan, perangkat, wajah, kasus, dan scan miliknya akan dihapus. Departemen dan cabang yang dibuat oleh data contoh juga dihapus, kecuali sudah dipakai karyawan asli. Folder Drive "Foto Contoh" dipindahkan ke Sampah. Data asli dan hari libur nasional tidak disentuh.
+- Foto profil hanya muncul untuk karyawan contoh. Karyawan asli tetap memakai inisial nama.
 
 ---
 

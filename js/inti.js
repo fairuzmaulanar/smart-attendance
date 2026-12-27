@@ -6,8 +6,18 @@
    ============================================================ */
 'use strict';
 var CFG = window.CONFIG || {};
-var MODE_DEMO = !CFG.GAS_API_URL || /^demo$/i.test(CFG.GAS_API_URL);
-var VERSI_APP = '1.3.0';
+var ADA_SERVER = !!CFG.GAS_API_URL && !/^demo$/i.test(CFG.GAS_API_URL);
+/* TAB_DEMO: demo yang dibuka lewat tombol di halaman masuk. Hanya berlaku di tab itu (sessionStorage), server tidak dihubungi. */
+var TAB_DEMO = false; try { TAB_DEMO = ADA_SERVER && CFG.TOMBOL_DEMO !== false && sessionStorage.getItem('sa_demo') === '1'; } catch (e) { }
+var MODE_DEMO = !ADA_SERVER || TAB_DEMO;
+var VERSI_APP = '1.5.0';
+/* Penyimpanan data akun. Selama TAB_DEMO isinya dialihkan ke sessionStorage berawalan demo_, supaya token, antrean scan,
+   dan nama perusahaan milik akun asli di perangkat ini tidak tertimpa data contoh. */
+var Gudang = {
+  getItem: function (k) { return TAB_DEMO ? sessionStorage.getItem('demo_' + k) : localStorage.getItem(k); },
+  setItem: function (k, v) { if (TAB_DEMO) sessionStorage.setItem('demo_' + k, v); else localStorage.setItem(k, v); },
+  removeItem: function (k) { if (TAB_DEMO) sessionStorage.removeItem('demo_' + k); else localStorage.removeItem(k); }
+};
 
 /* ---------- Utilitas ---------- */
 function $(s, el) { return (el || document).querySelector(s); }
@@ -20,7 +30,39 @@ function ikon(n, kls) { return '<svg class="ik ' + (kls || '') + '" aria-hidden=
 /* avatar inisial dengan warna tetap per nama, supaya orang yang sama mudah dikenali di semua daftar */
 var WARNA_ORANG = ['w-biru', 'w-hijau', 'w-ungu', 'w-jingga', 'w-mawar'];
 function warnaOrang(n) { for (var i = 0, h = 7, t = String(n || ''); i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return WARNA_ORANG[h % WARNA_ORANG.length]; }
-function avatar(nama, kelas) { return '<span class="avatar ' + warnaOrang(nama) + (kelas ? ' ' + kelas : '') + '" aria-hidden="true">' + esc(inisial(nama)) + '</span>'; }
+function avatar(nama, kelas) { return '<span class="avatar ' + warnaOrang(nama) + (kelas ? ' ' + kelas : '') + '" data-n="' + esc(nama) + '" aria-hidden="true">' + isiAvatar(nama) + '</span>'; }
+function isiAvatar(nama) { var u = FotoContoh.url(nama); return u ? '<img src="' + u + '" width="56" height="56" alt="">' : esc(inisial(nama)); }
+/* Foto profil orang tanpa wajah: hanya untuk karyawan contoh (penanda CONTOH dari server). Karyawan asli selalu inisial,
+   juga bila namanya kebetulan sama. Daftarnya diperbarui setiap kali daftar karyawan diterima, jadi hilang sendiri setelah data contoh dihapus. */
+var FotoContoh = {
+  orang: {}, gambar: {},
+  url: function (n) {
+    if (!this.orang[n] || !window.gambarContoh_) return '';
+    return this.gambar[n] || (this.gambar[n] = 'data:image/svg+xml,' + encodeURIComponent(gambarContoh_(n, this.orang[n], 'profil', '40 56 220 220')));
+  },
+  adalah: function (k) { return !!k && [].concat(k.penanda || []).indexOf('CONTOH') > -1; },
+  /** dari karyawan.list: satu-satunya sumber yang tahu siapa saja karyawan contoh */
+  dariDaftar: function (daftar) {
+    var o = {}, asli = {}, self = this;
+    (daftar || []).forEach(function (k) { if (self.adalah(k)) o[k.nama] = k.jenis_kelamin || 'L'; else asli[k.nama] = 1; });
+    Object.keys(asli).forEach(function (n) { delete o[n]; });
+    try { if (Object.keys(o).length) Gudang.setItem('sa_contoh', JSON.stringify(o)); else Gudang.removeItem('sa_contoh'); } catch (e) { }
+    this.pakai(o);
+  },
+  /** saat masuk: karyawan biasa hanya tahu dirinya sendiri, admin memakai daftar terakhir sampai yang baru diterima */
+  dariBoot: function (b) {
+    var o = {}, me = b.me;
+    if (b.menu.indexOf('karyawan') > -1) { try { o = JSON.parse(Gudang.getItem('sa_contoh') || '{}') || {}; } catch (e) { } if (MODE_DEMO && !Object.keys(o).length) Object.keys(window.ORANG_CONTOH || {}).forEach(function (n) { o[n] = 'L'; }); }
+    if (this.adalah(me)) o[me.nama] = o[me.nama] || 'L'; else delete o[me.nama];
+    this.pakai(o);
+  },
+  pakai: function (o) {
+    var self = this, sama = JSON.stringify(o) === JSON.stringify(this.orang); this.orang = o; if (sama) return;
+    this.gambar = {};
+    if (window.gambarContoh_ || !Object.keys(o).length) this.pasang(); else muatSkrip('js/orang-contoh.js').then(function () { self.pasang(); }, function () { });
+  },
+  pasang: function () { $$('.avatar[data-n]').forEach(function (e) { var isi = isiAvatar(e.dataset.n); if (e.innerHTML !== isi) e.innerHTML = isi; }); }
+};
 function inisial(n) { return String(n || '?').trim().split(/\s+/).slice(0, 2).map(function (x) { return x[0]; }).join('').toUpperCase(); }
 var BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 var BLN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -205,6 +247,7 @@ function serverLama() {
 }
 function catatanServer(teks) { return serverLama() ? '<div class="peringatan-kotak">' + ikon('alert-triangle') + '<div><b>Server perlu diperbarui.</b> Server masih versi ' + esc(versiServer()) + ', sedangkan aplikasi ini butuh ' + SERVER_MIN + '. ' + teks + '</div></div>' : ''; }
 var LENGKAPI = {
+  'karyawan.list': function (d) { FotoContoh.dariDaftar(d.daftar); },
   'jadwal.list': function (d) { (d.karyawan || []).forEach(function (k) { k.rotasi = k.rotasi || []; k.rencana = k.rencana || 0; }); },
   'pengajuan.saya': function (d) { var s = d.saldo; if (s && s.berhak === undefined) { s.berhak = true; s.bawaan = s.bawaan || 0; } d.aturan = d.aturan || {}; }
 };
@@ -217,7 +260,7 @@ var API = {
   putus: false, lastMs: 0, versiServer: '',
   panggil: function (action, payload, o) {
     o = o || {};
-    var self = this, req = { action: action, token: Sesi.token || '', payload: payload || {} };
+    var self = this, sesi = Sesi.ke, req = { action: action, token: Sesi.token || '', payload: payload || {} };
     // tulis + baca ulang data halaman dalam SATU panggilan (_sesudah, turbo2 §3.10)
     if (!BACA[action] && action !== 'batch' && o.sesudah === undefined && !o.tanpaSegar) {
       var dk = Halaman[Router.kini]; if (dk && dk.muat && !dk.penuh) o.sesudah = dk.muat(Router.q).concat(dk.susulan ? dk.susulan(Router.q) : []).slice(0, 6).map(function (x) { return [x[0], x[1] || {}]; });
@@ -227,18 +270,19 @@ var API = {
     if (!o.diam) Muat.mulai();
     return this._kirim(req, o, 0).then(function (res) {
       if (!o.diam) Muat.selesai();
-      if (res.tokenBaru) Sesi.simpanToken(res.tokenBaru);
+      var kini = sesi === Sesi.ke;
+      if (res.tokenBaru && kini) Sesi.simpanToken(res.tokenBaru);
       if (res.st) Jam.setel(res.st + Math.min(800, (res.ms || 0) / 4));
       if (res.ms != null) self.lastMs = res.ms;
       if (res.nq > 0) kurasNotif();
       if (!res.ok) {
         var er = res.error || {};
-        if (er.code === 'AUTH_REQUIRED' && action !== 'auth.login') Sesi.berakhir(er.message);
-        if (er.code === 'GANTI_SANDI') Router.ke('#/ganti-sandi');
-        if (er.reason === 'AKSES_PERAN') Sesi.segarkanBoot();
+        if (kini && er.code === 'AUTH_REQUIRED' && action !== 'auth.login') Sesi.berakhir(er.message);
+        if (kini && er.code === 'GANTI_SANDI') Router.ke('#/ganti-sandi');
+        if (kini && er.reason === 'AKSES_PERAN') Sesi.segarkanBoot();
         throw new ApiError(er.code, er.message, er.fields, er.reason);
       }
-      if (!BACA[action] && action !== 'batch' && !o.tanpaSegar) Data.setelahTulis(o.sesudah, res.sesudah);
+      if (kini && !BACA[action] && action !== 'batch' && !o.tanpaSegar) Data.setelahTulis(o.sesudah, res.sesudah);
       return o.lengkap ? res : res.data;
     }, function (err) {
       if (!o.diam) Muat.selesai();
@@ -289,9 +333,10 @@ var Data = {
     return this._jaringan(a, p, k, false, o.paksa);
   },
   _jaringan: function (a, p, k, latar, segarServer) {
-    var self = this, ep = this.epoch;
+    var self = this, ep = this.epoch, sesi = Sesi.ke;
     if (this.inflight[k]) return this.inflight[k];
     var pr = this._antre(a, segarServer ? Object.assign({ _fresh: true }, p) : p, latar).then(function (d) {
+      if (sesi !== Sesi.ke) return d;   // milik akun sebelumnya: jangan masuk ke simpanan akun sekarang
       delete self.inflight[k];
       if (ep !== self.epoch && latar) return d;
       var lama = self.c[k], h = hashData(d);
@@ -299,7 +344,7 @@ var Data = {
       self.simpanSesi();
       if (latar && lama && lama.h !== h && self.dipakai[k]) Router.segarkanDiam();
       return d;
-    }, function (er) { delete self.inflight[k]; if (latar) return null; throw er; });
+    }, function (er) { if (sesi === Sesi.ke) delete self.inflight[k]; if (latar) return null; throw er; });
     this.inflight[k] = pr; return pr;
   },
   _antre: function (a, p, diam) {
@@ -312,15 +357,16 @@ var Data = {
   _kirimAntre: function () {
     var q = this.antre; this.antre = null;
     while (q && q.length) {
-      var paket = q.splice(0, 10);
+      var paket = q.splice(0, 10), sesi = Sesi.ke;
       if (paket.length === 1) { var j = paket[0]; API.panggil(j.a, j.p, { diam: j.diam }).then(j.ok, j.gagal); continue; }
       (function (paket) {
         API.panggil('batch', { calls: paket.map(function (j) { return { action: j.a, payload: j.p }; }) }, { diam: paket.every(function (j) { return j.diam; }) }).then(function (hasil) {
           paket.forEach(function (j, i) {
             var r = hasil[i] || {};
-            if (r.tokenBaru) Sesi.simpanToken(r.tokenBaru);
+            var kini = sesi === Sesi.ke;
+            if (r.tokenBaru && kini) Sesi.simpanToken(r.tokenBaru);
             if (r.ok) j.ok(r.data);
-            else { var er = r.error || {}; if (er.code === 'AUTH_REQUIRED') Sesi.berakhir(er.message); if (er.reason === 'AKSES_PERAN') Sesi.segarkanBoot(); j.gagal(new ApiError(er.code, er.message, er.fields, er.reason)); }
+            else { var er = r.error || {}; if (kini && er.code === 'AUTH_REQUIRED') Sesi.berakhir(er.message); if (kini && er.reason === 'AKSES_PERAN') Sesi.segarkanBoot(); j.gagal(new ApiError(er.code, er.message, er.fields, er.reason)); }
           });
         }, function (er) { paket.forEach(function (j) { j.gagal(er); }); });
       })(paket);
@@ -361,20 +407,20 @@ var Perangkat = {
    SESI & BOOT
    ============================================================ */
 var Sesi = {
-  token: '', uid: '', boot: null, me: null,
+  token: '', uid: '', boot: null, me: null, ke: 0,   // ke: nomor sesi. Jawaban server untuk sesi sebelumnya tidak boleh mengubah sesi sekarang
   _uidDari: function (t) { try { var b = String(t).split('.')[0].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '='; return JSON.parse(atob(b)).u || ''; } catch (e) { return ''; } },
-  muat: function () { try { this.token = localStorage.getItem('sa_token') || ''; } catch (e) { } this.uid = this.token ? this._uidDari(this.token) : ''; return !!this.token; },
-  simpanToken: function (t) { this.token = t; try { localStorage.setItem('sa_token', t); } catch (e) { } },
-  simpan: function (t) { this.simpanToken(t); this.uid = this._uidDari(t); },
+  muat: function () { try { this.token = Gudang.getItem('sa_token') || ''; } catch (e) { } this.uid = this.token ? this._uidDari(this.token) : ''; return !!this.token; },
+  simpanToken: function (t) { this.token = t; try { Gudang.setItem('sa_token', t); } catch (e) { } },
+  simpan: function (t) { this.ke++; this.simpanToken(t); this.uid = this._uidDari(t); },
   hapus: function () {
-    Data.hapusSemua(); try { localStorage.removeItem('sa_token'); sessionStorage.removeItem('boot_' + this.uid); Object.keys(sessionStorage).forEach(function (k) { if (/^(swr_|boot_|hst)/.test(k)) sessionStorage.removeItem(k); }); } catch (e) { }
-    this.token = ''; this.uid = ''; this.boot = null; this.me = null; HST = {};
+    Data.hapusSemua(); try { Gudang.removeItem('sa_token'); sessionStorage.removeItem('boot_' + this.uid); Object.keys(sessionStorage).forEach(function (k) { if (/^(swr_|boot_|hst)/.test(k)) sessionStorage.removeItem(k); }); } catch (e) { }
+    this.token = ''; this.uid = ''; this.boot = null; this.me = null; this.ke++; HST = {}; Router.seq++;   // halaman yang masih dimuat untuk akun tadi tidak jadi digambar
   },
-  berakhir: function (pesan) { if (!this.token) return; this.hapus(); Toast.peringatan(pesan || 'Sesi berakhir. Silakan masuk kembali.'); Router.ke('#/login'); },
+  berakhir: function (pesan) { if (!this.token) return; if (TAB_DEMO) return Demo.keluar(); this.hapus(); Toast.peringatan(pesan || 'Sesi berakhir. Silakan masuk kembali.'); Router.ke('#/login'); },
   bootTersimpan: function () { try { return JSON.parse(sessionStorage.getItem('boot_' + this.uid) || 'null'); } catch (e) { return null; } },
   terapkanBoot: function (b) {
-    this.boot = b; this.me = b.me; Jam.setel(b.server.waktu); Jam.zona = b.server.zona || 'Asia/Jakarta';
-    try { sessionStorage.setItem('boot_' + this.uid, JSON.stringify(b)); localStorage.setItem('sa_admin', b.me.admin ? '1' : '0'); } catch (e) { }
+    this.boot = b; this.me = b.me; Jam.setel(b.server.waktu); Jam.zona = b.server.zona || 'Asia/Jakarta'; FotoContoh.dariBoot(b);
+    try { sessionStorage.setItem('boot_' + this.uid, JSON.stringify(b)); Gudang.setItem('sa_admin', b.me.admin ? '1' : '0'); } catch (e) { }
     if (b.me.admin && !window.HalAdmin) muatSkrip('js/admin.js').catch(function () { });
   },
   muatBoot: function () { var self = this; return API.panggil('auth.boot', {}, { diam: true }).then(function (b) { self.terapkanBoot(b); return b; }); },
@@ -393,7 +439,7 @@ var Sesi = {
       Sesi.terapkanBoot(boot.data); return boot.data;
     });
   },
-  keluar: function () { this.hapus(); Router.ke('#/login'); },
+  keluar: function () { if (TAB_DEMO) return Demo.keluar(); this.hapus(); Router.ke('#/login'); },
   boleh: function (menu) { return !!(this.boot && this.boot.menu.indexOf(menu) > -1); },
   akses: function (fitur) { var a = this.me && this.me.akses; if (this.me && this.me.role === 'SUPERADMIN') return 'crud'; return a ? (a[fitur] || 'tidak') : null; },
   /** boleh menulis di fitur: pakai akses khusus bila diatur, jika tidak pakai daftar peran bawaan */
@@ -401,7 +447,7 @@ var Sesi = {
 };
 function halamanAwal(tebak) {
   var me = Sesi.me;
-  if (!me) { var adm = false; try { adm = localStorage.getItem('sa_admin') === '1'; } catch (e) { } return adm && window.innerWidth >= 1024 && Halaman.dashboard ? 'dashboard' : 'beranda'; }
+  if (!me) { var adm = false; try { adm = Gudang.getItem('sa_admin') === '1'; } catch (e) { } return adm && window.innerWidth >= 1024 && Halaman.dashboard ? 'dashboard' : 'beranda'; }
   if (me.admin && Sesi.boleh('dashboard') && window.innerWidth >= 1024) return 'dashboard';
   return 'beranda';
 }
@@ -572,9 +618,9 @@ var Shell = {
     app.innerHTML = '<aside class="sidebar" id="sidebar"><div class="merek"><span class="panjang">Smart Attendance</span><span class="singkat" aria-hidden="true">SA</span><small id="nama-pt"></small></div><nav id="nav-samping" aria-label="Menu utama"></nav>' +
       '<div class="kaki"><button type="button" class="pengguna" id="pengguna-kaki" aria-haspopup="dialog"><span class="avatar" id="av-kaki"></span><div style="min-width:0"><b id="nama-kaki" style="font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></b><small id="peran-kaki"></small></div></button></div></aside>' +
       '<div class="tirai" id="tirai"></div><div class="utama"><header class="topbar"><button class="btn btn-hantu btn-ikon" id="btn-menu" aria-label="Buka atau tutup menu">' + ikon('menu') + '</button>' +
-      '<div class="judul-hal" id="judul-hal"></div>' + (MODE_DEMO ? '<span class="lencana l-info hanya-desktop" title="Data tersimpan di peramban ini">Demo</span>' : '') + '<span class="lencana l-netral hanya-desktop" id="jam-top" style="font-variant-numeric:tabular-nums"></span>' + tombolInstal() +
+      '<div class="judul-hal" id="judul-hal"></div>' + (MODE_DEMO ? '<span class="lencana l-info hanya-desktop" title="Data contoh, tersimpan di peramban ini saja">Demo</span>' : '') + '<span class="lencana l-netral hanya-desktop" id="jam-top" style="font-variant-numeric:tabular-nums"></span>' + tombolInstal() +
       '<button class="btn btn-hantu btn-ikon lonceng" id="btn-lonceng" aria-label="Notifikasi">' + ikon('bell') + '<span class="bdg" id="bdg-lonceng" hidden></span></button></header>' +
-      '<div class="offline-bar" id="bar-offline" hidden>' + ikon('wifi-off', 'ik-k') + '<span>Tidak ada koneksi. Data yang tampil adalah salinan terakhir.</span></div>' +
+      '<div class="offline-bar" id="bar-offline" hidden>' + ikon('wifi-off', 'ik-k') + '<span>Tidak ada koneksi. Data yang tampil adalah salinan terakhir.</span></div>' + (MODE_DEMO ? Demo.bilah() : '') +
       '<main class="konten" id="isi"></main><footer class="kaki-app">Smart Attendance · versi ' + VERSI_APP + (MODE_DEMO ? ' · mode demo' : '') + '</footer></div><nav class="bawahnav" id="bawahnav" aria-label="Navigasi bawah"></nav>';
     $('#btn-menu').onclick = function () {
       if (window.innerWidth >= 1024) { app.classList.toggle('ciut'); localStorage.setItem('sa_ciut', app.classList.contains('ciut') ? '1' : '0'); return; }
@@ -585,13 +631,14 @@ var Shell = {
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && app.classList.contains('laci') && !_tumpukan.length) { app.classList.remove('laci'); var b = $('#btn-menu'); if (b) b.focus(); } });
     $('#pengguna-kaki').onclick = Shell.menuPengguna;
     $('#btn-lonceng').onclick = Shell.panelNotif;
+    if (MODE_DEMO) Demo.pasangBilah();
     $('#nav-samping').addEventListener('click', function (e) { if (e.target.closest('a')) app.classList.remove('laci'); });
     this.gambarMenu(); this.statusJaringan(); PWA.segar();
     clearInterval(this._jam); this._jam = setInterval(function () { var e = $('#jam-top'); if (e) e.textContent = jamLokal(Jam.sekarang(), Jam.zona) + ' ' + zonaSingkat(Jam.zona); }, 1000);
   },
   gambarMenu: function () {
     if (!this.terpasang || !Sesi.boot) return;
-    var b = Sesi.boot, me = b.me, menu = b.menu, badge = b.badge || {}, html = '';
+    var b = Sesi.boot, me = b.me, menu = b.menu, badge = b.badge || {}, html = '', pd = $('#demo-peran'); if (pd) pd.value = Demo.peran();
     // Sandi awal belum diganti: menu belum bisa dipakai, jadi jangan ditampilkan sebagai tautan yang tidak berfungsi.
     var wajibSandi = !!((Sesi.me && Sesi.me.wajib_ganti_sandi) || me.wajib_ganti_sandi);
     $('#app').classList.toggle('mode-sandi', wajibSandi);
@@ -599,7 +646,7 @@ var Shell = {
       $('#nav-samping').innerHTML = '<p class="catatan-sandi">Menu akan muncul setelah kata sandi awal diganti.</p><div class="grup">Akun</div><button type="button" class="menu" data-keluar>' + ikon('log-out') + '<span class="teks-menu">Keluar</span></button>';
       $('#nav-samping [data-keluar]').onclick = function (e) { e.preventDefault(); Sesi.keluar(); };
       $('#bawahnav').innerHTML = '';
-      $('#nama-kaki').textContent = me.nama; $('#peran-kaki').textContent = me.labelPeran || ''; $('#av-kaki').textContent = inisial(me.nama);
+      $('#nama-kaki').textContent = me.nama; $('#peran-kaki').textContent = me.labelPeran || ''; this.avatarKaki(me.nama);
       return;
     }
     GRUP_UI.forEach(function (g) {
@@ -612,7 +659,7 @@ var Shell = {
     });
     html += '<div class="grup">Akun</div><button type="button" class="menu" data-keluar>' + ikon('log-out') + '<span class="teks-menu">Keluar</span></button>';
     $('#nav-samping').innerHTML = html;
-    $('#nav-samping [data-keluar]').onclick = function (e) { e.preventDefault(); konfirmasi('Keluar dari aplikasi?', 'Anda perlu masuk kembali untuk absen berikutnya.', { label: 'Keluar' }).then(function (y) { if (y) Sesi.keluar(); }); };
+    $('#nav-samping [data-keluar]').onclick = function (e) { e.preventDefault(); if (TAB_DEMO) return Demo.keluar(); konfirmasi('Keluar dari aplikasi?', 'Anda perlu masuk kembali untuk absen berikutnya.', { label: 'Keluar' }).then(function (y) { if (y) Sesi.keluar(); }); };
     var adaLain = me.admin;
     $('#bawahnav').innerHTML = [['beranda', 'Beranda', 'home'], ['riwayat', 'Riwayat', 'history'], ['pengajuan', 'Pengajuan', 'file-text'], adaLain ? ['lainnya', 'Menu', 'layout-grid'] : ['profil', 'Profil', 'circle-user-round']].map(function (x) {
       var bdg = x[0] === 'lainnya' && (badge.persetujuan || badge.kecurigaan || badge.perangkat) ? '<span class="bdg" aria-hidden="true"></span>' : '', isi = '<span class="pil">' + ikon(x[2]) + bdg + '</span>' + x[1];
@@ -620,11 +667,12 @@ var Shell = {
       return '<a href="#/' + x[0] + '" data-m="' + x[0] + '">' + isi + '</a>';
     }).join('');
     var lain = $('#bawahnav [data-m=lainnya]'); if (lain) lain.onclick = function () { $('#app').classList.add('laci'); var m = $('#nav-samping .menu'); if (m) setTimeout(function () { m.focus(); }, 260); };
-    $('#nama-pt').textContent = b.setting.NAMA_PERUSAHAAN || ''; try { localStorage.setItem('sa_pt', b.setting.NAMA_PERUSAHAAN || ''); } catch (e) { } $('#nama-kaki').textContent = me.nama; $('#peran-kaki').textContent = me.labelPeran + (me.departemen ? ' · ' + me.departemen : '');
-    $('#av-kaki').textContent = inisial(me.nama);
+    $('#nama-pt').textContent = b.setting.NAMA_PERUSAHAAN || ''; try { Gudang.setItem('sa_pt', b.setting.NAMA_PERUSAHAAN || ''); } catch (e) { } $('#nama-kaki').textContent = me.nama; $('#peran-kaki').textContent = me.labelPeran + (me.departemen ? ' · ' + me.departemen : '');
+    this.avatarKaki(me.nama);
     var tot = (badge.persetujuan || 0) + (badge.kecurigaan || 0) + (badge.perangkat || 0); $('#bdg-lonceng').hidden = !tot;
     this.aktifkan(Router.kini);
   },
+  avatarKaki: function (nama) { var e = $('#av-kaki'); e.dataset.n = nama; e.innerHTML = isiAvatar(nama); },
   aktifkan: function (id, def) {
     if (!this.terpasang) return;
     $('#app').classList.toggle('di-beranda', id === 'beranda');
@@ -844,34 +892,91 @@ var Login = {
   tampil: function () {
     Shell.terpasang = false; document.title = 'Masuk · Smart Attendance';
     var app = $('#app'); app.className = '';
-    var pt = ''; try { pt = localStorage.getItem('sa_pt') || ''; } catch (e) { }
-    // Panel merek: nama aplikasi & subjudul dari arahan Stitch, nama perusahaan dari sesi terakhir. Tanpa slogan atau klaim.
-    app.innerHTML = '<div class="login"><header class="panel-merek"><span aria-hidden="true"></span>' +
-      '<div class="identitas"><p class="nama-app">Smart Attendance</p><div class="garis-emas" aria-hidden="true"></div><p class="sub">Sistem Absensi &amp; Manajemen Karyawan</p>' + (pt ? '<p class="pt">' + esc(pt) + '</p>' : '') + '</div>' +
-      '<span aria-hidden="true"></span></header>' +
+    // Nama perusahaan: dari sesi terakhir (Pengaturan), lalu dari js/config.js. Bila belum ada, nama aplikasi yang tampil besar.
+    var pt = ''; try { pt = Gudang.getItem('sa_pt') || ''; } catch (e) { } pt = pt || CFG.NAMA_PERUSAHAAN || '';
+    // Panel merek: foto kota berlapis navy, logo, lalu nama. Tanpa slogan atau klaim. Bila foto gagal dimuat, bidang navy tetap ada.
+    app.innerHTML = '<div class="login"><header class="panel-merek">' +
+      '<img class="foto-login" src="./gambar/login-1014.webp" srcset="./gambar/login-640.webp 640w, ./gambar/login-1014.webp 1014w" sizes="(max-width: 900px) 100vw, 50vw" width="1014" height="1014" alt="" fetchpriority="high" decoding="async">' +
+      '<img class="logo-login" src="./icons/icon-192.png" width="56" height="56" alt="">' +
+      '<div class="identitas"><p class="nama-app">' + esc(pt || 'Smart Attendance') + '</p><div class="garis-emas" aria-hidden="true"></div><p class="sub">' + (pt ? 'Smart Attendance, absensi karyawan' : 'Absensi dan manajemen karyawan') + '</p></div></header>' +
       '<main class="panel-form"><form id="f-login" novalidate><h1>Masuk ke akun Anda</h1><p>Gunakan email perusahaan atau NIK terdaftar.</p><div id="info-kunci"></div>' +
       '<div class="bidang"><label for="l-id" class="wajib">Email atau NIK</label><div class="input-ikon">' + ikon('user-round') + '<input class="input" id="l-id" name="id" autocomplete="username" required></div></div>' +
       '<div class="bidang"><label for="l-sandi" class="wajib">Kata sandi</label><div class="input-ikon">' + ikon('lock') + '<input class="input" id="l-sandi" name="sandi" type="password" autocomplete="current-password" required style="padding-right:48px"><button type="button" class="btn btn-hantu btn-ikon ujung" id="l-lihat" aria-label="Tampilkan sandi" aria-pressed="false">' + ikon('eye') + '</button></div></div>' +
       '<p class="kecil redup" style="margin:-4px 0 20px">Lupa sandi? Hubungi HRD untuk reset.</p>' +
       '<button class="btn btn-primer btn-besar btn-blok" id="l-masuk" data-sibuk="Masuk…">Masuk</button>' +
-      (MODE_DEMO ? '<div class="info-demo"><b>Mode demo:</b> data tersimpan di peramban ini saja. Pilih akun contoh (sandi <b>Demo12345</b>):<div class="grup-btn">' + [['admin', 'Super Admin'], ['hrd', 'HRD'], ['owner', 'Owner'], ['manager', 'Manager'], ['karyawan', 'Karyawan']].map(function (a) { return '<button type="button" class="btn btn-kecil" data-demo="' + a[0] + '">' + a[1] + '</button>'; }).join('') + '</div></div>' : '') +
-      '</form></main><footer class="versi kaki-login">Smart Attendance · versi ' + VERSI_APP + '</footer></div>';
-    var f = $('#f-login');
+      (Demo.tampil() ? '<section class="akun-demo" aria-labelledby="jd-demo"><h2 id="jd-demo">Akun demo, masuk cepat sebagai</h2><div class="pil-demo">' + Demo.AKUN.map(function (a) { return '<button type="button" class="btn" data-demo="' + a[0] + '" data-sibuk="Menyiapkan…">' + ikon(a[2]) + a[1] + '</button>'; }).join('') + '</div><p>Tanpa sandi, untuk melihat isi menu tiap peran dengan data contoh.</p></section>' : '') +
+      '</form></main><footer class="versi kaki-login"><span>Smart Attendance · versi ' + VERSI_APP + '</span> ' +
+      // Kredit foto wajib tampil (lisensi CC BY-SA 2.0). Hapus baris ini hanya bila fotonya diganti; lihat gambar/LISENSI.md.
+      '<span>Foto: <a href="https://www.flickr.com/photos/thisisinbalitimur/42534174610/" target="_blank" rel="noopener noreferrer">Ya, saya inBaliTimur</a>, <a href="https://creativecommons.org/licenses/by-sa/2.0/deed.id" target="_blank" rel="noopener noreferrer">CC BY-SA 2.0</a>, dipotong</span></footer></div>';
+    var f = $('#f-login'), jalan = false;   // jalan: satu proses masuk pada satu waktu, supaya token akun asli tidak tersimpan sebagai akun demo
     $('#l-lihat').onclick = function () { var s = $('#l-sandi'), lihat = s.type === 'password'; s.type = lihat ? 'text' : 'password'; this.setAttribute('aria-pressed', lihat); this.setAttribute('aria-label', lihat ? 'Sembunyikan sandi' : 'Tampilkan sandi'); };
-    $$('[data-demo]').forEach(function (b) { b.onclick = function () { $('#l-id').value = b.dataset.demo; $('#l-sandi').value = 'Demo12345'; f.requestSubmit ? f.requestSubmit() : $('#l-masuk').click(); }; });
+    var kunciForm = function (ya) { jalan = ya; $$('button', f).forEach(function (b) { b.disabled = ya; }); };
+    $$('[data-demo]').forEach(function (b) { b.onclick = function () {
+      if (jalan) return; bersihGalat(f); var janji = Demo.masuk(b.dataset.demo); janji = sibuk(b, janji); kunciForm(true);
+      janji.then(function () { jalan = false; }, function (er) { kunciForm(false); Toast.galat(pesanGalat(er)); });
+    }; });
     f.addEventListener('submit', function (e) {
-      e.preventDefault(); var d = bacaForm(f), g = {};
+      e.preventDefault(); if (jalan) return; var d = bacaForm(f), g = {};
       if (!d.id) g.id = 'Email atau NIK wajib diisi.'; if (!d.sandi) g.sandi = 'Kata sandi wajib diisi.';
       if (Object.keys(g).length) return tampilGalat(f, { message: 'Lengkapi isian.', fields: g });
       bersihGalat(f);
-      sibuk($('#l-masuk'), Sesi.masuk(d.id, d.sandi)).then(function () { Toast.sukses('Selamat datang, ' + Sesi.me.nama.split(' ')[0] + '!'); Router.ke('#/' + (Sesi.me.wajib_ganti_sandi ? 'ganti-sandi' : halamanAwal())); }, function (er) {
+      var janji = sibuk($('#l-masuk'), Sesi.masuk(d.id, d.sandi)); kunciForm(true);
+      janji.then(function (r) { kunciForm(false); return r; }, function (er) { kunciForm(false); throw er; }).then(function () { Toast.sukses('Selamat datang, ' + Sesi.me.nama.split(' ')[0] + '!'); Router.ke('#/' + (Sesi.me.wajib_ganti_sandi ? 'ganti-sandi' : halamanAwal())); }, function (er) {
         if (er.code === 'TERKUNCI') $('#info-kunci').innerHTML = '<div class="peringatan-kotak">' + ikon('lock') + '<div><b>Akun dikunci sementara</b><br>' + esc(er.message) + '</div></div>';
         tampilGalat(f, er);
       });
     });
     API.hangatkan('login');
-    try { if (localStorage.getItem('sa_admin') === '1') muatSkrip('js/admin.js').catch(function () { }); } catch (e) { }
+    try { if (Gudang.getItem('sa_admin') === '1') muatSkrip('js/admin.js').catch(function () { }); } catch (e) { }
     if (window.innerWidth > 640) setTimeout(function () { var i = $('#l-id'); if (i && !f.contains(document.activeElement)) i.focus(); }, 50);   // jangan merebut kursor dari isian yang sudah dipilih
+  }
+};
+
+/* ============================================================
+   DEMO: masuk cepat tiap peran tanpa sandi (matikan dengan TOMBOL_DEMO: false di js/config.js)
+   Aplikasi dan aturannya sama, tetapi datanya contoh dan seluruhnya berjalan di peramban ini (demo/demo.js).
+   ============================================================ */
+var Demo = {
+  AKUN: [['admin', 'Super Admin', 'shield-check'], ['hrd', 'HRD', 'users'], ['owner', 'Owner', 'building-2'], ['manager', 'Manager', 'user-check'], ['karyawan', 'Karyawan', 'user-round']],
+  tampil: function () { return !ADA_SERVER || CFG.TOMBOL_DEMO !== false; },
+  siapkan: function () { return muatSkrip('js/orang-contoh.js').then(function () { return muatSkrip('demo/demo.js'); }).then(function () { return DEMO.siap(); }); },
+  /** dari halaman masuk, atau berganti peran saat demo sudah berjalan */
+  masuk: function (id) {
+    var self = this, baru = !MODE_DEMO;
+    if (baru) { TAB_DEMO = MODE_DEMO = true; try { sessionStorage.setItem('sa_demo', '1'); } catch (e) { } }
+    return this.siapkan().then(function () {
+      if (Sesi.token) Sesi.hapus();
+      if (DEMO.pulihkan) DEMO.pulihkan(id);
+      return Sesi.masuk(id, 'Demo12345');
+    }).then(function () {
+      Shell.terpasang = false; Router.kini = '';   // tanpa toast: di HP toast menutupi bilah demo, dan bilah itu sudah menyebut perannya
+      Router.ke('#/' + halamanAwal());
+    }, function (e) { if (baru) self.lepas(); throw e; });
+  },
+  peran: function () { return { SUPERADMIN: 'admin', HRD: 'hrd', OWNER: 'owner', MANAGER: 'manager' }[Sesi.me && Sesi.me.role] || 'karyawan'; },
+  bilah: function () {
+    return '<div class="bilah-demo" role="region" aria-label="Mode demo"><p><b>Mode demo</b><span>Absen di sini tidak tercatat<span class="lbr">, semua data hanya contoh</span></span></p>' +
+      '<select class="select" id="demo-peran" aria-label="Lihat sebagai peran">' + this.AKUN.map(function (a) { return '<option value="' + a[0] + '">' + a[1] + '</option>'; }).join('') + '</select>' +
+      '<button type="button" class="btn btn-garis" id="demo-keluar" aria-label="Keluar dari mode demo">' + ikon('log-out') + '<span class="lbr">Keluar demo</span></button></div>';
+  },
+  pasangBilah: function () {
+    var p = $('#demo-peran');
+    p.onchange = function () {
+      p.disabled = true; Demo.fokus = true;
+      Demo.masuk(p.value).catch(function (e) { Toast.galat(pesanGalat(e)); Sesi.keluar(); });
+    };
+    $('#demo-keluar').onclick = function () { Sesi.keluar(); };
+    if (this.fokus) { this.fokus = false; p.focus({ preventScroll: true }); }   // bilah digambar ulang setelah ganti peran
+  },
+  /** kembali ke mode biasa tanpa memuat ulang */
+  lepas: function () {
+    try { Object.keys(sessionStorage).forEach(function (k) { if (k === 'sa_demo' || k.indexOf('demo_') === 0) sessionStorage.removeItem(k); }); } catch (e) { }
+    TAB_DEMO = false; MODE_DEMO = !ADA_SERVER;
+  },
+  /** keluar dari tab demo: semua jejak data contoh dibuang, lalu halaman dimuat ulang dalam mode biasa */
+  keluar: function () {
+    Sesi.hapus(); try { sessionStorage.clear(); } catch (e) { }   // mode demo tetap berlaku sampai halaman dimuat ulang, jadi permintaan yang tersisa tidak sampai ke server
+    history.replaceState(null, '', location.pathname + '#/login'); location.reload();
   }
 };
 
@@ -954,8 +1059,13 @@ PWA.dengar();
    MULAI
    ============================================================ */
 function mulaiAplikasi() {
-  PWA.daftar(); Polling.mulai();
-  var siap = MODE_DEMO ? muatSkrip('demo/demo.js').then(function () { return DEMO.siap(); }) : Promise.resolve();
+  PWA.daftar();
+  // js/config.js tidak termuat, biasanya karena tanpa internet: jangan dikira mode demo
+  if (!window.CONFIG) { $('#app').innerHTML = kosong('wifi-off', 'Tidak dapat terhubung', 'Periksa koneksi internet, lalu coba lagi.', '<button class="btn btn-primer" onclick="location.reload()">Coba lagi</button>'); return; }
+  Polling.mulai();
+  if (TAB_DEMO && !Gudang.getItem('sa_token')) Demo.lepas();
+  var siap = MODE_DEMO ? Demo.siapkan() : Promise.resolve();
+  if (TAB_DEMO) siap = siap.catch(function (e) { Demo.lepas(); Toast.galat(pesanGalat(e)); });
   siap.then(function () {
     var punya = Sesi.muat();
     if (!punya) { Router.tampilkan(); return; }
