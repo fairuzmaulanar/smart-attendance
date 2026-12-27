@@ -12,6 +12,8 @@ Sistem absensi online dan manajemen karyawan. Absensi memakai **verifikasi wajah
    window.CONFIG = { GAS_API_URL: 'https://script.google.com/macros/s/AKfycb…/exec' };
    ```
    Jika dikosongkan (`''`), aplikasi berjalan dalam **MODE DEMO**. Datanya tersimpan di peramban, cocok untuk mencoba tampilan. Akun demo: `admin`, `hrd`, `owner`, `manager`, `karyawan` dengan sandi `Demo12345`.
+
+   Halaman login juga punya tombol akun demo tanpa sandi (data contoh di peramban, server tidak dihubungi). Matikan dengan `TOMBOL_DEMO: false` saat aplikasi mulai dipakai karyawan.
 2. Unggah folder ini ke GitHub, lalu aktifkan **Settings → Pages → Deploy from a branch → main / (root)** dan centang **Enforce HTTPS** (wajib untuk kamera & GPS).
 3. Langkah lengkap ada di `PANDUAN-INSTALASI.md`.
 
@@ -24,14 +26,14 @@ DESIGN.md               arahan desain: dial, alasan tiap keputusan, catatan anti
 sw.js                   service worker (cache aset; API tidak pernah di-cache)
 css/app.css             sistem desain berbasis token (navy #0F2A4A + emas #C9A227), tema terang & gelap
 js/tema.js              tema Terang / Gelap / Ikuti sistem (dimuat lebih dulu agar tanpa kedipan)
-js/config.js            SATU-SATUNYA berkas yang diubah: GAS_API_URL, dan NAMA_PERUSAHAAN (opsional)
+js/config.js            SATU-SATUNYA berkas yang diubah: GAS_API_URL, NAMA_PERUSAHAAN (opsional), TOMBOL_DEMO
 js/inti.js              API, cache SWR + batch + prefetch, sesi, router, tabel, grafik SVG
 js/karyawan.js          beranda, absen (kamera+liveness+GPS), riwayat, jadwal, pengajuan, profil
 js/wajah.js             face-api.js: deteksi, landmark, ekspresi, deskriptor 128-d (dimuat saat absen)
 js/admin.js             dashboard & halaman admin (dimuat hanya untuk peran admin)
 js/orang-contoh.js      ilustrasi orang tanpa wajah untuk karyawan contoh (dimuat hanya bila ada)
 js/ikon.js              sprite ikon Lucide (dibangun otomatis)
-demo/demo.js            mode demo: backend yang sama berjalan di peramban (boleh dihapus setelah live)
+demo/demo.js            mode demo: backend yang sama berjalan di peramban (boleh dihapus setelah TOMBOL_DEMO: false)
 vendor/                 face-api + model, Leaflet, SheetJS, jsPDF, html5-qrcode, font (lihat vendor/LICENSES)
 icons/                  ikon PWA (SEMENTARA: monogram "SA", ganti dengan logo perusahaan)
 gambar/                 foto halaman login (sumber dan lisensi: gambar/LISENSI.md)

@@ -6,5 +6,6 @@
    ============================================================ */
 window.CONFIG = {
   GAS_API_URL: 'https://script.google.com/macros/s/AKfycbzOWFmk-0sgxcrqLpU-wg0oV8VtWVCmhMj4ynKQ4Vm30adcdCnVJ2nWMZ377uH62Ctx/exec',
-  NAMA_PERUSAHAAN: ''   // opsional: nama di halaman login untuk perangkat yang belum pernah masuk
+  NAMA_PERUSAHAAN: '',  // opsional: nama di halaman login untuk perangkat yang belum pernah masuk
+  TOMBOL_DEMO: true     // tombol akun demo di halaman login. Ubah ke false saat aplikasi sudah dipakai karyawan
 };

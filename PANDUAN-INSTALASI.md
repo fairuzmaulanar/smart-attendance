@@ -273,9 +273,15 @@ Untuk rencana pindah ke PostgreSQL nanti, jalankan fungsi `eksporSkemaPostgres` 
 
 ## F. Mode demo
 
-Kosongkan `GAS_API_URL` di `js/config.js`, atau buka `index.html` lewat server lokal. Tersedia tombol masuk cepat untuk akun demo `admin`, `hrd`, `owner`, `manager`, dan `karyawan` (sandi `Demo12345`). Semua data hanya tersimpan di browser itu.
+Di halaman login ada kotak **Akun demo, masuk cepat sebagai** dengan lima tombol: Super Admin, HRD, Owner, Manager, dan Karyawan. Satu klik langsung masuk, tanpa email dan sandi.
 
-Setelah aplikasi online, folder `demo/` boleh dihapus dari repo. Folder itu hanya dimuat saat mode demo aktif.
+- Isinya data contoh yang berjalan di browser itu saja. Server, spreadsheet, dan akun asli **tidak disentuh**, dan absen di mode demo **tidak tercatat**.
+- Bilah biru **Mode demo** di atas halaman dipakai untuk berganti peran tanpa kembali ke halaman login. **Keluar demo** menghapus data percobaan dan kembali ke login biasa.
+- Mode demo hanya berlaku di tab itu. Tab lain yang sedang memakai akun asli tidak terpengaruh.
+
+**Matikan tombolnya saat aplikasi mulai dipakai karyawan**, supaya tidak ada yang mengira sudah absen padahal sedang di mode demo. Di `js/config.js`, ubah `TOMBOL_DEMO: true` menjadi `TOMBOL_DEMO: false`, lalu push. Setelah dimatikan, folder `demo/` boleh dihapus dari repo.
+
+Bila `GAS_API_URL` di `js/config.js` dikosongkan, seluruh aplikasi berjalan dalam mode demo. Akun demo `admin`, `hrd`, `owner`, `manager`, dan `karyawan` juga bisa diketik di form dengan sandi `Demo12345`.
 
 ### Data contoh di aplikasi sungguhan (opsional)
 

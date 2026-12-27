@@ -866,8 +866,8 @@ function laporanParam(q) {
 var Bunyi = { ctx: null, main: function (ok) { try { var c = this.ctx || (this.ctx = new (window.AudioContext || window.webkitAudioContext)()), o = c.createOscillator(), g = c.createGain(); o.connect(g); g.connect(c.destination); o.frequency.value = ok ? 880 : 220; g.gain.value = .12; o.start(); o.stop(c.currentTime + (ok ? .12 : .3)); } catch (e) { } if (navigator.vibrate) navigator.vibrate(ok ? 60 : [90, 60, 90]); } };
 var AntreScan = {
   kunci: function () { return 'scanq_' + Sesi.uid; },
-  ambil: function () { try { return JSON.parse(localStorage.getItem(this.kunci()) || '[]'); } catch (e) { return []; } },
-  simpan: function (a) { try { localStorage.setItem(this.kunci(), JSON.stringify(a)); } catch (e) { } },
+  ambil: function () { try { return JSON.parse(Gudang.getItem(this.kunci()) || '[]'); } catch (e) { return []; } },
+  simpan: function (a) { try { Gudang.setItem(this.kunci(), JSON.stringify(a)); } catch (e) { } },
   tambah: function (it) { var a = this.ambil(); a.push(it); this.simpan(a); },
   sinkron: function () {
     var a = this.ambil(); if (!a.length || navigator.onLine === false || this._jalan) return Promise.resolve(0);
@@ -887,13 +887,13 @@ Router.daftar('scan', {
   muat: function () { return [['scan.index', {}, { ttl: 300000 }]]; },
   render: function (ctx) {
     var def = this; if (def._qr) def.keluar();   // gambar ulang: matikan pemindai lama dulu agar kamera tidak tertinggal menyala
-    var st = ctx.st, simpanLs = function () { try { localStorage.setItem('scan_pref', JSON.stringify({ jenis: st.jenis, cara: st.cara })); } catch (e) { } };
-    try { var pf = JSON.parse(localStorage.getItem('scan_pref') || '{}'); st.jenis = st.jenis || pf.jenis || 'masuk'; st.cara = st.cara || pf.cara || 'qr'; } catch (e) { st.jenis = 'masuk'; st.cara = 'qr'; }
+    var st = ctx.st, simpanLs = function () { try { Gudang.setItem('scan_pref', JSON.stringify({ jenis: st.jenis, cara: st.cara })); } catch (e) { } };
+    try { var pf = JSON.parse(Gudang.getItem('scan_pref') || '{}'); st.jenis = st.jenis || pf.jenis || 'masuk'; st.cara = st.cara || pf.cara || 'qr'; } catch (e) { st.jenis = 'masuk'; st.cara = 'qr'; }
     st.riwayat = st.riwayat || [];
-    var indeksLs = function () { try { return JSON.parse(localStorage.getItem('scanidx_' + Sesi.uid) || 'null'); } catch (e) { return null; } };
+    var indeksLs = function () { try { return JSON.parse(Gudang.getItem('scanidx_' + Sesi.uid) || 'null'); } catch (e) { return null; } };
     return ctx.data().catch(function (e) { var l = indeksLs(); if (l) return [l]; throw e; }).then(function (h) {
       if (ctx.basi()) return;
-      var idx = h[0]; try { localStorage.setItem('scanidx_' + Sesi.uid, JSON.stringify(idx)); } catch (e) { }
+      var idx = h[0]; try { Gudang.setItem('scanidx_' + Sesi.uid, JSON.stringify(idx)); } catch (e) { }
       var byToken = {}; idx.daftar.forEach(function (x) { byToken[x.t] = x; });
       var antre = AntreScan.ambil(), tercatat = idx.daftar.filter(function (x) { return x.sd.indexOf(st.jenis) > -1; }).length + antre.filter(function (a) { return a.jenis === st.jenis; }).length;
       ctx.el.innerHTML = '<div class="pos-scan"><div class="kepala-hal"><div><h1>Pos Scan QR</h1><p>' + esc(Sesi.me.nama) + ' · petugas</p></div><span class="lencana ' + (navigator.onLine === false ? 'l-tolak' : 'l-valid') + '">' + ikon(navigator.onLine === false ? 'wifi-off' : 'wifi') + (navigator.onLine === false ? 'Offline' : 'Online') + (antre.length ? ' · ' + antre.length + ' antre' : '') + '</span></div>' +

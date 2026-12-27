@@ -1,7 +1,7 @@
 /* Smart Attendance: MODE DEMO (dibangun otomatis oleh tools/bangun-demo.js).
    Menjalankan kode backend Google Apps Script yang SAMA di peramban dengan simulator
    SpreadsheetApp/CacheService/PropertiesService. Data tersimpan di localStorage peramban ini.
-   Tidak dipakai saat GAS_API_URL di js/config.js diisi. */
+   Dipakai bila GAS_API_URL di js/config.js kosong, atau lewat tombol akun demo di halaman masuk (datanya lalu di sessionStorage tab itu). */
 /**
  * Simulator layanan Google Apps Script (SpreadsheetApp, CacheService, PropertiesService,
  * LockService, Utilities, DriveApp, MailApp, UrlFetchApp, ContentService, ScriptApp).
@@ -207,8 +207,8 @@
 
 window.DEMO = (function () {
   'use strict';
-  var KUNCI = 'sa_demo_v1', state = null, simpanT = null;
-  try { state = JSON.parse(localStorage.getItem(KUNCI) || 'null'); } catch (e) { state = null; }
+  var KUNCI = window.TAB_DEMO ? 'demo_data' : 'sa_demo_v1', GD = window.TAB_DEMO ? sessionStorage : localStorage, state = null, simpanT = null;
+  try { state = JSON.parse(GD.getItem(KUNCI) || 'null'); } catch (e) { state = null; }
   function simpan(st) {
     clearTimeout(simpanT);
     simpanT = setTimeout(function () {
@@ -217,8 +217,8 @@ window.DEMO = (function () {
       var contoh = function (f) { return f.mime === 'image/svg+xml'; }, asli = ids.filter(function (id) { return !contoh(st.files[id]); });
       ids.forEach(function (id) { if (contoh(st.files[id])) salin.files[id] = Object.assign({}, st.files[id], { b64: '' }); }); ids = asli;
       ids.forEach(function (id, i) { var f = st.files[id]; salin.files[id] = i < 40 ? f : Object.assign({}, f, { b64: '' }); });
-      try { localStorage.setItem(KUNCI, JSON.stringify(salin)); }
-      catch (e) { ids.forEach(function (id, i) { if (i >= 8) salin.files[id] = Object.assign({}, st.files[id], { b64: '' }); }); try { localStorage.setItem(KUNCI, JSON.stringify(salin)); } catch (e2) { console.warn('Penyimpanan demo penuh'); } }
+      try { GD.setItem(KUNCI, JSON.stringify(salin)); }
+      catch (e) { ids.forEach(function (id, i) { if (i >= 8) salin.files[id] = Object.assign({}, st.files[id], { b64: '' }); }); try { GD.setItem(KUNCI, JSON.stringify(salin)); } catch (e2) { console.warn('Penyimpanan demo penuh'); } }
     }, 500);
   }
   function gambarUlang(id, f) {
@@ -4131,5 +4131,15 @@ function suratContoh_(k, p) {
       setTimeout(function () { __reset(); var r = doPost({ postData: { contents: body } }); ok(JSON.parse(r.getContent())); }, 84 + Math.random() * 56);
     });
   }
-  return { siap: siap, post: post, G: G, reset: function () { localStorage.removeItem(KUNCI); location.reload(); } };
+  /** tombol akun demo: kembalikan sandi dan status akunnya dulu, supaya selalu bisa masuk walau tadi diubah saat mencoba */
+  function pulihkan(id) {
+    __reset();
+    kunci_(function () {
+      var k = cariAkun_(id); if (!k) return; var h = hashPass_('Demo12345', k.salt);
+      if (k.password_hash !== h || k.status !== 'aktif' || num_(k.wajib_ganti_sandi, 0) === 1) DB.update('Karyawan', k.id, { password_hash: h, status: 'aktif', wajib_ganti_sandi: 0 });
+      resetGagalLogin_(hashPendek_(id));
+    });
+    __reset();
+  }
+  return { siap: siap, post: post, pulihkan: pulihkan, G: G, reset: function () { GD.removeItem(KUNCI); location.reload(); } };
 })();

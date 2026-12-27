@@ -151,3 +151,10 @@ Semua halaman diperiksa di lebar 280–430 px (tegak), HP mendatar, dan tablet. 
 - **Satu orang satu penampilan.** Rambut atau kerudung, kulit, pakaian, dan kacamata ditetapkan per nama di `ORANG_CONTOH`, jadi foto profil, referensi, dan absennya selalu orang yang sama. Pakaian mengikuti pekerjaannya: rompi untuk gudang, seragam untuk keamanan, batik, kemeja, atau blazer untuk kantor.
 - **Foto absen berbeda dari foto profil:** lebih dekat, sedikit miring, latar tempat kerja yang buram. Masuk bercahaya pagi, pulang bercahaya sore, shift malam gelap.
 - **Hanya untuk karyawan contoh.** Karyawan asli tetap memakai inisial berwarna, juga bila namanya sama. Foto wajah untuk verifikasi tidak pernah dipakai sebagai foto profil, karena persetujuannya hanya untuk absensi.
+
+## Tambahan 1.5.0: akun demo di halaman login
+
+- **Kotak `.akun-demo` di bawah tombol Masuk,** berisi lima tombol pil berikon. Warnanya netral, supaya tombol Masuk tetap yang utama. Judulnya memakai kapital hanya di awal kalimat, sama dengan label lain.
+- **Data contoh, bukan akun asli.** Tombol tidak pernah memakai akun di server, karena halaman login bisa dibuka siapa saja. Sandi yang ditanam di halaman berarti data karyawan terbuka untuk umum.
+- **Bilah biru "Mode demo"** (`Demo.bilah()`) selalu ada di atas isi halaman dan menyebut "Absen di sini tidak tercatat". Peran diganti dari bilah itu, tanpa kembali ke halaman login.
+- **Penyimpanan terpisah.** Selama `TAB_DEMO`, data akun ditulis lewat `Gudang` ke sessionStorage tab itu. Kunci baru yang menyangkut akun harus lewat `Gudang`; pilihan tampilan (tema, menu ciut) dan id perangkat tetap di localStorage.
