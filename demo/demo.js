@@ -210,8 +210,9 @@ window.DEMO = (function () {
   var KUNCI = window.TAB_DEMO ? 'demo_data' : 'sa_demo_v1', GD = window.TAB_DEMO ? sessionStorage : localStorage, state = null, simpanT = null;
   try { state = JSON.parse(GD.getItem(KUNCI) || 'null'); } catch (e) { state = null; }
   function simpan(st) {
-    clearTimeout(simpanT);
+    clearTimeout(simpanT); if (Demo.usai) return;   // sedang keluar dari demo: jangan tulis lagi data yang baru dibuang
     simpanT = setTimeout(function () {
+      if (Demo.usai) return;
       var salin = { ss: st.ss, props: st.props, folders: st.folders, files: {} }, ids = Object.keys(st.files).sort(function (a, b) { return st.files[b].dibuat - st.files[a].dibuat; });
       // foto contoh tidak disimpan isinya: digambar ulang saat dibuka, supaya tidak menghabiskan jatah foto absen yang baru
       var contoh = function (f) { return f.mime === 'image/svg+xml'; }, asli = ids.filter(function (id) { return !contoh(st.files[id]); });
@@ -238,7 +239,7 @@ window.DEMO = (function () {
  *  di tingkat atas berkas mana pun.
  * ============================================================
  */
-var APP_VERSION = '1.1.0';
+var APP_VERSION = '1.2.0';
 var SKEMA_VERSI = '2';                                            // naik bila ada tab/kolom baru → skema ditambah otomatis (lihat pastikanSkema_)
 var APP_NAMA = 'Smart Attendance';
 var ZONA_DEFAULT = 'Asia/Jakarta';
@@ -293,6 +294,7 @@ var TAB_PARTISI = { Absensi: 1 };                                 // dipartisi p
 /* ---------- Pengaturan bawaan (sheet Pengaturan, Kelas C) ---------- */
 var PENGATURAN_DEFAULT = {
   NAMA_PERUSAHAAN: ['PT Contoh Sejahtera', 'Nama perusahaan yang tampil di aplikasi dan laporan'],
+  MULAI_PAKAI: ['', 'Hari kerja sebelum tanggal ini tidak dihitung alpa. Kosong = dihitung sejak akun karyawan dibuat'],
   WAJAH_AMBANG: ['0.50', 'Jarak maksimum kecocokan wajah (0.40 = ketat, 0.60 = longgar)'],
   WAJAH_AMBANG_TANDAI: ['0.43', 'Jarak di atas nilai ini (tetapi masih di bawah ambang) ditandai untuk ditinjau'],
   GPS_AKURASI_MAKS: ['100', 'Akurasi GPS terburuk yang masih diterima (meter)'],
@@ -322,7 +324,7 @@ var PENGATURAN_DEFAULT = {
   NOTIF_EMAIL_AKTIF: ['tidak', 'Saklar utama notifikasi email (Gmail)'],
   NOTIF_MATRIKS: ['', 'JSON kanal per kejadian (diatur dari halaman Pengaturan)'],
   NOTIF_TEMPLATE: ['', 'JSON template pesan khusus per kejadian'],
-  KEEP_WARM: ['on', 'on = pemicu tiap menit memanaskan cache agar respons cepat']
+  KEEP_WARM: ['on', 'on = pemicu tiap menit memanaskan cache agar respons cepat (pukul 05.00–21.00)']
 };
 var SETTING_PUBLIK = ['NAMA_PERUSAHAAN', 'GPS_AKURASI_MAKS', 'BUKA_SEBELUM_MENIT', 'OWNER_AMBANG_CUTI_HARI'];
 var SETTING_ANGKA = { WAJAH_AMBANG: [0.3, 0.7], WAJAH_AMBANG_TANDAI: [0.2, 0.7], GPS_AKURASI_MAKS: [5, 1000], JAM_SELISIH_MAKS: [15, 3600],
@@ -1075,10 +1077,10 @@ function jalankan_(req) {
   // Idempotensi tulis: reqId yang sama → hasil lama (aman diulang saat jaringan HP putus)
   var idemKey = a && a.tulis && p._reqId ? 'idem_' + hashPendek_(String(p._reqId) + '|' + req.action) : null;
   if (idemKey) { var lama = CacheX.get(idemKey); if (lama) { lama.ulang = true; return lama; } }
-  delete p._reqId;
+  delete p._reqId; req.idem = idemKey;
   var res = handle_(req);
   if (kunci && res.ok) { var s = {}; Object.keys(res).forEach(function (k) { if (k !== 'tokenBaru') s[k] = res[k]; }); CacheX.put(kunci, s, 300); }
-  if (idemKey && res.ok) CacheX.put(idemKey, res, 21600);
+  if (idemKey && res.ok && !res.ulang) CacheX.put(idemKey, res, 21600);
   if (Object.keys(_PEND).length || Object.keys(_APP).length || Object.keys(_PROP_UBAH).length) kunciDanFlush_();
   return res;
 }
@@ -1099,14 +1101,18 @@ function handle_(req) {
       if (g !== true && A.roles && A.roles.indexOf(me.role) === -1 && !(A.flag && punyaPenanda_(me, A.flag)))
         return { ok: false, error: { code: 'FORBIDDEN', message: 'Anda tidak memiliki izin untuk aksi ini.' } };
     }
-    var data = A.tulis && !A.lockSendiri ? kunci_(function () { return A.fn(ctx, ctx.p); }) : A.fn(ctx, ctx.p);
-    var res = { ok: true, data: data };
+    var ulang = null, data = A.tulis && !A.lockSendiri ? kunci_(function () {
+      // permintaan yang sama bisa masih berjalan saat dikirim ulang: sesudah mendapat kunci, lihat dulu apakah hasilnya sudah ada
+      if (req.idem && (ulang = CacheX.get(req.idem))) return null;
+      var d = A.fn(ctx, ctx.p); if (req.idem) { flush_(); CacheX.put(req.idem, { ok: true, data: d }, 21600); } return d;
+    }) : A.fn(ctx, ctx.p);
+    var res = ulang ? { ok: true, data: ulang.data, ulang: true } : { ok: true, data: data };
     if (ctx.sesi.tokenBaru) res.tokenBaru = ctx.sesi.tokenBaru;
     return res;
   } catch (e) {
     if (e && e.code) return { ok: false, error: { code: e.code, message: e.message, fields: e.fields || null } };
     console.error(req.action + ': ' + (e && e.stack || e));
-    return { ok: false, error: { code: 'SERVER', message: 'Kesalahan server: ' + (e && e.message || e) } };
+    return { ok: false, error: { code: 'SERVER', message: 'Terjadi kesalahan di server. Coba lagi. Bila berulang, hubungi HRD atau admin aplikasi.' } };   // rinciannya hanya di log Apps Script
   }
 }
 
@@ -1123,6 +1129,7 @@ function bacaSesudah_(daftar, res, tokenAwal) {
 /* Hangatkan cache L1 tab yang dipakai boot & dashboard */
 function hangatkan_(lingkup) {
   var c = CacheService.getScriptCache(), flag = 'warm_' + lingkup;
+  if (lingkup === 'tick') { var jam = +fmt_(new Date(), ZONA_DEFAULT, 'HH'); if (jam < 5 || jam > 20) return 'istirahat'; }   // hemat jatah waktu pemicu harian (akun gratis: 90 menit)
   if (c.get(flag)) return 'lewati'; c.put(flag, '1', lingkup === 'tick' ? 50 : 60);
   if (!prop_('SPREADSHEET_ID')) return 'belum-setup';
   try { pastikanSkema_(); } catch (e) { return 'sibuk'; }
@@ -1346,6 +1353,12 @@ function konteksHari_(dari, sampai, saring) {
   return { libur: setLibur_(), cuti: petaCuti_(dari, sampai), rek: rekamanHari_(rows), rows: rows };
 }
 /** status satu karyawan pada satu tanggal */
+/** hari kerja ini terjadi sebelum aplikasi dipakai karyawan tersebut: tidak absen bukan alpa */
+function sebelumDipakai_(k, tgl, j) {
+  var mulai = String(setting_('MULAI_PAKAI') || '').slice(0, 10); if (mulai && tgl < mulai) return true;
+  var buat = String(k.created_at || ''), hariBuat = buat.slice(0, 10); if (!hariBuat || penandaContoh_(k)) return false;
+  return tgl < hariBuat || (tgl === hariBuat && buat.slice(11, 16) > j.jam_masuk);      // akun dibuat setelah jam masuk hari itu
+}
 function statusHari_(k, tgl, kx, now) {
   now = now || Date.now();
   var r = kx.rek[k.id + '|' + tgl] || { masuk: null, pulang: null, lain: [] };
@@ -1356,10 +1369,11 @@ function statusHari_(k, tgl, kx, now) {
   var c = (kx.cuti[k.id] || []).filter(function (x) { return x.mulai <= tgl && x.selesai >= tgl; })[0];
   if (c && j.kerja) { o.kode = c.jenis; o.kategori = c.kategori; return o; }
   if (!j.kerja) { o.kode = 'libur'; o.keterangan = j.libur || 'Hari libur'; return o; }
+  if (!j.ada) { o.kode = 'nonaktif'; return o; }                 // fleksibel: tidak ada hari wajib, jadi tidak pernah alpa
   var hariIni = tanggal_(zonaKaryawan_(k), new Date(now));
   if (tgl > hariIni) { o.kode = 'akan'; return o; }
-  if (tgl === hariIni && (!j.ada || now <= j.tPulang)) { o.kode = 'belum'; return o; }
-  o.kode = 'alpa'; return o;
+  if (tgl === hariIni && now <= j.tPulang) { o.kode = 'belum'; return o; }
+  o.kode = sebelumDipakai_(k, tgl, j) ? 'nonaktif' : 'alpa'; return o;
 }
 var LABEL_STATUS_HARI = { hadir: 'Hadir', terlambat: 'Terlambat', ditandai: 'Ditandai', izin: 'Izin', cuti: 'Cuti', libur: 'Libur', alpa: 'Alpa', belum: 'Belum absen', akan: '-', nonaktif: '-' };
 
@@ -1508,10 +1522,10 @@ function aksiAbsensi_() {
 
     /* Kirim absensi — validasi final di server */
     'absen.kirim': { tulis: true, lockSendiri: true, fn: function (ctx, p) {
-      var c = CacheService.getScriptCache(), now = Date.now();
-      var n = c.get('nonce_' + teks_(p.nonce, 40));
-      wajib_(n, 'Sesi absensi kedaluwarsa. Silakan ulangi dari awal.');
-      var nn = JSON.parse(n); c.remove('nonce_' + p.nonce);        // sekali pakai
+      var c = CacheService.getScriptCache(), now = Date.now(), tiket = 'nonce_' + teks_(p.nonce, 40);
+      var n = c.get(tiket), basi = 'Sesi absensi kedaluwarsa. Silakan ulangi dari awal.';
+      wajib_(n, basi);
+      var nn = JSON.parse(n);                                      // sekali pakai: dibuang di langkah 7, setelah dapat giliran menulis
       var k = DB.get('Karyawan', ctx.me.id);
       wajib_(nn.u === k.id && now - nn.t < 300000, 'Sesi absensi tidak sah. Silakan ulangi.');
       var jenis = p.jenis === 'pulang' ? 'pulang' : 'masuk', tz = zonaKaryawan_(k), libur = setLibur_();
@@ -1568,12 +1582,14 @@ function aksiAbsensi_() {
 
       // 6) foto bukti (di luar kunci)
       var catatan = (!j.kerja && j.ada ? 'Di luar jadwal kerja' + (j.libur ? ' (' + j.libur + ')' : '') : '') + (alasanTolak ? (j.kerja ? '' : '; ') + alasanTolak : '');
-      var fotoId = '';
-      try { fotoId = simpanGambar_(p.foto, k.nik + '_' + jenis + '_' + fmt_(new Date(now), tz, 'yyyyMMdd_HHmmss') + '.jpg', folderTanggal_(tgl)); }
+      var fotoId = nn.f || '';                                     // permintaan diulang karena server ramai: foto yang sudah tersimpan dipakai lagi
+      if (!fotoId) try { fotoId = simpanGambar_(p.foto, k.nik + '_' + jenis + '_' + fmt_(new Date(now), tz, 'yyyyMMdd_HHmmss') + '.jpg', folderTanggal_(tgl)); }
       catch (e) { if (e.code) throw e; console.warn('Gagal simpan foto: ' + e.message); }
+      if (fotoId && !nn.f) { nn.f = fotoId; c.put(tiket, JSON.stringify(nn), Math.max(1, Math.ceil((nn.t + 300000 - Date.now()) / 1000))); }
 
       // 7) tulis di dalam kunci pendek
       var row = kunci_(function () {
+        wajib_(c.get(tiket), basi);                                // sudah dipakai permintaan lain yang sampai lebih dulu
         if (status !== 'ditolak') {
           var cek = rekamanHari_(DB.all(tabAbsensi_(tgl)).filter(function (r) { return r.id_karyawan === k.id && r.tanggal === tgl; }))[k.id + '|' + tgl] || {};
           if (cek[jenis]) throw galat_('DUPLIKAT', 'Absensi ' + jenis + ' Anda sudah tercatat pukul ' + String(cek[jenis].waktu_server).slice(11, 16) + '.');
@@ -1591,6 +1607,7 @@ function aksiAbsensi_() {
             detail: risiko.sinyal.map(function (x) { return x.l; }).join('; '), skor: risiko.skor, tingkat: risiko.tingkat, status_tindak_lanjut: 'baru' }]);
           kirimKeAdmin_('ABSEN_DITANDAI', k, { nama_karyawan: k.nama, jenis: jenis, waktu: String(r.waktu_server).slice(11, 16), sinyal: risiko.sinyal.map(function (x) { return x.l; }).join(', ') }, r.id);
         }
+        c.remove(tiket);
         return r;
       });
       var pesan = status === 'ditolak' ? alasanTolak
@@ -2283,6 +2300,15 @@ function validasiKaryawan_(me, p, lama) {
     penanda: (p.penanda || []).filter(function (x) { return PENANDA[x]; }).concat(penandaContoh_(lama) ? ['CONTOH'] : []).join(','),   // tanda data contoh tidak hilang saat datanya diubah
     cakupan_cabang: (p.cakupan_cabang || []).join(',') };
 }
+/** hal yang perlu dibereskan sebelum karyawan mulai absen (kartu "Persiapan" di dashboard Super Admin) */
+function siapPakai_() {
+  var o = { contoh: 0, asli: 0, mulai: setting_('MULAI_PAKAI'), adminTerjadwal: false };
+  DB.all('Karyawan').forEach(function (k) {
+    if (penandaContoh_(k)) o.contoh++; else if (k.role !== 'SUPERADMIN') { if (k.status === 'aktif') o.asli++; }
+    else if (k.nik === 'admin' && k.status === 'aktif' && jadwalKaryawan_(k)) o.adminTerjadwal = true;
+  });
+  return o;
+}
 function sinyalDari_(r) { return parseJson_(r.sinyal, []).map(function (s) { return s.l; }); }
 
 function aksiAdmin_() {
@@ -2348,7 +2374,7 @@ function aksiAdmin_() {
       });
       var kontrak = levelFitur_(me, 'karyawan') === 'tidak' ? [] : daftar.filter(function (k) { var x = sisaKontrak_(k); return x !== null && x <= 45; })
         .map(function (k) { return { id: k.id, nama: k.nama, status: k.status_kerja, akhir: k.akhir_kontrak, sisa: sisaKontrak_(k) }; }).sort(function (a, b) { return a.sisa - b.sisa; });
-      return { kontrak: kontrak.slice(0, 20), tgl: tgl, hariIni: hariIni, total: daftar.length, kpi: kpi, kemarin: kemarin, belum: belum.slice(0, 100), tren: tren, tepat: tepat,
+      return { siap: me.role === 'SUPERADMIN' ? siapPakai_() : null, kontrak: kontrak.slice(0, 20), tgl: tgl, hariIni: hariIni, total: daftar.length, kpi: kpi, kemarin: kemarin, belum: belum.slice(0, 100), tren: tren, tepat: tepat,
         perDept: Object.keys(perDept).map(function (n) { return { nama: n, jumlah: perDept[n] }; }).sort(function (a, b) { return b.jumlah - a.jumlah; }).slice(0, 8),
         pengajuan: pengajuan, kecurigaan: minggu.map(function (m) { return { label: tglIndo_(m.sampai).slice(0, 6), jumlah: m.jumlah }; }), terbaru: terbaru, aktivitas: aktivitas,
         menunggu: DB.all('Pengajuan').filter(function (x) { return x.status === 'menunggu' && bolehPutus_(me, x); }).length };
@@ -2373,7 +2399,7 @@ function aksiAdmin_() {
       var baris = daftar.map(function (k) {
         var s = statusHari_(k, tgl, kx, now), m = s.masuk, pl = s.pulang;
         return { id: k.id, nik: k.nik, nama: k.nama, departemen: namaRef_('Departemen', k.id_departemen), id_departemen: k.id_departemen, cabang: namaRef_('Cabang', k.id_cabang),
-          kode: s.kode, label: LABEL_STATUS_HARI[s.kode], kategori: s.kategori || '', jadwal: s.jadwal.ada ? s.jadwal.jam_masuk + '–' + s.jadwal.jam_pulang : 'Fleksibel', ditolak: s.ditolak,
+          kode: s.kode, label: s.kode === 'nonaktif' ? (s.jadwal.ada ? 'Tidak dihitung' : 'Tanpa jadwal') : LABEL_STATUS_HARI[s.kode], kategori: s.kategori || '', jadwal: s.jadwal.ada ? s.jadwal.jam_masuk + '–' + s.jadwal.jam_pulang : 'Fleksibel', ditolak: s.ditolak,
           masuk: m ? { id: m.id, jam: String(m.waktu_server).slice(11, 16), status: m.status, telat: num_(m.telat_menit), jarak: m.jarak_ke_kantor === '' ? null : num_(m.jarak_ke_kantor), skor: m.skor_wajah === '' ? null : num_(m.skor_wajah), metode: m.metode, lat: num_(m.lat, null), lng: num_(m.lng, null), foto: m.link_foto ? 1 : 0 } : null,
           pulang: pl ? { id: pl.id, jam: String(pl.waktu_server).slice(11, 16), status: pl.status, jarak: pl.jarak_ke_kantor === '' ? null : num_(pl.jarak_ke_kantor), skor: pl.skor_wajah === '' ? null : num_(pl.skor_wajah), metode: pl.metode, lat: num_(pl.lat, null), lng: num_(pl.lng, null), foto: pl.link_foto ? 1 : 0 } : null };
       }).filter(function (b) {
@@ -2738,6 +2764,7 @@ function aksiAdmin_() {
         if (k === 'CUTI_BAWA_SAMPAI' && !(/^\d{2}-\d{2}$/.test(v) && tglValid_('2028-' + v))) { f[k] = 'Format BB-TT, mis. 03-31.'; return; }
         if (k === 'KONTRAK_INGAT_HARI' && v && !/^\d{1,3}(\s*,\s*\d{1,3})*$/.test(v)) { f[k] = 'Angka dipisah koma, mis. 30,14,10.'; return; }
         if (SETTING_ANGKA[k]) { var n = Number(v), r = SETTING_ANGKA[k]; if (!isFinite(n) || n < r[0] || n > r[1]) { f[k] = 'Nilai ' + r[0] + '–' + r[1] + '.'; return; } }
+        if (k === 'MULAI_PAKAI' && v && !tglValid_(v)) { f[k] = 'Tanggal tidak valid.'; return; }
         if (k === 'JAM_PENGINGAT' && v && jamMenit_(v) === null) { f[k] = 'Format HH:MM.'; return; }
         if (k === 'APP_URL' && v && !/^https:\/\//.test(v)) { f[k] = 'Harus diawali https://'; return; }
         var row = DB.get('Pengaturan', k); lama[k] = row ? row.nilai : ''; baru[k] = v;

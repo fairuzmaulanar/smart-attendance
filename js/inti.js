@@ -10,7 +10,7 @@ var ADA_SERVER = !!CFG.GAS_API_URL && !/^demo$/i.test(CFG.GAS_API_URL);
 /* TAB_DEMO: demo yang dibuka lewat tombol di halaman masuk. Hanya berlaku di tab itu (sessionStorage), server tidak dihubungi. */
 var TAB_DEMO = false; try { TAB_DEMO = ADA_SERVER && CFG.TOMBOL_DEMO !== false && sessionStorage.getItem('sa_demo') === '1'; } catch (e) { }
 var MODE_DEMO = !ADA_SERVER || TAB_DEMO;
-var VERSI_APP = '1.5.0';
+var VERSI_APP = '1.6.0';
 /* Penyimpanan data akun. Selama TAB_DEMO isinya dialihkan ke sessionStorage berawalan demo_, supaya token, antrean scan,
    dan nama perusahaan milik akun asli di perangkat ini tidak tertimpa data contoh. */
 var Gudang = {
@@ -241,9 +241,10 @@ ApiError.prototype = Object.create(Error.prototype);
    agar halaman tetap terbuka; yang memang belum bisa dikerjakan server disembunyikan atau dijelaskan, bukan dibiarkan gagal. */
 var SERVER_MIN = '1.1.0';
 function versiServer() { return API.versiServer || (Sesi.boot && Sesi.boot.server && Sesi.boot.server.versi) || ''; }
-function serverLama() {
+function serverLama() { return serverSebelum(SERVER_MIN); }
+function serverSebelum(min) {
   var v = versiServer(); if (!v) return false;
-  var a = v.split('.'), b = SERVER_MIN.split('.'); for (var i = 0; i < 3; i++) { var d = (+a[i] || 0) - (+b[i] || 0); if (d) return d < 0; } return false;
+  var a = v.split('.'), b = min.split('.'); for (var i = 0; i < 3; i++) { var d = (+a[i] || 0) - (+b[i] || 0); if (d) return d < 0; } return false;
 }
 function catatanServer(teks) { return serverLama() ? '<div class="peringatan-kotak">' + ikon('alert-triangle') + '<div><b>Server perlu diperbarui.</b> Server masih versi ' + esc(versiServer()) + ', sedangkan aplikasi ini butuh ' + SERVER_MIN + '. ' + teks + '</div></div>' : ''; }
 var LENGKAPI = {
@@ -268,15 +269,18 @@ var API = {
     if (o.sesudah) req.payload._sesudah = o.sesudah;
     if (!BACA[action] && action !== 'batch') { req.payload._reqId = o.reqId || uid(12); req.payload._ua = navigator.userAgent.slice(0, 120); }
     if (!o.diam) Muat.mulai();
-    return this._kirim(req, o, 0).then(function (res) {
+    var janji = this._kirim(req, o, 0).then(function (res) {
       if (!o.diam) Muat.selesai();
-      var kini = sesi === Sesi.ke;
-      if (res.tokenBaru && kini) Sesi.simpanToken(res.tokenBaru);
+      var kini = sesi === Sesi.ke, tokenLama = kini && action !== 'auth.gantiSandi' && !o.ulangSesi && (!!Sesi.tukar || req.token !== Sesi.token);
+      if (kini && action === 'auth.gantiSandi' && res.ok && res.data && res.data.token) Sesi.simpanToken(res.data.token);
+      else if (res.tokenBaru && kini && req.token === Sesi.token) Sesi.simpanToken(res.tokenBaru);
       if (res.st) Jam.setel(res.st + Math.min(800, (res.ms || 0) / 4));
       if (res.ms != null) self.lastMs = res.ms;
       if (res.nq > 0) kurasNotif();
       if (!res.ok) {
         var er = res.error || {};
+        // ditolak karena kata sandi baru saja diganti selagi permintaan ini di jalan: ulangi dengan sesi yang baru, jangan keluarkan orangnya
+        if (tokenLama && action !== 'auth.login' && (er.code === 'AUTH_REQUIRED' || er.code === 'GANTI_SANDI')) return Promise.resolve(Sesi.tukar).then(function () { return self.panggil(action, payload, Object.assign({}, o, { ulangSesi: true })); });
         if (kini && er.code === 'AUTH_REQUIRED' && action !== 'auth.login') Sesi.berakhir(er.message);
         if (kini && er.code === 'GANTI_SANDI') Router.ke('#/ganti-sandi');
         if (kini && er.reason === 'AKSES_PERAN') Sesi.segarkanBoot();
@@ -288,6 +292,8 @@ var API = {
       if (!o.diam) Muat.selesai();
       throw err instanceof ApiError ? err : new ApiError('JARINGAN', (err && err.message) || 'Koneksi gagal.');
     });
+    if (action === 'auth.gantiSandi') { var beres = function () { Sesi.tukar = null; }; Sesi.tukar = janji.then(beres, beres); }
+    return janji;
   },
   _kirim: function (req, o, coba) {
     var self = this, bolehUlang = BACA[req.action] || req.action === 'batch' || !!req.payload._reqId, body = JSON.stringify(req);
@@ -357,16 +363,16 @@ var Data = {
   _kirimAntre: function () {
     var q = this.antre; this.antre = null;
     while (q && q.length) {
-      var paket = q.splice(0, 10), sesi = Sesi.ke;
+      var paket = q.splice(0, 10), sesi = Sesi.ke, tokenKirim = Sesi.token;
       if (paket.length === 1) { var j = paket[0]; API.panggil(j.a, j.p, { diam: j.diam }).then(j.ok, j.gagal); continue; }
       (function (paket) {
         API.panggil('batch', { calls: paket.map(function (j) { return { action: j.a, payload: j.p }; }) }, { diam: paket.every(function (j) { return j.diam; }) }).then(function (hasil) {
           paket.forEach(function (j, i) {
             var r = hasil[i] || {};
             var kini = sesi === Sesi.ke;
-            if (r.tokenBaru && kini) Sesi.simpanToken(r.tokenBaru);
+            if (r.tokenBaru && kini && tokenKirim === Sesi.token) Sesi.simpanToken(r.tokenBaru);
             if (r.ok) j.ok(r.data);
-            else { var er = r.error || {}; if (kini && er.code === 'AUTH_REQUIRED') Sesi.berakhir(er.message); if (kini && er.reason === 'AKSES_PERAN') Sesi.segarkanBoot(); j.gagal(new ApiError(er.code, er.message, er.fields, er.reason)); }
+            else { var er = r.error || {}; if (kini && er.code === 'AUTH_REQUIRED' && (Sesi.tukar || tokenKirim !== Sesi.token)) { Promise.resolve(Sesi.tukar).then(function () { return API.panggil(j.a, j.p, { diam: j.diam, ulangSesi: true }); }).then(j.ok, j.gagal); return; } if (kini && er.code === 'AUTH_REQUIRED') Sesi.berakhir(er.message); if (kini && er.reason === 'AKSES_PERAN') Sesi.segarkanBoot(); j.gagal(new ApiError(er.code, er.message, er.fields, er.reason)); }
           });
         }, function (er) { paket.forEach(function (j) { j.gagal(er); }); });
       })(paket);
@@ -407,7 +413,7 @@ var Perangkat = {
    SESI & BOOT
    ============================================================ */
 var Sesi = {
-  token: '', uid: '', boot: null, me: null, ke: 0,   // ke: nomor sesi. Jawaban server untuk sesi sebelumnya tidak boleh mengubah sesi sekarang
+  token: '', uid: '', boot: null, me: null, tukar: null, ke: 0,   // tukar: ganti sandi yang sedang berjalan. ke: nomor sesi. Jawaban server untuk sesi sebelumnya tidak boleh mengubah sesi sekarang
   _uidDari: function (t) { try { var b = String(t).split('.')[0].replace(/-/g, '+').replace(/_/g, '/'); while (b.length % 4) b += '='; return JSON.parse(atob(b)).u || ''; } catch (e) { return ''; } },
   muat: function () { try { this.token = Gudang.getItem('sa_token') || ''; } catch (e) { } this.uid = this.token ? this._uidDari(this.token) : ''; return !!this.token; },
   simpanToken: function (t) { this.token = t; try { Gudang.setItem('sa_token', t); } catch (e) { } },
@@ -975,7 +981,7 @@ var Demo = {
   },
   /** keluar dari tab demo: semua jejak data contoh dibuang, lalu halaman dimuat ulang dalam mode biasa */
   keluar: function () {
-    Sesi.hapus(); try { sessionStorage.clear(); } catch (e) { }   // mode demo tetap berlaku sampai halaman dimuat ulang, jadi permintaan yang tersisa tidak sampai ke server
+    this.usai = true; Sesi.hapus(); try { sessionStorage.clear(); } catch (e) { }   // mode demo tetap berlaku sampai halaman dimuat ulang, jadi permintaan yang tersisa tidak sampai ke server
     history.replaceState(null, '', location.pathname + '#/login'); location.reload();
   }
 };

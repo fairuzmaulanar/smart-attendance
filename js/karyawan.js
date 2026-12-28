@@ -252,6 +252,7 @@ Router.daftar('absen', {
     }
     function kirim(g) {
       s.payload.gps = { lat: g.lat, lng: g.lng, akurasi: g.akurasi, ts: g.ts, alt: g.alt, speed: g.speed };
+      s.payload.waktu_klien = Date.now();   // dikirim ulang setelah koneksi putus: jam lama akan disangka jam HP yang salah
       setInstr('Mengirim', 'Memverifikasi wajah dan lokasi…', 'Server memeriksa wajah, lokasi, dan waktu', 'loader', 1);
       API.panggil('absen.kirim', s.payload, { reqId: s.reqId, diam: true }).then(function (h) { tampilHasil(h); }, function (e) {
         if (e.code === 'JARINGAN' && Date.now() - s.mulaiTs < 270000) {              // tahan & kirim ulang otomatis (reqId sama, idempoten)

@@ -220,6 +220,8 @@ Bila Anda mengubah berkas JS/CSS, naikkan juga nilai `VERSI` di `sw.js` (misal d
 
 ## Tahap C: Masuk pertama & setelan awal (Super Admin)
 
+> Kartu **Persiapan sebelum dipakai** di Dashboard menampilkan langkah yang belum beres, dan hilang sendiri setelah semuanya selesai. Hanya Super Admin yang melihatnya.
+
 1. **Masuk.** Buka `https://USERNAME.github.io/smart-attendance/`. Isi **Email atau NIK**: `admin` dan sandi dari langkah A5. Aplikasi akan meminta Anda membuat sandi baru (minimal 8 karakter, berisi huruf dan angka).
 2. **Identitas perusahaan.** Buka menu **Pengaturan** → tab **Kebijakan absensi**. Isi **Nama perusahaan** dan **Alamat aplikasi** (`https://USERNAME.github.io/smart-attendance/`, dipakai untuk tautan di notifikasi), lalu klik **Simpan perubahan**. Kebijakan lain juga bisa diatur di sini:
    - ambang kecocokan wajah;
@@ -228,6 +230,7 @@ Bila Anda mengubah berkas JS/CSS, naikkan juga nilai `VERSI` di `sw.js` (misal d
    - ambang persetujuan Owner;
    - jatah cuti, batas lembur, dan koreksi absen (lihat bagian K);
    - masa simpan foto.
+   Isi juga **Mulai dipakai sejak** dengan tanggal pertama karyawan wajib absen. Hari kerja sebelum tanggal itu tidak dihitung alpa. Bila dikosongkan, hitungannya dimulai sejak akun masing-masing karyawan dibuat.
 3. **Lokasi kantor.** Buka menu **Departemen & Cabang**. Pada "Kantor Pusat", klik **Atur lokasi**. Klik peta atau geser penanda ke titik pusat kantor, atau tekan **Lokasi saya** bila Anda sedang berada di kantor. Isian **Latitude** dan **Longitude** terisi otomatis. Atur **Radius** (misal 100 m), lalu klik **Simpan**. Tambah cabang lain dengan **Tambah cabang**. Departemen dan hari libur juga diatur di menu ini.
 4. **Shift.** Buka menu **Jadwal Kerja**. Sesuaikan shift Reguler, Pagi, dan Malam. Shift yang melewati tengah malam didukung.
 5. **Karyawan.** Buka menu **Karyawan**.
@@ -323,6 +326,7 @@ Catatan:
 | Curiga ada sesi bocor | Jalankan `rotasiSecretSesi`. Semua pengguna harus masuk ulang |
 | Mencoba data contoh | Jalankan `isiDataContoh`, lalu hapus dengan `hapusDataContoh` sebelum dipakai sungguhan. Lihat bagian F |
 | Naik dari versi 1.0.x ke 1.1.0 | Lihat bagian **G2** di bawah tabel ini |
+| Naik dari versi 1.1.0 ke 1.2.0 | Lihat bagian **G3** |
 
 ### G2. Naik dari versi 1.0.x ke 1.1.0
 
@@ -337,6 +341,25 @@ Setelah naik versi, HRD perlu melengkapi data berikut:
 - **Karyawan**: isi jenis kelamin, tanggal bergabung, dan status kepegawaian. Pakai saringan **Data belum lengkap** di halaman Karyawan, atau impor CSV dengan kolom `nik, nama, jenis_kelamin, tanggal_masuk, status_kerja, akhir_kontrak`.
 - **Saldo cuti**: buka **Karyawan** → tab **Saldo cuti**, lalu masukkan cuti yang sudah dipakai sebelum aplikasi dipasang.
 - **Hari libur**: tandai cuti bersama dengan jenis **Cuti bersama**, bukan libur resmi.
+
+### G3. Naik dari versi 1.1.0 ke 1.2.0
+
+1. Di aplikasi, buka **Pengaturan** → **Sistem** → **Backup sekarang**.
+2. Di Apps Script, ganti isi **4 berkas**, lalu simpan: `00_Config`, `04_Kode`, `06_Absensi`, `09_Admin`.
+3. **Deploy** → **Kelola deployment** → ikon pensil → **Versi: Versi baru** → **Deploy**.
+
+Tidak ada tab atau kolom baru, dan data lama tidak berubah. Yang berubah adalah cara menghitung:
+
+- Hari kerja sebelum aplikasi dipakai tidak lagi dihitung alpa (lihat **Mulai dipakai sejak** di Pengaturan).
+- Karyawan tanpa jadwal (fleksibel) tidak pernah dihitung alpa atau terlambat.
+- Saat server ramai, absen yang dikirim ulang otomatis langsung tercatat tanpa pindai wajah ulang.
+
+### G4. Uji coba kecil sebelum dipakai semua orang
+
+1. Pilih 5 sampai 10 orang dengan HP yang berbeda-beda (Android dan iPhone, merek lama dan baru) selama kira-kira satu minggu.
+2. Tetap jalankan absensi yang lama selama uji coba, lalu bandingkan hasilnya setiap hari.
+3. Pastikan ada yang mencoba: jam masuk yang ramai, di dalam gedung (GPS lemah), izin atau cuti, lupa absen pulang (koreksi), dan ganti HP.
+4. Di hari terakhir, buka **Laporan** dan cocokkan jumlah hadir, terlambat, dan alpa dengan catatan lama.
 
 ---
 

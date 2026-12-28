@@ -158,3 +158,10 @@ Semua halaman diperiksa di lebar 280–430 px (tegak), HP mendatar, dan tablet. 
 - **Data contoh, bukan akun asli.** Tombol tidak pernah memakai akun di server, karena halaman login bisa dibuka siapa saja. Sandi yang ditanam di halaman berarti data karyawan terbuka untuk umum.
 - **Bilah biru "Mode demo"** (`Demo.bilah()`) selalu ada di atas isi halaman dan menyebut "Absen di sini tidak tercatat". Peran diganti dari bilah itu, tanpa kembali ke halaman login.
 - **Penyimpanan terpisah.** Selama `TAB_DEMO`, data akun ditulis lewat `Gudang` ke sessionStorage tab itu. Kunci baru yang menyangkut akun harus lewat `Gudang`; pilihan tampilan (tema, menu ciut) dan id perangkat tetap di localStorage.
+
+## Tambahan 1.6.0: persiapan sebelum dipakai
+
+- **Kartu "Persiapan sebelum dipakai" ada di atas dashboard,** hanya untuk Super Admin. Isinya hanya yang belum beres, lengkap dengan akibatnya bila dilewati, dan kartunya hilang sendiri setelah semua selesai. Bisa disembunyikan, dan ditampilkan lagi dari Pengaturan, tab Sistem.
+- **Warnanya biru, bukan merah atau oranye.** Ini daftar pekerjaan, bukan kesalahan.
+- **Impor karyawan dikirim bertahap dengan bilah kemajuan.** Sandi awal hanya tampil sekali, jadi kotak unduhnya selalu di urutan pertama, juga ketika impor terhenti di tengah.
+- **Peringatan menyebut akibatnya:** "2 karyawan tanpa jadwal" diikuti "tidak pernah dihitung terlambat atau alpa", supaya admin bisa memutuskan tanpa membuka panduan.
