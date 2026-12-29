@@ -48,7 +48,7 @@ Kunci rahasia (kunci sesi, kunci enkripsi biometrik, token Fonnte) hanya tersimp
 
 > Bila Apps Script Anda berbahasa Inggris: **Project Settings** → **Show "appsscript.json" manifest file in editor**. Berkas bawaannya bernama `Code.gs`.
 
-### A3. Tempel 16 berkas backend
+### A3. Tempel 17 berkas backend
 Urutan yang disarankan (urutan sebenarnya bebas, karena semua berkas dibaca bersamaan):
 
 | No | Berkas | Isi |
@@ -69,6 +69,7 @@ Urutan yang disarankan (urutan sebenarnya bebas, karena semua berkas dibaca bers
 | 14 | `12_Notifikasi.gs` | WhatsApp (Fonnte), email, pengumuman |
 | 15 | `13_Migrasi.gs` | Impor dari spreadsheet lama |
 | 16 | `14_Setup.gs` | Setup awal, pemicu, backup |
+| 17 | `16_Operasional.gs` | Kunjungan, klaim biaya, izin per jam, penggajian |
 
 Cara menempel:
 - **`appsscript.json`** sudah ada. Klik berkas itu, tekan **Ctrl+A**, lalu tempel isi berkas `appsscript.json` dari paket dan tekan **Ctrl+S**.
@@ -327,6 +328,8 @@ Catatan:
 | Mencoba data contoh | Jalankan `isiDataContoh`, lalu hapus dengan `hapusDataContoh` sebelum dipakai sungguhan. Lihat bagian F |
 | Naik dari versi 1.0.x ke 1.1.0 | Lihat bagian **G2** di bawah tabel ini |
 | Naik dari versi 1.1.0 ke 1.2.0 | Lihat bagian **G3** |
+| Naik dari versi 1.2.0 ke 1.3.0 | Lihat bagian **G4** |
+| Menghitung dan menerbitkan gaji | Lihat bagian **G5** |
 
 ### G2. Naik dari versi 1.0.x ke 1.1.0
 
@@ -354,7 +357,38 @@ Tidak ada tab atau kolom baru, dan data lama tidak berubah. Yang berubah adalah 
 - Karyawan tanpa jadwal (fleksibel) tidak pernah dihitung alpa atau terlambat.
 - Saat server ramai, absen yang dikirim ulang otomatis langsung tercatat tanpa pindai wajah ulang.
 
-### G4. Uji coba kecil sebelum dipakai semua orang
+### G4. Naik dari versi 1.2.0 ke 1.3.0
+
+Versi ini menambah kunjungan klien, klaim biaya, penggajian dengan slip gaji, izin per jam, dan penanda karyawan lapangan.
+
+1. Di aplikasi, buka **Pengaturan** → **Sistem & backup** → **Backup sekarang**.
+2. Di Apps Script, klik **+** → **Skrip**, beri nama `16_Operasional`, lalu tempel isinya.
+3. Ganti isi **8 berkas** berikut dengan urutan ini, lalu simpan satu per satu: `03_Akses`, `04_Kode`, `05_Auth`, `06_Absensi`, `08_Pengajuan`, `11_ScanQR`, `14_Setup`, dan **terakhir** `00_Config`. Kerjakan sekaligus sampai selesai, jangan ditinggal di tengah.
+4. **Deploy** → **Kelola deployment** → ikon pensil → **Versi: Versi baru** → **Deploy**.
+5. Buka aplikasi dan muat ulang. Empat tab baru (`Kunjungan`, `Klaim`, `Komponen_Gaji`, `Slip_Gaji`) dibuat otomatis. Data lama tidak berubah.
+
+Fitur yang tidak dipakai bisa dimatikan di **Pengaturan**, bagian **Kunjungan & klaim biaya** dan **Penggajian**. Menunya langsung hilang untuk semua orang.
+
+Karyawan yang sering bekerja di luar kantor: buka **Karyawan** → ubah datanya → centang **Karyawan lapangan**. Absennya tetap memakai wajah dan GPS, tetapi tidak ditolak karena jauh dari kantor.
+
+Bila data contoh Anda dibuat sebelum versi ini, jalankan `isiContohOperasional` sekali dari editor untuk menambah contoh kunjungan, klaim, dan gaji.
+
+### G5. Menghitung dan menerbitkan gaji
+
+1. **Pengaturan**, bagian **Penggajian**: isi tanggal tutup buku, aturan potongan, dan persentase iuran BPJS bagian karyawan. Persentase bawaannya 0, jadi tidak ada yang dipotong sebelum Anda mengisinya.
+2. **Penggajian** → **Impor data gaji**: unduh templat CSV yang sudah berisi nama karyawan, isi gajinya, lalu unggah. Bisa juga diisi satu per satu.
+3. **Hitung gaji** setelah periode berakhir. Hasilnya masih draf dan belum terlihat oleh karyawan.
+4. Periksa, tambahkan bonus atau potongan khusus bulan itu, lalu **Terbitkan**. Slip yang salah bisa ditarik lagi dengan alasan.
+
+Yang perlu Anda ketahui:
+
+- **Pajak penghasilan (PPh 21) belum dihitung otomatis.** Masukkan lewat **Bonus & potongan**.
+- **Cocokkan hasil bulan pertama dengan hitungan bagian keuangan** sebelum diterbitkan, terutama lembur, iuran, dan potongan. Aplikasi memakai rumus umum dan tidak mengenal perjanjian khusus di perusahaan Anda.
+- **Data gaji tersimpan di spreadsheet yang sama.** Jangan membagikan spreadsheet itu kepada siapa pun yang tidak berhak melihat gaji.
+- Gaji milik HRD sendiri hanya bisa diatur oleh Owner atau Super Admin.
+- Karyawan yang keluar sebaiknya dinonaktifkan **setelah** slip terakhirnya terbit.
+
+### G6. Uji coba kecil sebelum dipakai semua orang
 
 1. Pilih 5 sampai 10 orang dengan HP yang berbeda-beda (Android dan iPhone, merek lama dan baru) selama kira-kira satu minggu.
 2. Tetap jalankan absensi yang lama selama uji coba, lalu bandingkan hasilnya setiap hari.

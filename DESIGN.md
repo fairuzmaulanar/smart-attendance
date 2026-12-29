@@ -165,3 +165,16 @@ Semua halaman diperiksa di lebar 280–430 px (tegak), HP mendatar, dan tablet. 
 - **Warnanya biru, bukan merah atau oranye.** Ini daftar pekerjaan, bukan kesalahan.
 - **Impor karyawan dikirim bertahap dengan bilah kemajuan.** Sandi awal hanya tampil sekali, jadi kotak unduhnya selalu di urutan pertama, juga ketika impor terhenti di tengah.
 - **Peringatan menyebut akibatnya:** "2 karyawan tanpa jadwal" diikuti "tidak pernah dihitung terlambat atau alpa", supaya admin bisa memutuskan tanpa membuka panduan.
+
+## Tambahan 1.7.0: kunjungan, klaim biaya, gaji, izin per jam
+
+- **Satu berkas terpisah.** Halaman kunjungan, klaim, slip, dan penggajian ada di `js/operasional.js`, dimuat hanya bila menunya ada. Menunya datang dari server, jadi perusahaan yang mematikan fiturnya tidak melihat apa pun.
+- **Beranda karyawan paling banyak delapan ubin.** Koreksi, Riwayat, dan Profil pindah ke navigasi bawah atau formulir pengajuan. Bila fitur barunya dimatikan, urutan lama yang tampil.
+- **Uang:** ditulis `rp()` tanpa spasi dan tanpa desimal ("Rp250.000"), rata kanan di tabel, tidak pernah dipotong "…". Isian uang memakai `isianRp()`, titik ribuannya muncul sendiri sambil mengetik.
+- **Tiga angka ringkas berupa baris di HP** (`.uang-tiga`), karena nominal panjang tidak muat dalam tiga kolom.
+- **Slip gaji tersembunyi lebih dulu** ("Rp •••••") sampai ditekan "Tampilkan nominal", supaya aman dibuka di tempat umum. Data gaji tidak pernah disimpan di sessionStorage.
+- **Urutan slip:** gaji bersih di blok navy, lalu pendapatan, potongan, kehadiran, dan rekening. Setiap baris menyebut asal angkanya ("21 hari × Rp45.000"), supaya karyawan tidak perlu bertanya.
+- **Warna:** klaim atau kunjungan yang belum selesai kuning, bukan merah. Potongan gaji memakai warna teks biasa, karena bukan kesalahan. Karyawan lapangan yang jauh dari kantor tidak diberi peringatan.
+- **Izin "Seharian" atau "Beberapa jam"** dipilih dari dua kartu di atas formulir. Pintasan setengah hari mengisi jamnya dari jadwal orang itu.
+- **Kirim ulang aman.** Klaim atau kunjungan yang sama persis dalam 15 menit dianggap satu, karena biasanya jawaban pertama tidak sampai. Klaim dengan tanggal dan nominal yang sama ditandai "Mirip klaim lain" untuk penyetuju.
+- **Tanda galat hilang begitu isiannya diperbaiki,** tanpa menunggu tombol kirim ditekan lagi.
