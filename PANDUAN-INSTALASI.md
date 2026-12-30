@@ -328,7 +328,7 @@ Catatan:
 | Mencoba data contoh | Jalankan `isiDataContoh`, lalu hapus dengan `hapusDataContoh` sebelum dipakai sungguhan. Lihat bagian F |
 | Naik dari versi 1.0.x ke 1.1.0 | Lihat bagian **G2** di bawah tabel ini |
 | Naik dari versi 1.1.0 ke 1.2.0 | Lihat bagian **G3** |
-| Naik dari versi 1.2.0 ke 1.3.0 | Lihat bagian **G4** |
+| Naik dari versi 1.2.0 ke 1.4.0 | Lihat bagian **G4** |
 | Menghitung dan menerbitkan gaji | Lihat bagian **G5** |
 
 ### G2. Naik dari versi 1.0.x ke 1.1.0
@@ -357,15 +357,17 @@ Tidak ada tab atau kolom baru, dan data lama tidak berubah. Yang berubah adalah 
 - Karyawan tanpa jadwal (fleksibel) tidak pernah dihitung alpa atau terlambat.
 - Saat server ramai, absen yang dikirim ulang otomatis langsung tercatat tanpa pindai wajah ulang.
 
-### G4. Naik dari versi 1.2.0 ke 1.3.0
+### G4. Naik dari versi 1.2.0 ke 1.4.0
 
-Versi ini menambah kunjungan klien, klaim biaya, penggajian dengan slip gaji, izin per jam, dan penanda karyawan lapangan.
+Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, dan tanggal terakhir bekerja.
 
 1. Di aplikasi, buka **Pengaturan** → **Sistem & backup** → **Backup sekarang**.
-2. Di Apps Script, klik **+** → **Skrip**, beri nama `16_Operasional`, lalu tempel isinya.
-3. Ganti isi **8 berkas** berikut dengan urutan ini, lalu simpan satu per satu: `03_Akses`, `04_Kode`, `05_Auth`, `06_Absensi`, `08_Pengajuan`, `11_ScanQR`, `14_Setup`, dan **terakhir** `00_Config`. Kerjakan sekaligus sampai selesai, jangan ditinggal di tengah.
+2. Di Apps Script, klik **+** → **Skrip**, beri nama `16_Operasional`, lalu tempel isinya. Bila berkas itu sudah ada, ganti isinya.
+3. Ganti isi **9 berkas** berikut dengan urutan ini, lalu simpan satu per satu: `03_Akses`, `04_Kode`, `05_Auth`, `06_Absensi`, `08_Pengajuan`, `09_Admin`, `11_ScanQR`, `14_Setup`, dan **terakhir** `00_Config`. Kerjakan sekaligus sampai selesai, jangan ditinggal di tengah.
 4. **Deploy** → **Kelola deployment** → ikon pensil → **Versi: Versi baru** → **Deploy**.
 5. Buka aplikasi dan muat ulang. Empat tab baru (`Kunjungan`, `Klaim`, `Komponen_Gaji`, `Slip_Gaji`) dibuat otomatis. Data lama tidak berubah.
+
+Naik dari 1.3.0 memakai langkah yang sama.
 
 Fitur yang tidak dipakai bisa dimatikan di **Pengaturan**, bagian **Kunjungan & klaim biaya** dan **Penggajian**. Menunya langsung hilang untuk semua orang.
 
@@ -375,18 +377,31 @@ Bila data contoh Anda dibuat sebelum versi ini, jalankan `isiContohOperasional` 
 
 ### G5. Menghitung dan menerbitkan gaji
 
-1. **Pengaturan**, bagian **Penggajian**: isi tanggal tutup buku, aturan potongan, dan persentase iuran BPJS bagian karyawan. Persentase bawaannya 0, jadi tidak ada yang dipotong sebelum Anda mengisinya.
-2. **Penggajian** → **Impor data gaji**: unduh templat CSV yang sudah berisi nama karyawan, isi gajinya, lalu unggah. Bisa juga diisi satu per satu.
-3. **Hitung gaji** setelah periode berakhir. Hasilnya masih draf dan belum terlihat oleh karyawan.
-4. Periksa, tambahkan bonus atau potongan khusus bulan itu, lalu **Terbitkan**. Slip yang salah bisa ditarik lagi dengan alasan.
+**Sekali di awal (Super Admin):**
+
+1. **Pengaturan**, bagian **Penggajian**: isi tanggal tutup buku, aturan potongan, dan pilih apakah slip perlu disetujui Owner (bawaannya ya).
+2. **Pengaturan**, bagian **BPJS dan pajak**: tekan **Isi angka umum**, cocokkan dengan surat dari BPJS, lalu simpan. Iuran kecelakaan kerja (JKK) berbeda menurut risiko usaha. Persentase bawaannya 0, jadi tidak ada yang dipotong sebelum Anda mengisinya.
+3. Ubah **Hitung PPh 21 otomatis** menjadi **Ya** bila pajaknya ingin dihitung aplikasi.
+4. **Penggajian** → menu tiga titik → **Impor data gaji**: unduh templat CSV yang sudah berisi nama karyawan, isi, lalu unggah. Isi juga status PTKP. Bila mulai memakai aplikasi di tengah tahun, isi kolom yang berakhiran `_sebelumnya` supaya pajak bulan Desember benar.
+
+**Setiap bulan:**
+
+1. HRD menekan **Hitung gaji** setelah periode berakhir. Hasilnya draf, belum terlihat oleh karyawan.
+2. Buka karyawan yang disebut di kotak peringatan. Bonus, komisi, dan kasbon banyak orang bisa masuk sekaligus lewat **Bonus & potongan**, dan THR lewat **Hitung THR**.
+3. HRD menekan **Ajukan**.
+4. Owner membuka **Penggajian**, memeriksa **Rekap**, lalu **Setujui** atau **Kembalikan ke HRD** dengan catatan. Setelah disetujui, karyawan bisa membuka slipnya.
 
 Yang perlu Anda ketahui:
 
-- **Pajak penghasilan (PPh 21) belum dihitung otomatis.** Masukkan lewat **Bonus & potongan**.
-- **Cocokkan hasil bulan pertama dengan hitungan bagian keuangan** sebelum diterbitkan, terutama lembur, iuran, dan potongan. Aplikasi memakai rumus umum dan tidak mengenal perjanjian khusus di perusahaan Anda.
+- **Jalankan berdampingan dengan hitungan lama selama satu atau dua bulan** dan cocokkan hasilnya dengan bagian keuangan sebelum diterbitkan. Aplikasi memakai rumus umum dan tidak mengenal perjanjian khusus di perusahaan Anda.
+- **PPh 21** memakai tarif efektif bulanan (PP 58/2023) dan dihitung setahun di bulan Desember atau bulan terakhir bekerja. Pajak yang ditanggung perusahaan (gross-up) belum ada. Aplikasi tidak melapor ke kantor pajak atau BPJS: angkanya diambil dari **Rekap**.
+- **Kenaikan gaji**: isi upah baru, lalu pilih mulai gaji bulan berapa. Slip bulan sebelumnya tetap memakai upah lama. Pilih **Perbaikan salah isi** hanya bila angkanya memang salah sejak awal.
+- **Upah harian** dibayar menurut jumlah hari hadir dan dinas luar. Hari sakit atau cuti yang tetap dibayar ditambahkan lewat **Bonus & potongan**.
+- **Gaji minus tidak bisa diterbitkan.** Potongan yang melebihi separuh upah ditandai supaya diperiksa.
+- **Karyawan keluar**: di **Karyawan**, tekan **Nonaktifkan** dan isi hari terakhir bekerja. Slip terakhirnya tetap muncul di Penggajian dan dihitung sampai hari itu. Tanggalnya boleh diisi dari jauh hari.
+- **Absensi atau lembur yang disetujui setelah slip terbit** masuk sebagai koreksi di slip bulan berikutnya. Untuk karyawan yang sudah keluar, tarik slip terakhirnya lalu terbitkan ulang.
+- Gaji milik HRD sendiri hanya bisa diatur dan diterbitkan oleh Owner atau Super Admin.
 - **Data gaji tersimpan di spreadsheet yang sama.** Jangan membagikan spreadsheet itu kepada siapa pun yang tidak berhak melihat gaji.
-- Gaji milik HRD sendiri hanya bisa diatur oleh Owner atau Super Admin.
-- Karyawan yang keluar sebaiknya dinonaktifkan **setelah** slip terakhirnya terbit.
 
 ### G6. Uji coba kecil sebelum dipakai semua orang
 
@@ -468,7 +483,7 @@ Nilai bawaan mengikuti **UU 27/2026 tentang Pelindungan Ketenagakerjaan** (berla
 |---|---|---|
 | Lembur hari kerja | Paling lama 4 jam per hari dan 18 jam per minggu (Senin sampai Minggu). Karyawan harus menyatakan bersedia | Pasal 116 |
 | Lembur hari libur | Tidak ikut batas 4/18 jam, paling lama 12 jam (5 hari kerja) atau 11 jam (6 hari kerja). Bila perusahaan ingin membatasinya juga, ubah **Lembur hari libur ikut dibatasi** | Pasal 125, PP 35/2021 Pasal 26 |
-| Jam upah lembur | Hari kerja: jam pertama 1,5 kali, berikutnya 2 kali. Hari libur: 2, 3, lalu 4 kali. Laporan Lembur menampilkan jam upah; nominalnya dihitung bagian penggajian (upah pokok + tunjangan tetap, dibagi 173) | Pasal 116, 125 |
+| Jam upah lembur | Hari kerja: jam pertama 1,5 kali, berikutnya 2 kali. Hari libur: 2, 3, lalu 4 kali. Laporan Lembur menampilkan jam upah, dan **Penggajian** menghitung nominalnya: (upah pokok + tunjangan tetap) dibagi 173. Bila keduanya kurang dari 75% seluruh upah, dasarnya menjadi 75% seluruh upah | Pasal 116, 125 |
 | Cuti tahunan | 12 hari kerja setelah 12 bulan bekerja. Hak penuh diberikan di tahun kalender saat genap 12 bulan, tanpa dihitung sebagian | Pasal 118 ayat (5) |
 | Sisa cuti | Tidak dibawa ke tahun berikutnya, kecuali diatur di Pengaturan (jumlah dan batas tanggalnya) | Kebijakan perusahaan |
 | Cuti bersama | Tidak memotong cuti tahunan | Pasal 118 ayat (6) |
@@ -480,7 +495,7 @@ Nilai bawaan mengikuti **UU 27/2026 tentang Pelindungan Ketenagakerjaan** (berla
 | Koreksi absen | Karyawan: 7 hari ke belakang, 3 kali per bulan, lewat persetujuan. HRD: 90 hari ke belakang, tercatat di Audit Log | Kebijakan perusahaan |
 | Kontrak (PKWT) | Akhir kontrak wajib diisi, perpanjangan paling banyak 2 kali. HRD diingatkan 30, 14, dan 10 hari sebelumnya. Pemberitahuan tertulis ke karyawan paling lambat 7 hari sebelum berakhir | Pasal 82 |
 
-Yang **tidak** ada di aplikasi: perhitungan gaji, BPJS, uang kompensasi kontrak, dan penilaian kinerja.
+Yang **tidak** ada di aplikasi: pelaporan pajak dan BPJS, pesangon, uang kompensasi kontrak, dan penilaian kinerja.
 
 ### Jadwal dan shift
 - Mengubah jam shift berlaku mulai hari ini. Hari yang sudah lewat tetap dinilai dengan jam lama. Untuk memperbaiki salah ketik, centang pilihan **perbaikan salah ketik**.

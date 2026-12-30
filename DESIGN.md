@@ -178,3 +178,16 @@ Semua halaman diperiksa di lebar 280–430 px (tegak), HP mendatar, dan tablet. 
 - **Izin "Seharian" atau "Beberapa jam"** dipilih dari dua kartu di atas formulir. Pintasan setengah hari mengisi jamnya dari jadwal orang itu.
 - **Kirim ulang aman.** Klaim atau kunjungan yang sama persis dalam 15 menit dianggap satu, karena biasanya jawaban pertama tidak sampai. Klaim dengan tanggal dan nominal yang sama ditandai "Mirip klaim lain" untuk penyetuju.
 - **Tanda galat hilang begitu isiannya diperbaiki,** tanpa menunggu tombol kirim ditekan lagi.
+
+## Tambahan 1.8.0: penggajian untuk HRD dan Owner
+
+- **Satu tombol utama, menurut peran dan keadaan.** HRD: Isi data gaji, Hitung, lalu Ajukan. Owner: Setujui. Tindakan lain ada di menu tiga titik, masing-masing dengan satu kalimat penjelasan.
+- **Yang perlu diperiksa disebut lebih dulu,** di kotak di atas tabel: jumlah slip, alasannya, dan "Lihat" yang langsung menyaring tabelnya. Tidak ada tanda yang harus dicari sendiri di baris.
+- **Tanda per slip** (minus, lebih dari separuh upah, PTKP kosong, pajak belum setahun) memakai lencana kecil di bawah status. Di rincian, tiap tanda dijelaskan dengan kalimat: apa artinya dan apa yang dilakukan.
+- **Dikembalikan Owner** memakai oranye dengan catatannya terlihat penuh, bukan disembunyikan di balik ikon.
+- **Pajak bisa ditelusuri.** "Cara menghitung PPh 21" dilipat di bawah potongan, isinya angka dari bruto sampai pajak bulan ini.
+- **Yang ditanggung perusahaan dipisah** dari potongan, dengan keterangan bahwa itu tidak mengurangi gaji bersih.
+- **Data gaji disimpan, slip drafnya langsung ikut.** Slip yang sudah diajukan atau terbit tidak pernah berubah diam-diam.
+- **Persen ditulis dengan koma** (3,7), sama seperti uang ditulis dengan titik ribuan.
+- **Baris nominal di layar 360 px ke bawah:** nama dan tombol hapus di baris pertama, jenis dan nominal di baris kedua, supaya Rp125.000.000 tetap terbaca utuh.
+- **Angka di menu ikut segar** dalam panggilan simpan yang sama, tanpa menunggu pembaruan berkala.

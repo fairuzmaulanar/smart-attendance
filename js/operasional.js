@@ -232,13 +232,25 @@ function hariSlip(s) {
   if (h.jam_lembur) o.push(['Lembur', angka(h.jam_lembur) + ' jam']); return o;
 }
 function slipHtml(s, tanpaNama) {
-  var r = s.rincian, k = s.karyawan, tabel = function (judul, a, total, kosongTeks) { return '<h3>' + judul + '</h3><table class="slip-tbl"><tbody>' + (a.length ? a.map(function (x) { return '<tr><th scope="row">' + esc(x.n) + (x.t ? '<small>' + esc(x.t) + '</small>' : '') + '</th><td>' + rp(x.j) + '</td></tr>'; }).join('') : '<tr><th scope="row" class="redup">' + kosongTeks + '</th><td>Rp0</td></tr>') + '</tbody><tfoot><tr><th scope="row">Jumlah ' + judul.toLowerCase() + '</th><td>' + rp(total) + '</td></tr></tfoot></table>'; };
+  var r = s.rincian, k = s.karyawan, kantor = r.perusahaan || [], tabel = function (judul, a, total, kosongTeks, ket) { return '<h3>' + judul + '</h3>' + (ket ? '<p class="bantu">' + ket + '</p>' : '') + '<table class="slip-tbl"><tbody>' + (a.length ? a.map(function (x) { return '<tr><th scope="row">' + esc(x.n) + (x.t ? '<small>' + esc(x.t) + '</small>' : '') + '</th><td>' + rp(x.j) + '</td></tr>'; }).join('') : '<tr><th scope="row" class="redup">' + kosongTeks + '</th><td>Rp0</td></tr>') + '</tbody><tfoot><tr><th scope="row">Jumlah ' + judul.toLowerCase() + '</th><td>' + rp(total) + '</td></tr></tfoot></table>'; };
   return '<article class="slip"><header class="slip-kepala"><div><small>' + esc(s.perusahaan || 'Slip gaji') + '</small><b>' + esc(s.nama) + '</b><small>' + tglIndo(r.dari) + ' sampai ' + tglIndo(r.sampai) + '</small></div><div><small>Gaji bersih</small><b class="num">' + rp(s.bersih) + '</b></div></header>' +
     (tanpaNama ? '' : '<p class="slip-orang"><b>' + esc(k.nama) + '</b><br><span class="redup">' + [k.nik, k.jabatan, k.departemen].filter(Boolean).map(esc).join(' · ') + '</span></p>') +
-    tabel('Pendapatan', r.masuk || [], s.pendapatan, 'Belum ada') + tabel('Potongan', r.potong || [], s.potongan, 'Tidak ada potongan') +
+    tabel('Pendapatan', r.masuk || [], s.pendapatan, 'Belum ada') + tabel('Potongan', r.potong || [], s.potongan, 'Tidak ada potongan') + pajakSlip(r.pajak) +
+    (kantor.length ? tabel('Ditanggung perusahaan', kantor, jumlahItem(kantor), '', 'Dibayar perusahaan ke BPJS, tidak mengurangi gaji bersih.') : '') +
     '<h3>Kehadiran</h3><dl class="slip-hari">' + hariSlip(s).map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</dl>' +
     (s.catatan ? '<div class="info-kotak" style="margin-top:16px">' + ikon('info') + '<span>' + esc(s.catatan) + '</span></div>' : '') +
     (s.no_rekening ? '<p class="redup kecil" style="margin-top:16px">Dibayarkan ke rekening ' + esc([s.bank, s.no_rekening].filter(Boolean).join(' ')) + (s.nama_rekening ? ' atas nama ' + esc(s.nama_rekening) : '') + '.</p>' : '') + '</article>';
+}
+function jumlahItem(a) { return a.reduce(function (n, x) { return n + x.j; }, 0); }
+/* rincian PPh 21 sebagai [[nama, nilai], …]; dipakai di layar dan di PDF */
+function barisPajak(p) {
+  if (!p) return []; var t = p.tahun, a = [['Status PTKP', p.st + (p.kosong ? ' (belum diisi)' : '')]], kurang = function (n) { return '−' + rp(n); };
+  if (p.cara === 'manual') return a.concat([['Penghasilan bruto', rp(p.bruto)], ['PPh 21', rp(p.pph) + ' (diisi manual)']]);
+  if (p.cara !== 'setahun') return a.concat([['Penghasilan bruto', rp(p.bruto)], ['Tarif bulanan', angka(p.tarif / 100, 2) + '% (kategori ' + p.kat + ')'], ['PPh 21 bulan ini', rp(p.pph)]]);
+  return a.concat([['Bruto ' + t.bulan + ' bulan', rp(t.bruto)], ['Biaya jabatan', kurang(t.jabatan)], ['Iuran JHT dan JP', kurang(t.iuran)], ['PTKP setahun', kurang(t.ptkp)], ['Penghasilan kena pajak', rp(t.pkp)], ['Pajak setahun', rp(t.terutang)], ['Sudah dipotong', kurang(t.dipotong)], [p.pph < 0 ? 'Dikembalikan bulan ini' : 'PPh 21 bulan ini', rp(Math.abs(p.pph))]]);
+}
+function pajakSlip(p) {
+  var a = barisPajak(p); return a.length ? '<details class="mentah-lipat"><summary>Cara menghitung PPh 21</summary><dl class="kunci-baris rincian-pajak">' + a.map(function (x) { return '<dt>' + x[0] + '</dt><dd class="num">' + esc(x[1]) + '</dd>'; }).join('') + '</dl></details>' : '';
 }
 /* PDF satu halaman A4, dibuat di perangkat ini */
 function unduhSlip(btn, s) {
@@ -260,12 +272,16 @@ function slipPdf(s) {
       columnStyles: { 0: { cellWidth: 66 }, 2: { halign: 'right', cellWidth: 38 } }, margin: { left: 14, right: 14 }, showFoot: 'lastPage', didParseCell: function (c) { if (c.column.index === 2) c.cell.styles.halign = 'right'; } });
     y = doc.lastAutoTable.finalY + 3;
   };
-  tabel('Pendapatan', r.masuk || [], s.pendapatan); tabel('Potongan', r.potong || [], s.potongan);
-  if (y > 225) { doc.addPage(); y = 16; }
+  var pajak = barisPajak(r.pajak), kantor = r.perusahaan || [], ruang = function (n) { if (y + n > 282) { doc.addPage(); y = 16; } };
+  tabel('Pendapatan', r.masuk || [], s.pendapatan); tabel('Potongan', r.potong || [], s.potongan); ruang(24);
   doc.setFillColor(15, 42, 74); doc.roundedRect(14, y + 2, W - 28, 14, 2, 2, 'F'); doc.setTextColor(255); doc.setFont('helvetica', 'bold'); doc.setFontSize(11.5); doc.text('Gaji bersih', 19, y + 11); doc.text(rp(s.bersih), W - 19, y + 11, { align: 'right' }); y += 24;
-  doc.setTextColor(27, 36, 48); doc.setFontSize(9); doc.text('Kehadiran', 14, y); doc.setFont('helvetica', 'normal'); var t = doc.splitTextToSize(hariSlip(s).map(function (x) { return x[0] + ' ' + x[1]; }).join(', '), W - 60); doc.text(t, 46, y); y += t.length * 4.4 + 2;
-  if (s.no_rekening) { doc.setFont('helvetica', 'bold'); doc.text('Rekening', 14, y); doc.setFont('helvetica', 'normal'); doc.text([s.bank, s.no_rekening].filter(Boolean).join(' ') + (s.nama_rekening ? ' atas nama ' + s.nama_rekening : ''), 46, y); y += 6.4; }
-  if (s.catatan) { doc.setFont('helvetica', 'bold'); doc.text('Catatan', 14, y); doc.setFont('helvetica', 'normal'); doc.text(doc.splitTextToSize(s.catatan, W - 60), 46, y); }
+  doc.setTextColor(27, 36, 48); doc.setFontSize(9);
+  var ket = function (judul, teks) { var t = doc.splitTextToSize(teks, W - 60); ruang(t.length * 4.4); doc.setFont('helvetica', 'bold'); doc.text(judul, 14, y); doc.setFont('helvetica', 'normal'); doc.text(t, 46, y); y += t.length * 4.4 + 2; };
+  ket('Kehadiran', hariSlip(s).map(function (x) { return x[0] + ' ' + x[1]; }).join(', '));
+  if (pajak.length) ket('PPh 21', pajak.map(function (x) { return x[0] + ' ' + x[1].replace('\u2212', '-'); }).join(', '));
+  if (kantor.length) ket('BPJS perusahaan', 'Dibayar perusahaan, di luar gaji: ' + kantor.map(function (x) { return x.n + ' ' + rp(x.j); }).join(', ') + '. Jumlah ' + rp(jumlahItem(kantor)));
+  if (s.no_rekening) ket('Rekening', [s.bank, s.no_rekening].filter(Boolean).join(' ') + (s.nama_rekening ? ' atas nama ' + s.nama_rekening : ''));
+  if (s.catatan) ket('Catatan', s.catatan);
   doc.setFontSize(8); doc.setTextColor(110); doc.text((s.status === 'terbit' ? 'Diterbitkan ' + waktuIndo(s.terbit) : 'Draf, belum diterbitkan') + ' lewat Smart Attendance. Dokumen ini dibuat komputer.', 14, 288);
   doc.save(('Slip gaji ' + s.nama + ' ' + k.nama).replace(/[^\w\- ]+/g, '') + '.pdf');
 }
@@ -387,126 +403,206 @@ function detailKlaimTim(x, bolehPutus, bolehBayar) {
 
 /* ============================================================
    PENGGAJIAN
-   Urutan kerja tiap bulan: isi data gaji → hitung → periksa → terbitkan. Tombol utama mengikuti urutan itu.
+   Urutan kerja tiap bulan: isi data gaji → hitung → periksa → ajukan ke Owner → terbit. Tombol utama mengikuti urutan itu.
    ============================================================ */
-function lencanaGaji(x) { return lencana(x.status === 'belum' ? 'belum_dihitung' : x.status === 'kosong' ? 'gaji_kosong' : x.status, x.status === 'terbit' && x.dilihat ? 'Sudah dibuka' : null); }
+/* yang perlu diperiksa pada satu slip, dari yang paling penting: [warna, teks, ikon] */
+var TANDA_GAJI = {
+  minus: ['l-tolak', 'Gaji minus', 'alert-circle'], lewat50: ['l-tandai', 'Potongan lewat separuh', 'alert-triangle'], pajak_kurang: ['l-telat', 'Data pajak belum lengkap', 'receipt'],
+  ptkp_kosong: ['l-telat', 'Status PTKP kosong', 'user'], susulan: ['l-info', 'Ada koreksi bulan lalu', 'history']
+};
+var PTKP_UI = ['TK/0', 'TK/1', 'TK/2', 'TK/3', 'K/0', 'K/1', 'K/2', 'K/3'].map(function (x) { return { id: x, nama: x + ' · ' + (x.charAt(0) === 'K' ? 'menikah, ' : 'tidak menikah, ') + (x.slice(-1) === '0' ? 'tanpa tanggungan' : x.slice(-1) + ' tanggungan') }; });
+function geserBulan(p, n) { var i = +p.slice(0, 4) * 12 + +p.slice(5, 7) - 1 + n; return Math.floor(i / 12) + '-' + ('0' + (i % 12 + 1)).slice(-2); }
+/* daftar bulan berurutan untuk pilihan; nilai yang sedang dipakai selalu ikut walau di luar rentang */
+function opsiBulan(dari, sampai, nilai, terbaruDulu) {
+  var a = []; for (var p = dari; p <= sampai; p = geserBulan(p, 1)) a.push(p); if (nilai && a.indexOf(nilai) < 0) a.push(nilai); a.sort(); if (terbaruDulu) a.reverse();
+  return a.map(function (b) { return '<option value="' + b + '"' + (b === nilai ? ' selected' : '') + '>' + bulanIndo(b) + '</option>'; }).join('');
+}
+function adaSlip(x) { return x.status === 'draf' || x.status === 'diajukan' || x.status === 'terbit'; }
+function lencanaGaji(x) { return x.status === 'draf' && x.catatan_owner ? lencana('dikembalikan') : lencana(x.status === 'belum' ? 'belum_dihitung' : x.status === 'kosong' ? 'gaji_kosong' : x.status, x.status === 'terbit' && x.dilihat ? 'Sudah dibuka' : null); }
+function tandaGaji(x) {
+  var a = Object.keys(TANDA_GAJI).filter(function (t) { return (x.tanda || []).indexOf(t) > -1; }); if (!a.length) return ''; var u = TANDA_GAJI[a[0]];
+  return '<span class="lencana ' + u[0] + '">' + ikon(u[2]) + u[1] + '</span>' + (a.length > 1 ? ' <span class="redup kecil utuh">+' + (a.length - 1) + ' lagi</span>' : '');
+}
 function gajiSendiri(id) { return id === Sesi.me.id && ['OWNER', 'SUPERADMIN'].indexOf(Sesi.me.role) < 0; }
 Router.daftar('penggajian', {
   judul: 'Penggajian', kerangka: 'tabel', tanpaPrefetch: true,
   muat: function (q) { return [['gaji.list', { periode: q.periode || hariIniSaya().slice(0, 7) }]]; },
   render: function (ctx) {
-    var st = ctx.st, boleh = Sesi.bolehUbah('penggajian', ['SUPERADMIN', 'OWNER', 'HRD']); st.f = st.f || { dept: '', status: '' };
+    var st = ctx.st; st.f = st.f || { dept: '', status: '' };
     return ctx.data().then(function (h) {
       if (ctx.basi()) return;
-      var d = h[0], r = d.ringkas, hitung = function (s) { return d.daftar.filter(function (x) { return x.status === s; }); }, draf = hitung('draf'), belum = hitung('belum'), kosongD = hitung('kosong'), dept = {}, bulan = [], t = hariIniSaya().slice(0, 7);
-      d.daftar.forEach(function (x) { if (x.departemen) dept[x.departemen] = 1; });
-      for (var i = 0; i < 13; i++) { bulan.push(t); t = tambahHari(t + '-01', -1).slice(0, 7); } if (bulan.indexOf(d.periode) < 0) bulan.push(d.periode);
-      var utama = !boleh ? '' : !r.siap ? ['impor', 'upload', 'Isi data gaji'] : draf.length ? ['terbit', 'send', 'Terbitkan ' + draf.length + ' slip'] : belum.length ? ['hitung', 'calculator', 'Hitung gaji'] : '';
-      var lain = !boleh ? [] : [['hitung', 'calculator', draf.length ? 'Hitung ulang' : 'Hitung gaji', 'Membuat draf slip dari absensi, lembur, dan klaim'], ['impor', 'upload', 'Impor data gaji', 'Isi gaji banyak karyawan sekaligus dari CSV']].filter(function (x) { return !utama || x[0] !== utama[0]; });
-      var kabar = [kosongD.length && r.siap ? '<b>' + kosongD.length + ' karyawan</b> belum punya data gaji, jadi tidak ikut dihitung.' : '', !d.selesai && (draf.length || belum.length) ? 'Periode ini baru berakhir ' + tglIndo(d.sampai) + '. Hitung ulang setelah tanggal itu supaya semua absensi ikut.' : '',
-        !d.iuran && r.siap ? 'Potongan BPJS masih 0%.' + (Sesi.boleh('pengaturan') ? ' Isi persentasenya di <a href="#/pengaturan">Pengaturan</a>.' : ' Persentasenya diisi di Pengaturan oleh Super Admin.') : ''].filter(Boolean);
-      ctx.el.innerHTML = '<div class="kepala-hal kepala-saring"><div><h1>Penggajian</h1><p>Absensi <span class="utuh">' + rentangTgl(d.dari, d.sampai) + '</span></p></div><div class="grup-btn"><select class="select" id="gj-periode" style="width:auto" aria-label="Periode gaji">' + bulan.map(function (b) { return '<option value="' + b + '"' + (b === d.periode ? ' selected' : '') + '>' + bulanIndo(b) + '</option>'; }).join('') + '</select>' +
-        (lain.length ? lain.map(function (x) { return '<button class="btn btn-garis saat-lebar" data-aksi="' + x[0] + '">' + ikon(x[1]) + x[2] + '</button>'; }).join('') + '<button class="btn btn-garis btn-ikon saat-sempit" data-aksi="lain" aria-label="Tindakan lain">' + ikon('ellipsis-vertical') + '</button>' : '') + '</div>' + (utama ? '<button class="btn btn-primer" data-aksi="' + utama[0] + '">' + ikon(utama[1]) + utama[2] + '</button>' : '') + '</div>' +
+      var lama = serverSebelum('1.4.0'), boleh = !lama && Sesi.bolehUbah('penggajian', ['SUPERADMIN', 'OWNER', 'HRD']);
+      var d = h[0], r = d.ringkas, dept = {}; d.daftar.forEach(function (x) { x.tanda = x.tanda || []; if (x.departemen) dept[x.departemen] = 1; });
+      var status = function (s) { return d.daftar.filter(function (x) { return x.status === s; }); }, draf = status('draf'), belum = status('belum'), kosongD = status('kosong'), diajukan = status('diajukan'), kembali = draf.filter(function (x) { return x.catatan_owner; });
+      var maju = draf.filter(function (x) { return x.tanda.indexOf('minus') < 0 && !(d.bolehTerbit && gajiSendiri(x.id)); }), n = maju.length, kini = hariIniSaya().slice(0, 7), bdg = (Sesi.boot && Sesi.boot.badge) || {};
+      var utama = !boleh ? '' : !r.siap ? ['impor', 'upload', 'Isi data gaji'] : d.pemutus && diajukan.length ? ['setujui', 'check', 'Setujui ' + diajukan.length + ' slip'] : n ? d.bolehTerbit ? ['terbit', 'send', 'Terbitkan ' + n + ' slip'] : ['ajukan', 'send', 'Ajukan ' + n + ' slip'] : belum.length ? ['hitung', 'calculator', 'Hitung gaji'] : '';
+      var lain = (!boleh ? [] : [d.pemutus && diajukan.length ? ['kembalikan', 'undo-2', 'Kembalikan ke HRD', diajukan.length + ' slip yang diajukan, dengan catatan perbaikan'] : 0, d.pemutus && diajukan.length && n ? ['terbit', 'send', 'Terbitkan ' + n + ' draf', 'Slip yang belum diajukan HRD'] : 0,
+        ['hitung', 'calculator', draf.length || diajukan.length ? 'Hitung ulang' : 'Hitung gaji', 'Membuat draf slip dari absensi, lembur, dan klaim'], r.siap ? ['tambahan', 'sliders-horizontal', 'Bonus & potongan', 'Bonus, komisi, atau kasbon banyak orang dari CSV'] : 0, r.siap ? ['thr', 'calendar-days', 'Hitung THR', 'Menurut masa kerja, lalu masuk ke slip bulan ini'] : 0]).filter(Boolean)
+        .concat(lama ? [] : [['rekap', 'file-bar-chart', 'Rekap', 'Total tiap komponen, setoran BPJS, dan pajak']], boleh ? [['impor', 'upload', 'Impor data gaji', 'Isi atau naikkan gaji banyak karyawan dari CSV']] : []).filter(function (x) { return !utama || x[0] !== utama[0]; });
+      var periksa = [[kembali.length, 'dikembalikan', '<b>Owner mengembalikan ' + kembali.length + ' slip:</b> ' + esc(kembali.length ? kembali[0].catatan_owner : '')], [r.minus, 'minus', '<b>' + r.minus + ' slip bernilai minus</b> dan tidak bisa terbit. Kurangi potongannya dulu.'],
+        [r.lewat50, 'lewat50', '<b>' + r.lewat50 + ' slip</b> dipotong lebih dari separuh upah oleh denda, cicilan, dan potongan lain. Batasnya 50%.'], [r.pajak_kurang, 'pajak_kurang', '<b>' + r.pajak_kurang + ' slip</b> belum memakai hitungan pajak setahun, karena gaji beberapa bulan sebelumnya belum tercatat.'],
+        [r.ptkp_kosong, 'ptkp_kosong', '<b>' + r.ptkp_kosong + ' karyawan</b> belum punya status PTKP. Pajaknya sementara dihitung sebagai TK/0.']].filter(function (x) { return x[0]; });
+      var setelan = Sesi.boleh('pengaturan') ? ' Atur di <a href="#/pengaturan">Pengaturan</a>.' : ' Diatur Super Admin di Pengaturan.';
+      var kabar = lama ? ['<b>Server perlu diperbarui ke versi 1.4.0.</b> Sampai diperbarui, gaji di sini hanya bisa dilihat.'] : [bdg.gaji_periode && bdg.gaji_periode !== d.periode ? 'Gaji <b>' + bulanIndo(bdg.gaji_periode) + '</b> ' + (d.pemutus ? 'menunggu persetujuan Anda' : 'dikembalikan Owner') + '. <a href="#/penggajian?periode=' + bdg.gaji_periode + '">Buka</a>' : '',
+        kosongD.length && r.siap ? '<b>' + kosongD.length + ' karyawan</b> belum punya data gaji, jadi tidak ikut dihitung.' : '', !d.selesai && (draf.length || belum.length) ? 'Periode ini baru berakhir ' + tglIndo(d.sampai) + '. Hitung ulang setelah tanggal itu supaya semua absensi ikut.' : '',
+        diajukan.length && !d.pemutus ? '<b>' + diajukan.length + ' slip</b> menunggu persetujuan Owner.' : '', !d.iuran && r.siap ? 'Potongan BPJS masih 0%.' + setelan : '', !d.pajak && r.siap ? 'PPh 21 belum dihitung otomatis.' + setelan : ''].filter(Boolean);
+      ctx.el.innerHTML = '<div class="kepala-hal kepala-saring"><div><h1>Penggajian</h1><p>Absensi <span class="utuh">' + rentangTgl(d.dari, d.sampai) + '</span></p></div><div class="grup-btn"><select class="select" id="gj-periode" style="width:auto" aria-label="Periode gaji">' + opsiBulan(geserBulan(kini, -12), kini, d.periode, true) + '</select>' +
+        lain.filter(function (x) { return x[0] === 'hitung' || x[0] === 'rekap' || (!r.siap && x[0] === 'impor'); }).map(function (x) { return '<button class="btn btn-garis saat-lebar" data-aksi="' + x[0] + '">' + ikon(x[1]) + x[2] + '</button>'; }).join('') +
+        (lain.length ? '<button class="btn btn-garis btn-ikon' + (lain.length > 1 ? '' : ' saat-sempit') + '" data-aksi="lain" aria-label="Tindakan lain" title="Tindakan lain">' + ikon('ellipsis-vertical') + '</button>' : '') + '</div>' + (utama ? '<button class="btn btn-primer" data-aksi="' + utama[0] + '">' + ikon(utama[1]) + utama[2] + '</button>' : '') + '</div>' +
+        (periksa.length ? '<div class="peringatan-kotak">' + ikon('alert-triangle') + '<div>' + periksa.map(function (x) { return '<p>' + x[2] + ' <button type="button" class="tautan-tombol" data-aksi="saring" data-v="' + x[1] + '">Lihat</button></p>'; }).join('') + '</div></div>' : '') +
         (kabar.length ? '<div class="info-kotak" style="margin-bottom:16px">' + ikon('info') + '<div>' + kabar.map(function (k) { return '<p>' + k + '</p>'; }).join('') + '</div></div>' : '') +
-        tigaAngka([['Total gaji bersih', rp(r.bersih)], ['Slip terbit', r.terbit + ' dari ' + r.karyawan], ['Sudah dibuka karyawan', r.dibuka + (r.terbit ? ' dari ' + r.terbit : '')]]) +
+        tigaAngka([['Total gaji bersih', rp(r.bersih)], ['Slip terbit', r.terbit + ' dari ' + r.karyawan], diajukan.length ? ['Menunggu persetujuan', diajukan.length + ' slip'] : ['Sudah dibuka karyawan', r.dibuka + (r.terbit ? ' dari ' + r.terbit : '')]]) +
         '<div class="kartu"><div class="kartu-kepala"><div><h2>Gaji ' + esc(d.nama) + '</h2><div class="redup kecil">' + r.karyawan + ' karyawan</div></div>' + Ekspor.tombol() + '</div><div id="w-gj"></div></div>';
-      var filter = '<select class="select" style="width:auto" data-f="dept" aria-label="Saring departemen">' + opsiSelect(Object.keys(dept).sort().map(function (x) { return { id: x, nama: x }; }), st.f.dept, 'Semua departemen') + '</select><select class="select" style="width:auto" data-f="status" aria-label="Saring status">' + opsiSelect([{ id: 'kosong', nama: 'Data gaji kosong' }, { id: 'belum', nama: 'Belum dihitung' }, { id: 'draf', nama: 'Draf' }, { id: 'terbit', nama: 'Terbit' }], st.f.status, 'Semua status') + '</select>';
-      var uang = function (n, x) { return x.status === 'draf' || x.status === 'terbit' ? rp(n) : '<span class="redup-2">-</span>'; };
-      var tb = Tabel({ data: d.daftar, st: st, saringan: { kunci: 'penggajian', isi: filter }, placeholder: 'Cari nama atau NIK…', cari: function (x) { return x.nama + ' ' + x.nik + ' ' + x.jabatan; }, saring: function (x) { return (!st.f.dept || x.departemen === st.f.dept) && (!st.f.status || x.status === st.f.status); },
+      var pilihan = [['kosong', 'Data gaji kosong'], ['belum', 'Belum dihitung'], ['draf', 'Draf'], ['diajukan', 'Diajukan'], ['terbit', 'Terbit']].concat(kembali.length ? [['dikembalikan', 'Dikembalikan Owner']] : [], Object.keys(TANDA_GAJI).filter(function (t) { return d.daftar.some(function (x) { return x.tanda.indexOf(t) > -1; }); }).map(function (t) { return [t, TANDA_GAJI[t][1]]; }));
+      if (!pilihan.some(function (x) { return x[0] === st.f.status; })) st.f.status = '';
+      var cocok = function (x, s) { return !s || (s === 'dikembalikan' ? !!x.catatan_owner : TANDA_GAJI[s] ? x.tanda.indexOf(s) > -1 : x.status === s); };
+      var filter = '<select class="select" style="width:auto" data-f="dept" aria-label="Saring departemen">' + opsiSelect(Object.keys(dept).sort().map(function (x) { return { id: x, nama: x }; }), st.f.dept, 'Semua departemen') + '</select><select class="select" style="width:auto" data-f="status" aria-label="Saring status">' + opsiSelect(pilihan.map(function (x) { return { id: x[0], nama: x[1] }; }), st.f.status, 'Semua status') + '</select>';
+      var uang = function (v, x) { return adaSlip(x) ? v < 0 ? '<span class="teks-bahaya">' + rp(v) + '</span>' : rp(v) : '<span class="redup-2">-</span>'; }, pokok = function (x) { return rp(x.pokok) + (x.jenis === 'harian' ? ' <span class="redup kecil">per hari</span>' : ''); }, sub = function (x) { return [x.nik, x.jabatan, x.keluar ? 'keluar ' + tglIndo(x.keluar) : ''].filter(Boolean); };
+      var tb = Tabel({ data: d.daftar, st: st, saringan: { kunci: 'penggajian', isi: filter }, placeholder: 'Cari nama atau NIK…', cari: function (x) { return x.nama + ' ' + x.nik + ' ' + x.jabatan; }, saring: function (x) { return (!st.f.dept || x.departemen === st.f.dept) && cocok(x, st.f.status); },
         klik: function (x) { detailGaji(x, d, boleh); }, kosong: kosong('wallet', 'Tidak ada karyawan', 'Ubah pencarian atau filter.'),
-        ringkas: function (x) { var ada = x.status === 'draf' || x.status === 'terbit'; return ringkasHp({ orang: x.nama, judul: esc(x.nama), kanan: lencanaGaji(x), baris: [ada ? '<b class="num">' + rp(x.bersih) + '</b>' : x.pokok ? 'Gaji pokok <b class="num">' + rp(x.pokok) + '</b>' : 'Gaji belum diisi', ada ? '<span class="utuh">Pendapatan ' + rp(x.pendapatan) + '</span> · <span class="utuh">Potongan ' + rp(x.potongan) + '</span>' : [x.nik, x.jabatan].filter(Boolean).map(esc).join(' · ')] }); },
-        kolom: [{ k: 'nama', label: 'Karyawan', render: function (x) { return selOrang(x.nama, [x.nik, x.jabatan].filter(Boolean).join(' · ')); } }, { k: 'pokok', label: 'Gaji pokok', angka: true, render: function (x) { return x.pokok ? rp(x.pokok) : '<span class="redup-2">Belum diisi</span>'; } }, { k: 'pendapatan', label: 'Pendapatan', angka: true, render: function (x) { return uang(x.pendapatan, x); } },
-          { k: 'potongan', label: 'Potongan', angka: true, render: function (x) { return uang(x.potongan, x); } }, { k: 'bersih', label: 'Gaji bersih', angka: true, render: function (x) { return '<b>' + uang(x.bersih, x) + '</b>'; } }, { k: 'status', label: 'Status', render: lencanaGaji }] });
+        ringkas: function (x) { var ada = adaSlip(x); return ringkasHp({ orang: x.nama, judul: esc(x.nama), kanan: lencanaGaji(x), baris: [ada ? '<b class="num">' + uang(x.bersih, x) + '</b>' : x.pokok ? (x.jenis === 'harian' ? 'Upah harian' : 'Gaji pokok') + ' <b class="num">' + rp(x.pokok) + '</b>' : 'Gaji belum diisi', ada ? '<span class="utuh">Pendapatan ' + rp(x.pendapatan) + '</span> · <span class="utuh">Potongan ' + rp(x.potongan) + '</span>' : sub(x).map(esc).join(' · '), tandaGaji(x)] }); },
+        kolom: [{ k: 'nama', label: 'Karyawan', render: function (x) { return selOrang(x.nama, sub(x).join(' · ')); } }, { k: 'pokok', label: 'Gaji pokok', angka: true, render: function (x) { return x.pokok ? pokok(x) : '<span class="redup-2">Belum diisi</span>'; } }, { k: 'pendapatan', label: 'Pendapatan', angka: true, render: function (x) { return uang(x.pendapatan, x); } },
+          { k: 'potongan', label: 'Potongan', angka: true, render: function (x) { return uang(x.potongan, x); } }, { k: 'bersih', label: 'Gaji bersih', angka: true, render: function (x) { return '<b>' + uang(x.bersih, x) + '</b>'; } }, { k: 'status', label: 'Status', render: function (x) { var t = tandaGaji(x); return lencanaGaji(x) + (t ? '<div class="tanda-gaji">' + t + '</div>' : ''); } }] });
       $('#w-gj', ctx.el).appendChild(tb.el);
       ctx.on('change', '[data-f]', function (el) { st.f[el.dataset.f] = el.value; st.hal = 1; tb.gambar(); });
       $('#gj-periode', ctx.el).addEventListener('change', function () { Router.ke('#/penggajian?periode=' + this.value); });
-      var aksi = { impor: function () { imporGaji(d); }, hitung: function (b) { hitungGaji(b, d); }, terbit: function (b) { terbitkanGaji(draf, d, b); }, lain: function () { pilihLembar('Penggajian ' + d.nama, lain).then(function (p) { if (p) aksi[p](); }); } };
+      var aksi = { impor: function () { imporGaji(d); }, hitung: function (b) { hitungGaji(b, d); }, terbit: function (b) { majukanGaji('terbit', maju, d, b); }, setujui: function (b) { majukanGaji('terbit', diajukan, d, b); }, ajukan: function (b) { majukanGaji('ajukan', maju, d, b); }, kembalikan: function () { kembalikanGaji(diajukan, d); },
+        tambahan: function () { imporTambahan(d); }, thr: function () { formThr(d); }, rekap: function () { rekapGaji(d); }, saring: function (b) { var s = $('[data-f=status]', ctx.el); s.value = b.dataset.v; s.dispatchEvent(new Event('change', { bubbles: true })); $('#w-gj', ctx.el).scrollIntoView({ block: 'start', behavior: 'smooth' }); },
+        lain: function () { pilihLembar('Penggajian ' + d.nama, lain).then(function (p) { if (p) aksi[p](); }); } };
       ctx.aksi(Object.assign(Ekspor.pasang(function () {
         return bahanUnduh({ judul: 'Gaji ' + d.nama, periode: tglIndo(d.dari) + ' sampai ' + tglIndo(d.sampai), dari: '', ringkas: { Karyawan: r.karyawan, 'Total pendapatan': rp(r.pendapatan), 'Total potongan': rp(r.potongan), 'Total gaji bersih': rp(r.bersih) },
           kolom: [['nik', 'NIK'], ['nama', 'Nama'], ['departemen', 'Departemen'], ['bank', 'Bank'], ['no_rekening', 'No. rekening'], ['nama_rekening', 'Nama rekening'], ['pendapatan', 'Pendapatan', 'angka'], ['potongan', 'Potongan', 'angka'], ['bersih', 'Gaji bersih', 'angka'], ['sebutan', 'Status']],
-          baris: tb.tersaring().map(function (x) { return Object.assign({}, x, { sebutan: { kosong: 'Data gaji kosong', belum: 'Belum dihitung', draf: 'Draf', terbit: 'Terbit' }[x.status] }); }) });
+          baris: tb.tersaring().map(function (x) { return Object.assign({}, x, { sebutan: { kosong: 'Data gaji kosong', belum: 'Belum dihitung', draf: 'Draf', diajukan: 'Diajukan', terbit: 'Terbit' }[x.status] }); }) });
       }), aksi));
     });
   }
 });
 function hitungGaji(b, d, ids, selesai) {
   var janji = T('gaji.hitung', { periode: d.periode, ids: ids || [] }); if (!b) Toast.info('Menghitung gaji…');
-  return sibuk(b, janji).then(function (r) { Toast.sukses(r.dihitung ? r.dihitung + ' slip dihitung sebagai draf' + (r.terbit ? ', ' + r.terbit + ' sudah terbit tidak diubah' : '') + '.' : 'Semua slip sudah terbit. Tarik slip dulu bila perlu diubah.'); if (selesai) selesai(); Router.muatUlang(); }, function (e) { Toast.galat(pesanGalat(e)); });
+  return sibuk(b, janji).then(function (r) { Toast.sukses(r.dihitung ? r.dihitung + ' slip dihitung' + (r.terbit ? ', ' + r.terbit + ' sudah terbit tidak diubah' : '') + '.' : 'Semua slip sudah terbit. Tarik slip dulu bila perlu diubah.'); if (selesai) selesai(); Router.muatUlang(); }, function (e) { Toast.galat(pesanGalat(e)); });
 }
-function terbitkanGaji(daftar, d, b, selesai) {
-  if (!daftar.length) return; var satu = daftar.length === 1 ? daftar[0] : null, total = daftar.reduce(function (n, x) { return n + x.bersih; }, 0);
-  konfirmasi(satu ? 'Terbitkan slip ' + esc(satu.nama) + '?' : 'Terbitkan ' + daftar.length + ' slip gaji?', 'Total gaji bersih <b>' + rp(total) + '</b>. Karyawan langsung bisa membuka slipnya, dan klaim biaya di dalamnya ditandai dibayar.' + (d.selesai ? '' : '<br><br><b>Periode ini baru berakhir ' + tglIndo(d.sampai) + '.</b> Absensi setelah hari ini tidak ikut terhitung.'), { label: 'Terbitkan' }).then(function (y) {
+/* cara = 'ajukan' (HRD ke Owner) atau 'terbit' (karyawan langsung bisa membuka) */
+function majukanGaji(cara, daftar, d, b, selesai) {
+  if (!daftar.length) return; var satu = daftar.length === 1 ? daftar[0] : null, terbit = cara === 'terbit', setuju = terbit && daftar.every(function (x) { return x.status === 'diajukan'; }), total = daftar.reduce(function (n, x) { return n + x.bersih; }, 0), apa = satu ? 'slip ' + esc(satu.nama) : daftar.length + ' slip gaji';
+  var bertanda = function (t) { return daftar.filter(function (x) { return (x.tanda || []).indexOf(t) > -1; }).length; }, l = bertanda('lewat50'), p = bertanda('pajak_kurang');
+  var catatan = [d.selesai ? '' : '<b>Periode ini baru berakhir ' + tglIndo(d.sampai) + '.</b> Absensi setelah hari ini masuk sebagai koreksi di slip bulan berikutnya.', l ? '<b>' + l + ' slip</b> dipotong lebih dari separuh upah.' : '', p ? '<b>' + p + ' slip</b> belum memakai hitungan pajak setahun.' : ''].filter(Boolean);
+  konfirmasi((setuju ? 'Setujui dan terbitkan ' : terbit ? 'Terbitkan ' : 'Ajukan ') + apa + (terbit ? '?' : ' ke Owner?'), 'Total gaji bersih <b>' + rp(total) + '</b>. ' + (terbit ? 'Karyawan langsung bisa membuka slipnya, dan klaim biaya di dalamnya ditandai dibayar.' : 'Karyawan baru bisa membuka slipnya setelah Owner menyetujui.') + catatan.map(function (c) { return '<br><br>' + c; }).join(''), { label: setuju ? 'Setujui dan terbitkan' : terbit ? 'Terbitkan' : 'Ajukan ke Owner' }).then(function (y) {
     if (!y) return;
-    sibuk(b, T('gaji.terbit', { periode: d.periode, ids: daftar.map(function (x) { return x.id; }) })).then(function (r) {
-      if (r.terbit) Toast.sukses(r.terbit + ' slip gaji diterbitkan.');
-      if (r.berubah.length) Toast.peringatan('Angka ' + r.berubah.slice(0, 3).join(', ') + (r.berubah.length > 3 ? ' dan ' + (r.berubah.length - 3) + ' lainnya' : '') + ' berubah karena ada absensi, klaim, atau data gaji baru. Periksa lagi, lalu terbitkan.');
+    sibuk(b, T('gaji.' + cara, { periode: d.periode, ids: daftar.map(function (x) { return x.id; }) })).then(function (r) {
+      var sebut = function (a) { return a.slice(0, 3).join(', ') + (a.length > 3 ? ' dan ' + (a.length - 3) + ' lainnya' : ''); };
+      if (r.terbit) Toast.sukses(r.terbit + ' slip gaji diterbitkan.'); if (r.diajukan) Toast.sukses(r.diajukan + ' slip gaji diajukan ke Owner.');
+      if (r.berubah.length) Toast.peringatan('Angka ' + sebut(r.berubah) + ' berubah karena ada absensi, klaim, atau data gaji baru. Periksa lagi, lalu ' + (terbit ? 'terbitkan.' : 'ajukan.'));
+      if ((r.minus || []).length) Toast.peringatan('Gaji ' + sebut(r.minus) + ' minus, jadi belum bisa terbit.');
       if (r.sendiri) Toast.info('Slip Anda sendiri diterbitkan oleh Owner atau Super Admin.'); if (selesai) selesai(); Router.muatUlang();
     }, function (e) { Toast.galat(pesanGalat(e)); });
   });
 }
+function kembalikanGaji(daftar, d, selesai) {
+  var satu = daftar.length === 1 ? daftar[0] : null;
+  konfirmasi('Kembalikan ' + (satu ? 'slip ' + esc(satu.nama) : daftar.length + ' slip') + ' ke HRD?', 'Slip kembali menjadi draf supaya bisa diperbaiki, lalu diajukan lagi.', { catatan: 'Yang perlu diperbaiki', catatanWajib: true, label: 'Kembalikan' }).then(function (c) {
+    if (c) T('gaji.kembalikan', { periode: d.periode, ids: daftar.map(function (x) { return x.id; }), catatan: c }).then(function (r) { Toast.sukses(r.jumlah + ' slip dikembalikan ke HRD.'); if (selesai) selesai(); Router.muatUlang(); }, function (e) { Toast.galat(pesanGalat(e)); });
+  });
+}
+/* penjelasan tiap tanda di lembar rincian: apa artinya dan apa yang harus dilakukan */
+function jelasTanda(t, s) {
+  var p = s.rincian.pajak || {};
+  return { minus: '<b>Potongannya lebih besar dari pendapatan.</b> Kurangi potongan, atau tunda cicilan ke bulan berikutnya, supaya slip bisa terbit.', lewat50: '<b>Denda, cicilan, dan potongan lain melewati separuh upah.</b> Aturan pengupahan membatasi 50%. Sisanya bisa dipotong bulan depan.',
+    pajak_kurang: '<b>Pajak setahun belum bisa dihitung.</b> Gaji ' + (p.kurang || []).map(function (b) { return BLN[b - 1]; }).join(', ') + ' belum tercatat, jadi bulan ini masih memakai tarif bulanan. Isi lewat Ubah data gaji, bagian “Gaji sebelum memakai aplikasi”.', ptkp_kosong: '<b>Status PTKP belum diisi.</b> Pajaknya sementara dihitung sebagai TK/0. Isi lewat Ubah data gaji.',
+    susulan: '<b>Ada koreksi bulan lalu.</b> Absensi atau lembur yang berubah setelah slip lama terbit dibayar atau dipotong di slip ini.' }[t];
+}
 function detailGaji(x, d, boleh) {
-  var data = null, sendiri = gajiSendiri(x.id), bisa = boleh && !sendiri, st = x.status;
-  var kaki = !bisa ? (st === 'terbit' || st === 'draf' ? '<button class="btn btn-primer" data-aksi="pdf" disabled>' + ikon('download') + 'Unduh PDF</button>' : '') : st === 'kosong' ? '<button class="btn btn-primer" data-aksi="data" disabled>' + ikon('pencil') + 'Isi data gaji</button>' : st === 'belum' ? '<button class="btn btn-primer" data-aksi="hitung">' + ikon('calculator') + 'Hitung slip</button>'
-    : st === 'draf' ? '<button class="btn btn-garis" data-aksi="tambahan" disabled>' + ikon('sliders-horizontal') + 'Bonus & potongan</button><button class="btn btn-primer" data-aksi="terbit">' + ikon('send') + 'Terbitkan</button>' : '<button class="btn btn-garis" data-aksi="tarik">' + ikon('undo-2') + 'Tarik slip</button><button class="btn btn-primer" data-aksi="pdf" disabled>' + ikon('download') + 'Unduh PDF</button>';
+  var data = null, sendiri = gajiSendiri(x.id), bisa = boleh && !sendiri, st = x.status, minus = (x.tanda || []).indexOf('minus') > -1, tutup = function () { lc.tutup(); };
+  var btn = function (aksi, ik, teks, utama, tunggu) { return '<button class="btn ' + (utama ? 'btn-primer' : 'btn-garis') + '" data-aksi="' + aksi + '"' + (tunggu ? ' disabled' : '') + '>' + ikon(ik) + teks + '</button>'; }, pdf = btn('pdf', 'download', 'Unduh PDF', true, true), tambahan = btn('tambahan', 'sliders-horizontal', 'Bonus & potongan', minus, true);
+  var kaki = !bisa ? (adaSlip(x) ? pdf : '') : st === 'kosong' ? btn('data', 'pencil', 'Isi data gaji', true, true) : st === 'belum' ? btn('hitung', 'calculator', 'Hitung slip', true) : st === 'terbit' ? btn('tarik', 'undo-2', 'Tarik slip') + pdf
+    : st === 'diajukan' ? d.pemutus ? btn('kembalikan', 'undo-2', 'Kembalikan') + btn('terbit', 'check', 'Setujui', true) : tambahan : tambahan + (minus ? '' : d.bolehTerbit ? btn('terbit', 'send', 'Terbitkan', true) : btn('ajukan', 'send', 'Ajukan ke Owner', true));
   var lc = Laci.buka({ judul: 'Gaji ' + d.nama, lebar: 'lebar', isi: kerangka('kartu'), kaki: kaki, aksi: {
-    data: function () { formGaji(data, function () { lc.tutup(); }); }, tambahan: function () { formTambahan(x, d, data, function () { lc.tutup(); }); }, pdf: function (b) { unduhSlip(b, data && data.slip); },
-    hitung: function (b) { hitungGaji(b, d, [x.id], function () { lc.tutup(); }); }, terbit: function (b) { terbitkanGaji([x], d, b, function () { lc.tutup(); }); },
+    data: function () { formGaji(data, tutup); }, tambahan: function () { formTambahan(x, d, data, tutup); }, pdf: function (b) { unduhSlip(b, data && data.slip); }, hitung: function (b) { hitungGaji(b, d, [x.id], tutup); }, terbit: function (b) { majukanGaji('terbit', [x], d, b, tutup); }, ajukan: function (b) { majukanGaji('ajukan', [x], d, b, tutup); }, kembalikan: function () { kembalikanGaji([x], d, tutup); },
     tarik: function () { konfirmasi('Tarik slip ' + esc(x.nama) + '?', 'Slip kembali menjadi draf dan karyawan tidak bisa melihatnya sampai diterbitkan lagi. Klaim biaya di dalamnya kembali berstatus belum dibayar.', { catatan: 'Alasan penarikan', catatanWajib: true, bahaya: true, label: 'Tarik slip' }).then(function (c) { if (c) T('gaji.tarik', { periode: d.periode, id_karyawan: x.id, alasan: c }).then(function (r) { lc.tutup(); Toast.sukses(r.pesan); Router.muatUlang(); }, function (e) { Toast.galat(pesanGalat(e)); }); }); }
   } });
   Q('gaji.detail', { periode: d.periode, id_karyawan: x.id }).then(function (r) {
-    if (lc.ditutup) return; data = r; var k = r.komponen, baris = function (a) { return a.map(function (n) { return esc(n.n) + ' <span class="utuh">' + rp(n.j) + '</span>'; }).join('<br>'); };
-    lc.isi.innerHTML = kepalaOrang(r.karyawan.nama, [[r.karyawan.nik, r.karyawan.jabatan, r.karyawan.departemen].filter(Boolean).map(esc).join(' · ')], lencanaGaji(x)) + (sendiri ? '<div class="info-kotak" style="margin-bottom:16px">' + ikon('info') + '<span>Gaji Anda sendiri diatur dan diterbitkan oleh Owner atau Super Admin.</span></div>' : '') +
-      (r.slip ? slipHtml(r.slip, true) + '<hr class="pemisah">' : '') + '<div class="baris-antara" style="margin-bottom:12px"><h2>Data gaji</h2>' + (bisa && k ? '<button class="btn btn-garis btn-kecil" data-aksi="data">' + ikon('pencil') + 'Ubah</button>' : '') + '</div>' +
-      (k ? '<dl class="kunci-baris"><dt>Gaji pokok</dt><dd class="num">' + rp(k.gaji_pokok) + '</dd>' + (k.tetap.length ? '<dt>Tunjangan tetap</dt><dd>' + baris(k.tetap) + '</dd>' : '') + (k.harian.length ? '<dt>Per hari hadir</dt><dd>' + baris(k.harian) + '</dd>' : '') + (k.potongan.length ? '<dt>Potongan tetap</dt><dd>' + baris(k.potongan) + '</dd>' : '') +
-        '<dt>Iuran BPJS</dt><dd>' + (k.bpjs ? 'Dipotong dari gaji' : 'Tidak dipotong') + '</dd><dt>Rekening</dt><dd>' + (k.no_rekening ? esc([k.bank, k.no_rekening].filter(Boolean).join(' ')) + (k.nama_rekening ? '<br><span class="redup kecil">atas nama ' + esc(k.nama_rekening) + '</span>' : '') : '<span class="redup">Belum diisi</span>') + '</dd></dl>' : '<div class="beres">' + ikon('info') + 'Belum diisi. Isi gaji pokok supaya slipnya bisa dihitung.</div>');
+    if (lc.ditutup) return; data = r; var k = r.komponen, o = r.karyawan, s = r.slip, harian = k && k.jenis === 'harian', riwayat = r.riwayat || [], tanda = s && s.status !== 'terbit' ? s.rincian.tanda || [] : [], kotak = function (jenis, ik, isi) { return '<div class="' + jenis + '" style="margin-bottom:16px">' + ikon(ik) + '<div>' + isi + '</div></div>'; };
+    var baris = function (a) { return a.map(function (n) { var akhir = n.x ? geserBulan(n.m, n.x - 1) : ''; return esc(n.n) + ' <span class="utuh">' + rp(n.j) + '</span>' + (n.x ? '<br><span class="redup kecil">' + n.x + ' kali, ' + bulanIndo(n.m) + ' sampai ' + bulanIndo(akhir) + (akhir < d.periode ? ' (lunas)' : '') + '</span>' : ''); }).join('<br>'); };
+    var tandaPenting = tanda.filter(function (t) { return t !== 'susulan'; });
+    lc.isi.innerHTML = kepalaOrang(o.nama, [[o.nik, o.jabatan, o.departemen].filter(Boolean).map(esc).join(' · ')], lencanaGaji(x)) + (sendiri ? kotak('info-kotak', 'info', 'Gaji Anda sendiri diatur dan diterbitkan oleh Owner atau Super Admin.') : '') +
+      (s && s.status === 'draf' && s.catatan_owner ? kotak('peringatan-kotak', 'undo-2', '<b>Dikembalikan Owner:</b> ' + esc(s.catatan_owner)) : '') + (tandaPenting.length ? kotak('peringatan-kotak', 'alert-triangle', tandaPenting.map(function (t) { return '<p>' + jelasTanda(t, s) + '</p>'; }).join('')) : '') +
+      (tanda.indexOf('susulan') > -1 ? kotak('info-kotak', 'history', jelasTanda('susulan', s)) : '') + (st === 'diajukan' && !d.pemutus ? kotak('info-kotak', 'hourglass', 'Menunggu persetujuan Owner. Bila angkanya diubah, slip kembali menjadi draf dan perlu diajukan lagi.') : '') +
+      (o.keluar ? kotak('info-kotak', 'calendar-x', 'Hari terakhir bekerja <b>' + tglIndo(o.keluar) + '</b>. ' + (o.keluar >= d.dari && o.keluar <= d.sampai ? 'Ini slip terakhirnya, dihitung sampai hari itu.' : 'Gajinya dihitung sampai hari itu.')) : '') +
+      (s ? slipHtml(s, true) + '<hr class="pemisah">' : '') + '<div class="baris-antara" style="margin-bottom:12px"><h2>Data gaji</h2>' + (bisa && k ? '<button class="btn btn-garis btn-kecil" data-aksi="data">' + ikon('pencil') + 'Ubah</button>' : '') + '</div>' +
+      (k ? '<dl class="kunci-baris"><dt>' + (harian ? 'Upah per hari' : 'Gaji pokok') + '</dt><dd class="num">' + rp(k.gaji_pokok) + (k.berikut ? '<br><span class="redup kecil">Upah baru sudah diisi, mulai gaji ' + bulanIndo(k.berikut) + '</span>' : '') + '</dd>' + (k.tetap.length ? '<dt>Tunjangan tetap</dt><dd>' + baris(k.tetap) + '</dd>' : '') + (k.harian.length ? '<dt>Per hari hadir</dt><dd>' + baris(k.harian) + '</dd>' : '') + (k.potongan.length ? '<dt>Potongan rutin</dt><dd>' + baris(k.potongan) + '</dd>' : '') +
+        '<dt>Status PTKP</dt><dd>' + (k.ptkp ? esc(k.ptkp) : '<span class="redup">Belum diisi</span>') + '</dd><dt>Iuran BPJS</dt><dd>' + (k.bpjs ? 'Dipotong dari gaji' : 'Tidak dipotong') + '</dd><dt>Rekening</dt><dd>' + (k.no_rekening ? esc([k.bank, k.no_rekening].filter(Boolean).join(' ')) + (k.nama_rekening ? '<br><span class="redup kecil">atas nama ' + esc(k.nama_rekening) + '</span>' : '') : '<span class="redup">Belum diisi</span>') + '</dd></dl>' : '<div class="beres">' + ikon('info') + 'Belum diisi. Isi gaji pokok supaya slipnya bisa dihitung.</div>') +
+      (riwayat.length > 1 ? '<h3 style="margin:20px 0 4px;font-size:14px">Riwayat upah</h3><dl class="set-baca">' + riwayat.map(function (v) { return '<div><dt>' + (v.berlaku ? 'Mulai gaji ' + bulanIndo(v.berlaku) : 'Sebelumnya') + '<small>' + (v.jenis === 'harian' ? 'Upah harian' : 'Gaji bulanan') + (v.tetap ? ' + tunjangan ' + rp(v.tetap) : '') + '</small></dt><dd class="num">' + rp(v.pokok) + '</dd></div>'; }).join('') + '</dl>' : '');
     $$('.l-kaki [disabled]', lc.el).forEach(function (b) { b.disabled = false; });
   }, function (e) { if (!lc.ditutup) lc.isi.innerHTML = kosong('wifi-off', 'Data gaji belum bisa dibuka', esc(pesanGalat(e))); });
 }
-/* ---------- Daftar nama & nominal yang bisa ditambah ---------- */
-function barisNominal(x, contoh, arah) {
-  x = x || { n: '', j: 0 };
-  return '<div class="nominal-baris' + (arah ? ' berarah' : '') + '">' + (arah ? '<select class="select" data-t aria-label="Jenis"><option value="+"' + (x.t === '-' ? '' : ' selected') + '>Tambah</option><option value="-"' + (x.t === '-' ? ' selected' : '') + '>Potong</option></select>' : '') + '<input class="input" type="text" data-n maxlength="60" aria-label="Nama" placeholder="' + esc(contoh) + '" value="' + esc(x.n) + '">' + isianRp('', x.j || '', 'Nominal') + '<button type="button" class="btn btn-hantu btn-ikon" data-hapus-nominal aria-label="Hapus baris">' + ikon('trash-2') + '</button></div>';
+/* ---------- Daftar nama & nominal yang bisa ditambah ----------
+   jenis: '' biasa, 'arah' = tambah atau potong, 'cicil' = potongan yang bisa berhenti sendiri setelah sekian kali */
+function barisNominal(x, contoh, jenis, per) {
+  x = x || { n: '', j: 0 }; var arah = jenis === 'arah', mulai = x.m || per;
+  return '<div class="nominal-baris' + (arah ? ' berarah' : '') + '"' + (x.k ? ' data-k="' + esc(x.k) + '"' : '') + '>' + (arah ? '<select class="select" data-t aria-label="Jenis"><option value="+"' + (x.t === '-' ? '' : ' selected') + '>Tambah</option><option value="-"' + (x.t === '-' ? ' selected' : '') + '>Potong</option></select>' : '') + '<input class="input" type="text" data-n maxlength="60" aria-label="Nama" placeholder="' + esc(contoh) + '" value="' + esc(x.n) + '">' + isianRp('', x.j || '', 'Nominal') + '<button type="button" class="btn btn-hantu btn-ikon" data-hapus-nominal aria-label="Hapus baris">' + ikon('trash-2') + '</button>' +
+    (jenis === 'cicil' ? '<div class="nominal-cicil"><select class="select" data-lama aria-label="Lama potongan"><option value="">Tiap bulan sampai dihapus</option><option value="x"' + (x.x ? ' selected' : '') + '>Dicicil beberapa kali</option></select><span data-cicil' + (x.x ? '' : ' hidden') + '><input class="input num" type="number" inputmode="numeric" min="1" max="240" data-x aria-label="Berapa kali" value="' + (x.x || '') + '" placeholder="10"> kali, mulai <select class="select" data-m aria-label="Mulai dipotong di gaji bulan">' + opsiBulan(geserBulan(per, -1), geserBulan(per, 6), mulai) + '</select></span><small class="bantu" data-lunas></small></div>' : '') + '</div>';
 }
-function grupNominal(id, judul, ket, isi, contoh, arah) {
-  return '<fieldset class="nominal" data-nominal="' + id + '" data-contoh="' + esc(contoh) + '"' + (arah ? ' data-arah' : '') + '><legend>' + judul + '</legend>' + (ket ? '<p class="bantu">' + ket + '</p>' : '') + '<div data-isi>' + isi.map(function (x) { return barisNominal(x, contoh, arah); }).join('') + '</div><button type="button" class="btn btn-garis btn-kecil" data-tambah-nominal>' + ikon('plus') + 'Tambah baris</button></fieldset>';
+function grupNominal(id, judul, ket, isi, contoh, jenis, per) {
+  return '<fieldset class="nominal" data-nominal="' + id + '" data-contoh="' + esc(contoh) + '" data-jenis="' + (jenis || '') + '" data-per="' + (per || '') + '"><legend>' + judul + '</legend>' + (ket ? '<p class="bantu">' + ket + '</p>' : '') + '<div data-isi>' + isi.map(function (x) { return barisNominal(x, contoh, jenis, per); }).join('') + '</div><button type="button" class="btn btn-garis btn-kecil" data-tambah-nominal>' + ikon('plus') + 'Tambah baris</button></fieldset>';
 }
 function pasangNominal(akar, saatUbah) {
+  var lunas = function (b) { var w = $('[data-lunas]', b); if (!w) return; var kali = +$('[data-x]', b).value, on = $('[data-lama]', b).value === 'x'; $('[data-cicil]', b).hidden = !on; w.textContent = on && kali > 0 && kali <= 240 ? 'Potongan terakhir di gaji ' + bulanIndo(geserBulan($('[data-m]', b).value, Math.round(kali) - 1)) + '.' : ''; };
   akar.addEventListener('click', function (e) {
     var t = e.target.closest('[data-tambah-nominal]'), x = e.target.closest('[data-hapus-nominal]');
-    if (t) { var g = t.closest('[data-nominal]'), w = $('[data-isi]', g); w.insertAdjacentHTML('beforeend', barisNominal(null, g.dataset.contoh, g.hasAttribute('data-arah'))); $('[data-n]', w.lastElementChild).focus(); }
+    if (t) { var g = t.closest('[data-nominal]'), w = $('[data-isi]', g); w.insertAdjacentHTML('beforeend', barisNominal(null, g.dataset.contoh, g.dataset.jenis, g.dataset.per)); $('[data-n]', w.lastElementChild).focus(); }
     if (x) { var b = x.closest('.nominal-baris'), tb = $('[data-tambah-nominal]', b.closest('[data-nominal]')); b.remove(); tb.focus(); }
     if ((t || x) && saatUbah) saatUbah();
   });
+  ['input', 'change'].forEach(function (ev) { akar.addEventListener(ev, function (e) { var b = e.target.closest('.nominal-cicil'); if (!b) return; lunas(b.parentNode); if (ev === 'change' && e.target.hasAttribute('data-lama') && e.target.value) $('[data-x]', b).focus(); }); });
+  $$('.nominal-cicil', akar).forEach(function (b) { lunas(b.parentNode); });
 }
-/* → { isi: [{n, j, t}], galat: baris yang baru terisi separuh } */
+/* → { isi: [{n, j, t, k, x, m}], galat: isian pertama yang belum lengkap } */
 function bacaNominal(akar, id) {
-  var o = { isi: [], galat: null };
+  var o = { isi: [], galat: null }, salah = function (el) { el.classList.add('salah'); o.galat = o.galat || el; };
   $$('[data-nominal="' + id + '"] .nominal-baris', akar).forEach(function (b) {
-    var n = $('[data-n]', b), j = $('[data-j]', b), t = $('[data-t]', b), v = { n: n.value.trim(), j: nilaiRp(j.value) }; n.classList.remove('salah'); j.classList.remove('salah');
-    if (!v.n && !v.j) return; if (!v.n || !v.j) { var s = v.n ? j : n; s.classList.add('salah'); o.galat = o.galat || s; return; } if (t) v.t = t.value; o.isi.push(v);
+    var n = $('[data-n]', b), j = $('[data-j]', b), t = $('[data-t]', b), kali = $('[data-x]', b), v = { n: n.value.trim(), j: nilaiRp(j.value) }; [n, j, kali].forEach(function (el) { if (el) el.classList.remove('salah'); });
+    if (!v.n && !v.j) return; if (!v.n || !v.j) return salah(v.n ? j : n); if (t) v.t = t.value; if (b.dataset.k) v.k = b.dataset.k;
+    if (kali && $('[data-lama]', b).value) { v.x = Math.round(+kali.value); v.m = $('[data-m]', b).value; if (!(v.x >= 1 && v.x <= 240)) return salah(kali); }
+    o.isi.push(v);
   }); return o;
 }
 function formGaji(r, selesai) {
-  var k = r.komponen || { gaji_pokok: 0, tetap: [], harian: [], potongan: [], bpjs: true, bank: '', no_rekening: '', nama_rekening: '' }, o = r.karyawan;
-  Laci.buka({ judul: 'Data gaji ' + o.nama, lebar: 'lebar', tutupLuar: false, isi: '<form id="f-gj" novalidate><div class="bidang"><label class="wajib" for="rp-gaji_pokok">Gaji pokok per bulan</label>' + isianRp('gaji_pokok', k.gaji_pokok || '') + '</div>' +
-    grupNominal('tetap', 'Tunjangan tetap per bulan', 'Dibayar penuh tiap bulan, berapa pun hari hadirnya.', k.tetap, 'mis. Tunjangan jabatan') + grupNominal('harian', 'Uang per hari hadir', 'Dikalikan jumlah hari hadir dan dinas luar.', k.harian, 'mis. Uang makan') + grupNominal('potongan', 'Potongan tetap per bulan', 'Berlaku tiap bulan sampai dihapus.', k.potongan, 'mis. Cicilan koperasi') +
-    '<div class="info-kotak" id="gj-dasar" style="margin-bottom:16px"></div><label class="centang" style="margin-bottom:20px"><input type="checkbox" name="bpjs"' + (k.bpjs ? ' checked' : '') + '><span><b>Potong iuran BPJS</b><br><span class="redup kecil">Persentasenya diatur di Pengaturan, bagian Penggajian.</span></span></label>' +
+  var ada = r.komponen, k = ada || { jenis: 'bulanan', gaji_pokok: 0, tetap: [], harian: [], potongan: [], bpjs: true, ptkp: '', bank: '', no_rekening: '', nama_rekening: '' }, o = r.karyawan, per = r.periode, kini = hariIniSaya().slice(0, 7), th = per.slice(0, 4), bl = +per.slice(5, 7);
+  var awal = k.pajak_awal && String(k.pajak_awal.th) === th ? k.pajak_awal : null, pajak = r.slip && r.slip.rincian.pajak, kurang = (pajak && pajak.kurang) || [], isiAwal = r.pajak && (bl > 1 || awal), sampai = awal ? awal.s : kurang.length ? kurang[kurang.length - 1] : Math.min(11, Math.max(1, bl - 1));
+  Laci.buka({ judul: 'Data gaji ' + o.nama, lebar: 'lebar', tutupLuar: false, isi: '<form id="f-gj" novalidate><div class="kisi-2"><div class="bidang"><label for="gj-jenis">Cara dibayar</label><select class="select" id="gj-jenis" name="jenis"><option value="bulanan">Gaji bulanan</option><option value="harian"' + (k.jenis === 'harian' ? ' selected' : '') + '>Upah harian</option></select><div class="bantu" id="gj-jenis-ket"></div></div><div class="bidang"><label class="wajib" for="rp-gaji_pokok" id="gj-pokok-label"></label>' + isianRp('gaji_pokok', k.gaji_pokok || '') + '</div></div>' +
+    (ada ? '<div class="bidang"><label for="gj-berlaku">Perubahan upah berlaku</label><select class="select" id="gj-berlaku" name="berlaku">' + opsiBulan(geserBulan(per, -3), geserBulan(per > kini ? per : kini, 3), per).replace(/>([^<]+)</g, '>Mulai gaji $1<') + '<option value="koreksi">Perbaikan salah isi, bukan perubahan upah</option></select><div class="bantu" id="gj-berlaku-ket"></div></div>' : '') +
+    grupNominal('tetap', 'Tunjangan tetap per bulan', 'Dibayar penuh tiap bulan, berapa pun hari hadirnya.', k.tetap, 'mis. Tunjangan jabatan') + grupNominal('harian', 'Uang per hari hadir', 'Dikalikan jumlah hari hadir dan dinas luar.', k.harian, 'mis. Uang makan') + grupNominal('potongan', 'Potongan rutin dan cicilan', 'Cicilan berhenti sendiri setelah lunas.', k.potongan, 'mis. Cicilan koperasi', 'cicil', per) +
+    '<div class="info-kotak" id="gj-dasar" style="margin-bottom:16px"></div>' +
+    '<h2 style="margin-bottom:12px">BPJS dan pajak</h2><label class="centang" style="margin-bottom:16px"><input type="checkbox" name="bpjs"' + (k.bpjs ? ' checked' : '') + '><span><b>Potong iuran BPJS</b><br><span class="redup kecil">Persentasenya diatur di Pengaturan, bagian BPJS dan pajak.</span></span></label>' +
+    '<div class="bidang"><label for="gj-ptkp">Status PTKP</label><select class="select" id="gj-ptkp" name="ptkp">' + opsiSelect(PTKP_UI, k.ptkp, 'Belum diisi') + '</select><div class="bantu">Dipakai untuk PPh 21, menurut keadaan 1 Januari. Karyawati yang suaminya berpenghasilan memakai TK/0.</div></div>' +
+    (isiAwal ? '<details class="mentah-lipat" id="gj-awal"' + (awal || kurang.length ? ' open' : '') + ' style="margin-bottom:16px"><summary>Gaji sebelum memakai aplikasi (' + th + ')</summary><p class="bantu" style="margin-bottom:12px">Untuk menghitung pajak setahun, yang dipakai di gaji Desember atau gaji terakhir. Ambil dari rekap gaji lama. Kosongkan bila karyawan baru masuk tahun ini lewat aplikasi.</p><div class="kisi-2"><div class="bidang"><label for="pa-s">Dari Januari sampai</label><select class="select" id="pa-s">' + BULAN.slice(0, 11).map(function (b, i) { return '<option value="' + (i + 1) + '"' + (i + 1 === sampai ? ' selected' : '') + '>' + b + ' ' + th + '</option>'; }).join('') + '</select></div>' +
+      [['b', 'Total penghasilan bruto', 'Gaji, tunjangan, lembur, THR, ditambah premi BPJS Kesehatan, JKK, dan JKM dari perusahaan.'], ['i', 'Total iuran JHT dan JP karyawan', ''], ['p', 'Total PPh 21 yang sudah dipotong', '']].map(function (x) { return '<div class="bidang"><label for="rp-pa_' + x[0] + '">' + x[1] + '</label>' + isianRp('pa_' + x[0], awal && awal[x[0]] ? awal[x[0]] : '') + (x[2] ? '<div class="bantu">' + x[2] + '</div>' : '') + '</div>'; }).join('') + '</div></details>' : '') +
     '<h2 style="margin-bottom:12px">Rekening</h2><div class="kisi-2"><div class="bidang"><label for="gj-bank">Bank</label><input class="input" id="gj-bank" name="bank" maxlength="40" value="' + esc(k.bank) + '" placeholder="mis. BCA"></div><div class="bidang"><label for="gj-rek">Nomor rekening</label><input class="input num" id="gj-rek" name="no_rekening" inputmode="numeric" maxlength="40" value="' + esc(k.no_rekening) + '"></div></div><div class="bidang"><label for="gj-an">Atas nama</label><input class="input" id="gj-an" name="nama_rekening" maxlength="80" value="' + esc(k.nama_rekening) + '" placeholder="' + esc(o.nama) + '"></div></form>',
     kaki: '<button class="btn btn-garis" data-tutup>Batal</button><button class="btn btn-primer" data-aksi="simpan" data-sibuk="Menyimpan…">' + ikon('check') + 'Simpan</button>',
     siap: function (api) {
-      var f = $('#f-gj', api.el), segar = function () { var n = nilaiRp($('[name=gaji_pokok]', f).value) + $$('[data-nominal=tetap] [data-j]', f).reduce(function (a, x) { return a + nilaiRp(x.value); }, 0); $('#gj-dasar', f).innerHTML = ikon('calculator') + '<span>Dasar upah <b class="utuh">' + rp(n) + '</b> (gaji pokok dan tunjangan tetap), dipakai untuk menghitung lembur, iuran, dan potongan.</span>'; };
-      pasangNominal(f, segar); f.addEventListener('input', segar); segar();
+      var f = $('#f-gj', api.el), segar = function () {
+        var harian = $('#gj-jenis', f).value === 'harian', tetap = $$('[data-nominal=tetap] [data-j]', f).reduce(function (a, x) { return a + nilaiRp(x.value); }, 0), pokok = nilaiRp($('[name=gaji_pokok]', f).value), b = $('#gj-berlaku', f);
+        $('#gj-pokok-label', f).textContent = harian ? 'Upah per hari' : 'Gaji pokok per bulan'; $('#gj-jenis-ket', f).textContent = harian ? 'Dibayar menurut jumlah hari hadir dan dinas luar.' : 'Dibayar penuh tiap bulan.';
+        $('#gj-dasar', f).innerHTML = ikon('calculator') + '<span>' + (harian ? 'Dasar lembur dan BPJS: upah sehari × 21 hari (5 hari kerja seminggu) atau 25 hari (6 hari kerja)' + (tetap ? ', ditambah tunjangan tetap ' + rp(tetap) : '') + '.' : 'Dasar upah <b class="utuh">' + rp(pokok + tetap) + '</b> (gaji pokok dan tunjangan tetap), dipakai untuk menghitung lembur, iuran, dan potongan.') + '</span>';
+        if (b) $('#gj-berlaku-ket', f).textContent = b.value === 'koreksi' ? 'Data yang berlaku di gaji ' + bulanIndo(per) + ' diganti. Slip yang sudah terbit tidak berubah.' : 'Slip bulan-bulan sebelumnya tetap memakai upah lama.' + (k.berikut ? ' Upah baru mulai gaji ' + bulanIndo(k.berikut) + ' sudah diisi.' : '');
+      };
+      pasangNominal(f, segar); f.addEventListener('input', segar); f.addEventListener('change', segar); segar();
     },
     aksi: { simpan: function (b, e, api) {
-      var f = $('#f-gj', api.el), d = bacaForm(f), g = null; d.gaji_pokok = nilaiRp(d.gaji_pokok); d.id_karyawan = o.id;
-      if (!d.gaji_pokok) return tampilGalat(f, { message: 'Isi gaji pokok.', fields: { gaji_pokok: 'Wajib diisi.' } }); bersihGalat(f);
-      ['tetap', 'harian', 'potongan'].forEach(function (n) { var x = bacaNominal(f, n); d[n] = x.isi; g = g || x.galat; }); if (g) { g.focus(); return Toast.galat('Isi nama dan nominalnya, atau hapus barisnya.'); }
-      sibuk(b, T('gaji.komponenSimpan', d)).then(function (h) { api.tutup(); if (selesai) selesai(); Toast.sukses(h.pesan + (r.slip && r.slip.status === 'draf' ? ' Hitung ulang slipnya supaya ikut berubah.' : '')); Router.muatUlang(); }, function (er) { tampilGalat(f, er); });
+      var f = $('#f-gj', api.el), d = bacaForm(f), g = null, pa = {}; d.gaji_pokok = nilaiRp(d.gaji_pokok); d.id_karyawan = o.id;
+      if (!d.gaji_pokok) return tampilGalat(f, { message: 'Isi ' + (d.jenis === 'harian' ? 'upah per hari.' : 'gaji pokok.'), fields: { gaji_pokok: 'Wajib diisi.' } }); bersihGalat(f);
+      ['tetap', 'harian', 'potongan'].forEach(function (n) { var x = bacaNominal(f, n); d[n] = x.isi; g = g || x.galat; }); if (g) { g.focus(); return Toast.galat(g.hasAttribute('data-x') ? 'Isi berapa kali cicilannya, 1 sampai 240.' : 'Isi nama dan nominalnya, atau hapus barisnya.'); }
+      if (d.berlaku === 'koreksi') { d.koreksi = true; d.berlaku = per; } else if (!d.berlaku) d.berlaku = per;
+      if (isiAwal) { pa = { th: +th, s: +$('#pa-s', f).value, b: nilaiRp(d.pa_b), i: nilaiRp(d.pa_i), p: nilaiRp(d.pa_p) }; delete d.pa_b; delete d.pa_i; delete d.pa_p; if (!pa.b && (pa.i || pa.p)) return tampilGalat(f, { message: 'Isi total penghasilan bruto.', fields: { pa_b: 'Wajib diisi bila iuran atau pajaknya diisi.' } }); if (pa.b || awal) d.pajak_awal = pa.b ? pa : {}; }
+      sibuk(b, T('gaji.komponenSimpan', d).then(function (h) {
+        // slip draf orang ini langsung memakai angka baru; yang sudah diajukan atau terbit tidak disentuh diam-diam
+        var st = r.slip && r.slip.status; if (st !== 'draf' && st !== 'dikembalikan') return h.pesan + (st === 'diajukan' ? ' Slip yang sudah diajukan belum berubah, tekan Hitung ulang bila perlu.' : st ? '' : ' Slipnya dibuat saat gaji dihitung.');
+        return T('gaji.hitung', { periode: r.periode, ids: [o.id] }).then(function () { return h.pesan + ' Slip drafnya sudah dihitung ulang.'; }, function () { return h.pesan + ' Hitung ulang slipnya supaya ikut berubah.'; });
+      })).then(function (pesan) { api.tutup(); if (selesai) selesai(); Toast.sukses(pesan); Router.muatUlang(); }, function (er) { tampilGalat(f, er); });
     } } });
 }
 function formTambahan(x, d, r, selesai) {
   var m = (r.slip && r.slip.rincian.manual) || [];
-  Laci.buka({ judul: 'Bonus & potongan', tutupLuar: false, isi: '<form id="f-tb" novalidate><p class="redup" style="margin-bottom:16px">Hanya untuk slip <b>' + esc(x.nama) + '</b> bulan ' + esc(d.nama) + '. Pakai untuk bonus, THR, kasbon, atau pajak penghasilan (PPh 21), yang belum dihitung otomatis.</p>' + grupNominal('manual', 'Tambahan bulan ini', '', m.length ? m : [null], 'mis. Bonus proyek', true) +
+  Laci.buka({ judul: 'Bonus & potongan', tutupLuar: false, isi: '<form id="f-tb" novalidate><p class="redup" style="margin-bottom:16px">Hanya untuk slip <b>' + esc(x.nama) + '</b> bulan ' + esc(d.nama) + ', misalnya bonus, komisi, atau kasbon. ' + (d.pajak ? 'PPh 21 dihitung otomatis. Bila ingin memakai angka sendiri, tambah potongan bernama “PPh 21”.' : 'PPh 21 belum dihitung otomatis, jadi tulis di sini sebagai potongan bila perlu.') + '</p>' + grupNominal('manual', 'Tambahan bulan ini', '', m.length ? m : [null], 'mis. Bonus proyek', 'arah') +
     '<div class="bidang"><label for="tb-cat">Catatan di slip (opsional)</label><textarea class="textarea" id="tb-cat" name="catatan" maxlength="300" rows="2">' + esc((r.slip && r.slip.catatan) || '') + '</textarea><div class="bantu">Terbaca oleh karyawan.</div></div></form>',
     kaki: '<button class="btn btn-garis" data-tutup>Batal</button><button class="btn btn-primer" data-aksi="simpan" data-sibuk="Menyimpan…">' + ikon('check') + 'Simpan</button>',
     siap: function (api) { pasangNominal($('#f-tb', api.el)); },
@@ -515,33 +611,90 @@ function formTambahan(x, d, r, selesai) {
       sibuk(b, T('gaji.simpanSlip', { periode: d.periode, id_karyawan: x.id, manual: n.isi, catatan: bacaForm(f).catatan })).then(function (h) { api.tutup(); if (selesai) selesai(); Toast.sukses(h.pesan + ' Gaji bersih ' + rp(h.bersih) + '.'); Router.muatUlang(); }, function (er) { tampilGalat(f, er); });
     } } });
 }
-/* ---------- Impor data gaji ---------- */
+/* ---------- Impor CSV: data gaji dan tambahan bulan ini ---------- */
 /* "5.000.000,00" atau "5000000.00" → 5000000: dua angka desimal di ujung dibuang sebelum titik ribuan dibersihkan */
 function angkaCsv(v) { return nilaiRp(String(v || '').trim().replace(/[.,]\d{1,2}$/, '')); }
-function imporGaji(d) {
+function unduhCsv(nama, kolom, baris) { unduhBlob(new Blob(['\ufeff' + [kolom].concat(baris).map(function (a) { return a.map(function (v) { v = String(v === undefined || v === null ? '' : v); return /[",;\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\r\n')], { type: 'text/csv;charset=utf-8' }), nama); }
+/* o: { judul, atas, templat(): unduh, ketTemplat, ketIsi, label, wajib: teks bila kosong, pilih(baris, nama): baris bersih atau null, contoh(r): [judul, kecil, nilai], simpan(rows, api), kabar(h) } */
+function modalCsv(d, o) {
   var rows = [];
-  Modal.buka({ judul: 'Isi data gaji dari CSV', lebar: 'lebar', tutupLuar: false, isi: '<ol class="langkah-instal"><li><div><b>Unduh templat</b><p class="redup">Sudah berisi NIK dan nama ' + d.daftar.length + ' karyawan.</p><button type="button" class="btn btn-garis btn-kecil" data-aksi="templat">' + ikon('download') + 'Unduh templat</button></div></li><li><div><b>Isi di Excel atau Google Sheets</b><p class="redup">Tulis nominal tanpa rumus. Baris yang gaji pokoknya kosong dilewati. Simpan lagi sebagai CSV.</p></div></li><li><div style="flex:1;min-width:0"><b>Pilih berkasnya</b><label class="dropzone" data-berkas style="margin-top:8px">' + ikon('upload') + ' <span id="ig-nama">Pilih berkas CSV</span><input type="file" class="sr" accept=".csv,text/csv"></label></div></li></ol><div id="ig-hasil" aria-live="polite"></div>',
-    kaki: '<button class="btn btn-garis" data-tutup>Tutup</button><button class="btn btn-primer" data-aksi="impor" data-sibuk="Menyimpan…" disabled>' + ikon('upload') + 'Simpan data gaji</button>',
+  Modal.buka({ judul: o.judul, lebar: 'lebar', tutupLuar: false, isi: (o.atas || '') + '<ol class="langkah-instal"><li><div><b>Unduh templat</b><p class="redup">' + o.ketTemplat + '</p><button type="button" class="btn btn-garis btn-kecil" data-aksi="templat">' + ikon('download') + 'Unduh templat</button></div></li><li><div><b>Isi di Excel atau Google Sheets</b><p class="redup">' + o.ketIsi + '</p></div></li><li><div style="flex:1;min-width:0"><b>Pilih berkasnya</b><label class="dropzone" data-berkas style="margin-top:8px">' + ikon('upload') + ' <span id="ig-nama">Pilih berkas CSV</span><input type="file" class="sr" accept=".csv,text/csv"></label></div></li></ol><div id="ig-hasil" aria-live="polite"></div>',
+    kaki: '<button class="btn btn-garis" data-tutup>Tutup</button><button class="btn btn-primer" data-aksi="impor" data-sibuk="Menyimpan…" disabled>' + ikon('upload') + o.label + '</button>',
     siap: function (api) {
       $('input[type=file]', api.el).onchange = function () {
         var f = this.files[0]; if (!f) return; var rd = new FileReader();
         rd.onload = function () {
-          var semua = uraiCsv(rd.result), nama = {}, asing = [], hasil = $('#ig-hasil', api.el); d.daftar.forEach(function (k) { nama[String(k.nik).toLowerCase()] = k.nama; });
-          rows = semua.filter(function (r) { return String(r.nik || '').trim() && angkaCsv(r.gaji_pokok); }).map(function (r) { var o = {}; ['nik', 'bank', 'no_rekening', 'nama_rekening'].forEach(function (c) { if (r[c] !== undefined) o[c] = r[c]; }); ['gaji_pokok', 'tunjangan_tetap', 'uang_harian'].forEach(function (c) { if (r[c] !== undefined && String(r[c]).trim() !== '') o[c] = angkaCsv(r[c]); }); return o; });
-          rows = rows.filter(function (r) { var kenal = nama[String(r.nik).trim().toLowerCase()]; if (!kenal) asing.push(r.nik); return kenal; });
+          var nama = {}, asing = [], hasil = $('#ig-hasil', api.el), kunci = function (r) { return String(r.nik).trim().toLowerCase(); }; d.daftar.forEach(function (k) { nama[String(k.nik).toLowerCase()] = k.nama; });
+          rows = uraiCsv(rd.result).filter(function (r) { return String(r.nik || '').trim(); }).map(o.pilih).filter(Boolean).filter(function (r) { var kenal = nama[kunci(r)]; if (!kenal) asing.push(r.nik); return kenal; });
           $('#ig-nama', api.el).textContent = f.name; $('[data-aksi=impor]', api.el).disabled = !rows.length;
-          hasil.innerHTML = !rows.length && !asing.length ? '<div class="peringatan-kotak">' + ikon('alert-triangle') + '<span>Tidak ada baris dengan kolom <code>nik</code> dan <code>gaji_pokok</code> yang terisi.</span></div>'
-            : (asing.length ? '<div class="peringatan-kotak">' + ikon('alert-triangle') + '<span>NIK tidak dikenal, akan dilewati: ' + asing.slice(0, 10).map(esc).join(', ') + (asing.length > 10 ? ' dan ' + (asing.length - 10) + ' lainnya' : '') + '.</span></div>' : '') + '<p class="redup" style="margin-bottom:8px">' + rows.length + ' baris siap disimpan' + (rows.length ? '. Periksa beberapa contohnya:' : '.') + '</p><dl class="set-baca">' + rows.slice(0, 4).map(function (r) { return '<div><dt>' + esc(nama[String(r.nik).trim().toLowerCase()] || r.nik) + '<small>' + esc([r.bank, r.no_rekening].filter(Boolean).join(' ') || 'Rekening kosong') + '</small></dt><dd>' + rp(r.gaji_pokok) + '</dd></div>'; }).join('') + '</dl>';
+          hasil.innerHTML = !rows.length && !asing.length ? '<div class="peringatan-kotak">' + ikon('alert-triangle') + '<span>' + o.wajib + '</span></div>'
+            : (asing.length ? '<div class="peringatan-kotak">' + ikon('alert-triangle') + '<span>NIK tidak dikenal, akan dilewati: ' + asing.slice(0, 10).map(esc).join(', ') + (asing.length > 10 ? ' dan ' + (asing.length - 10) + ' lainnya' : '') + '.</span></div>' : '') + '<p class="redup" style="margin-bottom:8px">' + rows.length + ' baris siap disimpan' + (rows.length ? '. Periksa beberapa contohnya:' : '.') + '</p><dl class="set-baca">' + rows.slice(0, 4).map(function (r) { var c = o.contoh(r); return '<div><dt>' + esc(nama[kunci(r)]) + '<small>' + esc(c[0]) + '</small></dt><dd class="num">' + c[1] + '</dd></div>'; }).join('') + '</dl>';
           hasil.scrollIntoView({ block: 'nearest' });
         }; rd.readAsText(f); this.value = '';
       };
     },
-    aksi: { templat: function () { unduhBlob(new Blob(['\ufeffnik,nama,gaji_pokok,tunjangan_tetap,uang_harian,bank,no_rekening,nama_rekening\r\n' + d.daftar.map(function (k) { return [k.nik, k.nama, k.pokok || '', '', '', k.bank, k.no_rekening, k.nama_rekening].map(function (v) { v = String(v === undefined || v === null ? '' : v); return /[",;\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(','); }).join('\r\n')], { type: 'text/csv;charset=utf-8' }), 'data-gaji.csv'); },
-      impor: function (b, e, api) {
-        sibuk(b, T('gaji.impor', { rows: rows })).then(function (h) {
-          if (h.tersimpan) Toast.sukses('Data gaji ' + h.tersimpan + ' karyawan tersimpan.'); Router.muatUlang();
-          if (!h.galat.length) return api.tutup(); rows = []; b.disabled = true;
-          $('#ig-hasil', api.el).innerHTML = '<div class="peringatan-kotak" style="display:block"><b>' + h.tersimpan + ' tersimpan, ' + h.galat.length + ' dilewati</b><br>' + h.galat.map(esc).join('<br>') + '</div>';
-        }, function (er) { Toast.galat(pesanGalat(er)); });
-      } } });
+    aksi: { templat: o.templat, impor: function (b, e, api) {
+      sibuk(b, o.simpan(rows, api)).then(function (h) {
+        if (h.tersimpan) Toast.sukses(o.kabar(h)); Router.muatUlang();
+        if (!h.galat.length) return api.tutup(); rows = []; b.disabled = true;
+        $('#ig-hasil', api.el).innerHTML = '<div class="peringatan-kotak" style="display:block"><b>' + h.tersimpan + ' tersimpan, ' + h.galat.length + ' dilewati</b><br>' + h.galat.map(esc).join('<br>') + '</div>';
+      }, function (er) { Toast.galat(pesanGalat(er)); });
+    } } });
+}
+function imporGaji(d) {
+  var kini = hariIniSaya().slice(0, 7), perluAwal = d.pajak && +d.periode.slice(5) > 1, naik = d.ringkas.siap > 0;
+  modalCsv(d, { judul: 'Data gaji dari CSV', label: 'Simpan data gaji',
+    atas: naik ? '<div class="bidang"><label for="ig-berlaku">Upah yang berubah berlaku mulai gaji</label><select class="select" id="ig-berlaku">' + opsiBulan(geserBulan(d.periode, -3), geserBulan(d.periode > kini ? d.periode : kini, 3), d.periode) + '</select><div class="bantu">Slip bulan-bulan sebelumnya tetap memakai upah lama.</div></div>' : '',
+    ketTemplat: 'Sudah berisi NIK dan nama ' + d.daftar.length + ' karyawan.', ketIsi: 'Tulis nominal tanpa rumus. Baris yang gaji pokoknya kosong dilewati. <b>jenis_upah</b> diisi bulanan atau harian, dan <b>ptkp</b> diisi seperti TK/0 atau K/1.' + (perluAwal ? ' Kolom <b>…_sebelumnya</b> diisi total sejak Januari dari rekap gaji lama, untuk pajak setahun.' : '') + ' Simpan lagi sebagai CSV.',
+    wajib: 'Tidak ada baris dengan kolom <code>nik</code> dan <code>gaji_pokok</code> yang terisi.',
+    templat: function () { unduhCsv('data-gaji.csv', ['nik', 'nama', 'jenis_upah', 'gaji_pokok', 'tunjangan_tetap', 'uang_harian', 'ptkp', 'bank', 'no_rekening', 'nama_rekening'].concat(perluAwal ? ['bruto_sebelumnya', 'iuran_sebelumnya', 'pph_sebelumnya'] : []), d.daftar.map(function (k) { return [k.nik, k.nama, k.jenis, k.pokok || '', '', '', k.ptkp, k.bank, k.no_rekening, k.nama_rekening].concat(perluAwal ? ['', '', ''] : []); })); },
+    pilih: function (r) { if (!angkaCsv(r.gaji_pokok)) return null; var o = {}; ['nik', 'jenis_upah', 'ptkp', 'bank', 'no_rekening', 'nama_rekening'].forEach(function (c) { if (r[c] !== undefined) o[c] = r[c]; }); ['gaji_pokok', 'tunjangan_tetap', 'uang_harian', 'bruto_sebelumnya', 'iuran_sebelumnya', 'pph_sebelumnya'].forEach(function (c) { if (r[c] !== undefined && String(r[c]).trim() !== '') o[c] = angkaCsv(r[c]); }); return o; },
+    contoh: function (r) { return [[/harian/i.test(r.jenis_upah || '') ? 'Upah harian' : 'Gaji bulanan', r.ptkp, [r.bank, r.no_rekening].filter(Boolean).join(' ') || 'rekening kosong'].filter(Boolean).join(' · '), rp(r.gaji_pokok)]; },
+    simpan: function (rows, api) { var b = $('#ig-berlaku', api.el); return T('gaji.impor', { rows: rows, berlaku: b ? b.value : d.periode }); }, kabar: function (h) { return 'Data gaji ' + h.tersimpan + ' karyawan tersimpan.'; } });
+}
+function imporTambahan(d) {
+  modalCsv(d, { judul: 'Bonus & potongan ' + d.nama, label: 'Masukkan ke slip', ketTemplat: 'Sudah berisi NIK dan nama. Satu baris untuk satu tambahan, dan satu karyawan boleh punya beberapa baris.',
+    ketIsi: '<b>jenis</b> diisi tambah atau potong, <b>keterangan</b> tampil di slip. Baris yang nominalnya kosong dilewati. Bila diunggah lagi, tambahan dengan nama yang sama diganti, bukan ditumpuk.', wajib: 'Tidak ada baris dengan kolom <code>nik</code>, <code>keterangan</code>, dan <code>nominal</code> yang terisi.',
+    templat: function () { unduhCsv('tambahan-' + d.periode + '.csv', ['nik', 'nama', 'jenis', 'keterangan', 'nominal'], d.daftar.filter(function (k) { return k.pokok && k.status !== 'terbit'; }).map(function (k) { return [k.nik, k.nama, 'tambah', '', '']; })); },
+    pilih: function (r) { var j = angkaCsv(r.nominal); return j ? { nik: r.nik, jenis: r.jenis || '', keterangan: r.keterangan || '', nominal: j } : null; },
+    contoh: function (r) { var p = /^(-|potong|potongan|kurang)/i.test(String(r.jenis).trim()); return [r.keterangan || 'Keterangan kosong', (p ? '−' : '+') + rp(r.nominal)]; },
+    simpan: function (rows) { return T('gaji.imporTambahan', { periode: d.periode, rows: rows }); }, kabar: function (h) { return h.tersimpan + ' tambahan masuk ke slip ' + h.orang + ' karyawan.'; } });
+}
+/* ---------- THR ---------- */
+function formThr(d) {
+  var data = null, pilih = {}, pesan = 0, el = null;
+  var gambar = function () {
+    if (!data) return; var bisa = data.filter(function (x) { return x.thr && !x.terbit && !gajiSendiri(x.id); }), ada = data.filter(function (x) { return pilih[x.id]; }), total = ada.reduce(function (n, x) { return n + x.thr; }, 0);
+    $('#thr-ringkas', el).innerHTML = '<div><b class="uang-besar">' + rp(total) + '</b><div class="redup kecil">untuk ' + ada.length + ' dari ' + data.length + ' karyawan</div></div><button type="button" class="btn btn-garis btn-kecil" data-aksi="semua">' + (ada.length === bisa.length ? 'Kosongkan' : 'Pilih semua') + '</button>'; $$('.l-kaki [data-aksi]', el).forEach(function (b) { b.disabled = !ada.length; });
+  };
+  var hitung = function () {
+    var t = $('#thr-tgl', el).value, w = $('#thr-isi', el), ini = ++pesan; if (!t) return; w.innerHTML = kerangka('tabel');
+    Q('gaji.thr', { periode: d.periode, tanggal: t }).then(function (h) {
+      if (ini !== pesan || !el.isConnected) return; data = h.daftar; pilih = {}; data.forEach(function (x) { if (x.thr && !x.terbit && !x.keluar && !gajiSendiri(x.id)) pilih[x.id] = 1; });
+      w.innerHTML = '<div class="info-kotak" style="margin-bottom:16px">' + ikon('info') + '<div><p>Bayar paling lambat <b>' + tglIndo(tambahHari(t, -7), true) + '</b>, tujuh hari sebelum hari raya.</p>' + (t.slice(0, 7) !== d.periode ? '<p>THR ini masuk ke slip <b>' + esc(d.nama) + '</b>. Ganti periode di halaman Penggajian bila seharusnya bulan lain.</p>' : '') + '</div></div><div class="baris-antara" id="thr-ringkas" style="margin-bottom:8px"></div><div class="daftar">' +
+        data.map(function (x) { var kunci = !x.thr || x.terbit || gajiSendiri(x.id); return '<label class="thr-orang"><input type="checkbox" data-id="' + x.id + '"' + (pilih[x.id] ? ' checked' : '') + (kunci ? ' disabled' : '') + '><span class="isi"><b>' + esc(x.nama) + '</b><small>' + [x.masuk ? 'masuk ' + tglIndo(x.masuk) : '', x.terbit ? 'slip sudah terbit' : gajiSendiri(x.id) ? 'diatur Owner' : esc(x.ket)].filter(Boolean).join(' · ') + '</small></span><b class="num">' + (x.thr ? rp(x.thr) : '-') + '</b></label>'; }).join('') + '</div>' +
+        '<label class="centang" style="margin-top:16px"><input type="checkbox" id="thr-pisah" checked><span><b>THR ditransfer terpisah, sebelum gajian</b><br><span class="redup kecil">Tetap tercatat dan dihitung pajaknya di slip, tetapi tidak ditransfer dua kali.</span></span></label>'; gambar();
+    }, function (e) { if (ini === pesan) w.innerHTML = kosong('wifi-off', 'THR belum bisa dihitung', esc(pesanGalat(e))); });
+  };
+  Laci.buka({ judul: 'THR di gaji ' + d.nama, lebar: 'lebar', tutupLuar: false, isi: '<p class="redup" style="margin-bottom:16px">Masa kerja 12 bulan ke atas mendapat satu bulan upah (gaji pokok dan tunjangan tetap). Masa kerja 1 sampai 11 bulan dihitung sebanding. Hapus centang karyawan yang merayakan hari raya lain.</p><div class="bidang"><label class="wajib" for="thr-tgl">Tanggal hari raya</label><input class="input" type="date" id="thr-tgl" style="max-width:220px"></div><div id="thr-isi"></div>',
+    kaki: '<button class="btn btn-garis" data-aksi="unduh" disabled>' + ikon('download') + 'Unduh daftar</button><button class="btn btn-primer" data-aksi="simpan" data-sibuk="Menyimpan…" disabled>' + ikon('check') + 'Masukkan ke slip</button>',
+    siap: function (api) { el = api.el; $('#thr-tgl', el).addEventListener('change', hitung); el.addEventListener('change', function (e) { var id = e.target.dataset.id; if (!id) return; if (e.target.checked) pilih[id] = 1; else delete pilih[id]; gambar(); }); },
+    aksi: { semua: function () { var bisa = $$('#thr-isi [data-id]:not(:disabled)', el), nyala = !bisa.every(function (x) { return x.checked; }); pilih = {}; bisa.forEach(function (x) { x.checked = nyala; if (nyala) pilih[x.dataset.id] = 1; }); gambar(); },
+      unduh: function () { Ekspor.csv(bahanUnduh({ judul: 'THR ' + d.nama, kolom: [['nik', 'NIK'], ['nama', 'Nama'], ['masuk', 'Tanggal masuk'], ['bulan', 'Masa kerja (bulan)'], ['dasar', 'Upah sebulan'], ['thr', 'THR'], ['bank', 'Bank'], ['no_rekening', 'No. rekening'], ['nama_rekening', 'Nama rekening']], baris: data.filter(function (x) { return pilih[x.id]; }) })); Toast.sukses('Berkas diunduh.'); },
+      simpan: function (b, e, api) { sibuk(b, T('gaji.thrSimpan', { periode: d.periode, tanggal: $('#thr-tgl', el).value, ids: Object.keys(pilih), terpisah: $('#thr-pisah', el).checked })).then(function (h) { api.tutup(); Toast.sukses('THR ' + rp(h.total) + ' masuk ke slip ' + h.orang + ' karyawan.'); Router.muatUlang(); }, function (er) { Toast.galat(pesanGalat(er)); }); } } });
+}
+/* ---------- Rekap per komponen ---------- */
+function rekapGaji(d) {
+  var h = null, kode = function (k) { return k.id.slice(1, k.id.indexOf('|')); }, nama = function (k) { return k.n + (/^bpjs/.test(kode(k)) ? k.g === 'p' ? ' (perusahaan)' : ' (karyawan)' : ''); };
+  var lap = function () { var kol = h.kolom.map(function (k) { return ['n:' + k.id, nama(k), 'angka']; }); return bahanUnduh({ judul: 'Rekap gaji ' + d.nama, periode: tglIndo(d.dari) + ' sampai ' + tglIndo(d.sampai), kolom: [['nik', 'NIK'], ['nama', 'Nama'], ['departemen', 'Departemen'], ['ptkp', 'PTKP'], ['bruto', 'Bruto PPh 21', 'angka']].concat(kol, [['pendapatan', 'Total pendapatan', 'angka'], ['potongan', 'Total potongan', 'angka'], ['bersih', 'Gaji bersih', 'angka'], ['status', 'Status']]), baris: h.baris.map(function (b) { var o = Object.assign({}, b); h.kolom.forEach(function (k) { o['n:' + k.id] = b.n[k.id] || 0; }); return o; }) }); };
+  var unduh = function (cara) { return function (b) { sibuk(b, Promise.resolve(Ekspor[cara](lap()))).then(function () { Toast.sukses('Berkas diunduh.'); }, function (e) { Toast.galat(pesanGalat(e)); }); }; };
+  var lc = Laci.buka({ judul: 'Rekap gaji ' + d.nama, lebar: 'lebar', isi: kerangka('kartu'), kaki: '<button class="btn btn-garis" data-aksi="csv" disabled>' + ikon('file-down') + 'CSV</button><button class="btn btn-primer" data-aksi="xlsx" disabled>' + ikon('file-spreadsheet') + 'Unduh Excel per karyawan</button>', aksi: { csv: unduh('csv'), xlsx: unduh('xlsx') } });
+  Q('gaji.rekap', { periode: d.periode }).then(function (r) {
+    if (lc.ditutup) return; h = r; if (!r.baris.length) { lc.isi.innerHTML = kosong('calculator', 'Belum ada slip', 'Hitung gaji ' + esc(d.nama) + ' dulu.'); return; }
+    var jumlah = function (f) { return r.kolom.filter(f).reduce(function (n, k) { return n + k.j; }, 0); }, kod = function (a) { return function (k) { return a.indexOf(kode(k)) > -1; }; }, bersih = r.baris.reduce(function (n, b) { return n + b.bersih; }, 0), draf = r.baris.filter(function (b) { return b.status !== 'terbit'; }).length, pph = jumlah(kod(['pph'])) - jumlah(kod(['pph_kembali']));
+    var baris = function (a) { return a.map(function (x) { return '<tr><th scope="row">' + esc(x[0]) + (x[2] ? '<small>' + esc(x[2]) + '</small>' : '') + '</th><td>' + rp(x[1]) + '</td></tr>'; }).join(''); }, tabel = function (judul, a, kaki, ket) { return a.length ? '<h3>' + judul + '</h3>' + (ket ? '<p class="bantu">' + ket + '</p>' : '') + '<table class="slip-tbl"><tbody>' + baris(a) + '</tbody>' + (kaki ? '<tfoot><tr><th scope="row">' + kaki + '</th><td>' + rp(a.reduce(function (n, x) { return n + x[1]; }, 0)) + '</td></tr></tfoot>' : '') + '</table>' : ''; }, isi = function (g) { return r.kolom.filter(function (k) { return k.g === g; }).map(function (k) { return [k.n, k.j, k.orang + ' karyawan']; }); };
+    var bayar = [['Transfer gaji ke karyawan', bersih, r.baris.length + ' karyawan'], ['BPJS Kesehatan', jumlah(kod(['bpjs_kes'])), 'Bagian karyawan dan perusahaan'], ['BPJS Ketenagakerjaan', jumlah(kod(['bpjs_jht', 'bpjs_jp', 'bpjs_jkk', 'bpjs_jkm'])), 'Bagian karyawan dan perusahaan'], ['PPh 21 ke kas negara', Math.max(0, pph), '']].filter(function (x) { return x[1]; });
+    lc.isi.innerHTML = (draf ? '<div class="info-kotak" style="margin-bottom:16px">' + ikon('info') + '<span><b>' + draf + ' dari ' + r.baris.length + ' slip</b> belum terbit, jadi angkanya masih bisa berubah.</span></div>' : '') + '<div class="slip">' + tabel('Yang harus dibayar', bayar, 'Jumlah') + (pph < 0 ? '<p class="bantu">PPh 21 bulan ini lebih kecil dari yang dikembalikan ke karyawan, selisihnya ' + rp(-pph) + '.</p>' : '') + tabel('Pendapatan', isi('+'), 'Jumlah pendapatan') + tabel('Potongan', isi('-'), 'Jumlah potongan') + tabel('Ditanggung perusahaan', isi('p'), 'Jumlah ditanggung perusahaan', 'Di luar gaji karyawan.') + '</div>';
+    $$('.l-kaki [disabled]', lc.el).forEach(function (b) { b.disabled = false; });
+  }, function (e) { if (!lc.ditutup) lc.isi.innerHTML = kosong('wifi-off', 'Rekap belum bisa dibuka', esc(pesanGalat(e))); });
 }
