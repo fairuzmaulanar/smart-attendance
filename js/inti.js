@@ -10,7 +10,7 @@ var ADA_SERVER = !!CFG.GAS_API_URL && !/^demo$/i.test(CFG.GAS_API_URL);
 /* TAB_DEMO: demo yang dibuka lewat tombol di halaman masuk. Hanya berlaku di tab itu (sessionStorage), server tidak dihubungi. */
 var TAB_DEMO = false; try { TAB_DEMO = ADA_SERVER && CFG.TOMBOL_DEMO !== false && sessionStorage.getItem('sa_demo') === '1'; } catch (e) { }
 var MODE_DEMO = !ADA_SERVER || TAB_DEMO;
-var VERSI_APP = '1.8.0';
+var VERSI_APP = '1.9.0';
 /* Penyimpanan data akun. Selama TAB_DEMO isinya dialihkan ke sessionStorage berawalan demo_, supaya token, antrean scan,
    dan nama perusahaan milik akun asli di perangkat ini tidak tertimpa data contoh. */
 var Gudang = {
@@ -260,7 +260,7 @@ var BACA = {};
 function aksiBaca(daftar) { daftar.split(/\s+/).forEach(function (a) { if (a) BACA[a] = 1; }); }
 aksiBaca('cuti.saldo jadwal.riwayat auth.boot badge.data beranda.data absen.mulai absen.riwayat absen.foto jadwal.saya profil.data pengajuan.saya pengajuan.lampiran persetujuan.list dash.data monitor.list monitor.detail ' +
   'curiga.list karyawan.list org.list jadwal.list perangkat.list ref.data laporan.data scan.index scan.report blast.list set.get notif.get audit.list akses.get migrasi.pindai ' +
-  'kunjungan.saya kunjungan.foto kunjungan.list klaim.saya klaim.bukti klaim.list gaji.list gaji.detail gaji.thr gaji.rekap slip.saya slip.detail');
+  'kunjungan.saya kunjungan.foto kunjungan.list klaim.saya klaim.bukti klaim.list gaji.list gaji.detail gaji.thr gaji.kompensasi gaji.rekap slip.saya slip.detail');
 function ApiError(code, message, fields, reason) { this.code = code || 'SERVER'; this.message = message || 'Terjadi kesalahan.'; this.fields = fields || null; this.reason = reason || ''; }
 ApiError.prototype = Object.create(Error.prototype);
 /* Kode server (Apps Script) diperbarui terpisah dari tampilan, jadi bisa tertinggal. Jawaban server lama dilengkapi di sini

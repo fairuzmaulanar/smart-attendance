@@ -232,7 +232,7 @@ Bila Anda mengubah berkas JS/CSS, naikkan juga nilai `VERSI` di `sw.js` (misal d
    - jatah cuti, batas lembur, dan koreksi absen (lihat bagian K);
    - masa simpan foto.
    Isi juga **Mulai dipakai sejak** dengan tanggal pertama karyawan wajib absen. Hari kerja sebelum tanggal itu tidak dihitung alpa. Bila dikosongkan, hitungannya dimulai sejak akun masing-masing karyawan dibuat.
-3. **Lokasi kantor.** Buka menu **Departemen & Cabang**. Pada "Kantor Pusat", klik **Atur lokasi**. Klik peta atau geser penanda ke titik pusat kantor, atau tekan **Lokasi saya** bila Anda sedang berada di kantor. Isian **Latitude** dan **Longitude** terisi otomatis. Atur **Radius** (misal 100 m), lalu klik **Simpan**. Tambah cabang lain dengan **Tambah cabang**. Departemen dan hari libur juga diatur di menu ini.
+3. **Lokasi kantor.** Buka menu **Departemen & Cabang**. Pada "Kantor Pusat", klik **Ubah cabang**. Klik peta atau geser penanda ke titik pusat kantor, atau tekan **Lokasi saya** bila Anda sedang berada di kantor. Isian **Latitude** dan **Longitude** terisi otomatis. Atur **Radius** (misal 100 m), lalu klik **Simpan**. Tambah cabang lain dengan **Tambah cabang**. Departemen dan hari libur juga diatur di menu ini.
 4. **Shift.** Buka menu **Jadwal Kerja**. Sesuaikan shift Reguler, Pagi, dan Malam. Shift yang melewati tengah malam didukung.
 5. **Karyawan.** Buka menu **Karyawan**.
    - Satu per satu: klik **Tambah karyawan**. Sandi awal tampil **sekali**; berikan ke karyawan. Mereka wajib menggantinya saat masuk pertama.
@@ -328,7 +328,7 @@ Catatan:
 | Mencoba data contoh | Jalankan `isiDataContoh`, lalu hapus dengan `hapusDataContoh` sebelum dipakai sungguhan. Lihat bagian F |
 | Naik dari versi 1.0.x ke 1.1.0 | Lihat bagian **G2** di bawah tabel ini |
 | Naik dari versi 1.1.0 ke 1.2.0 | Lihat bagian **G3** |
-| Naik dari versi 1.2.0 ke 1.4.0 | Lihat bagian **G4** |
+| Naik dari versi 1.2.0 ke 1.5.0 | Lihat bagian **G4** |
 | Menghitung dan menerbitkan gaji | Lihat bagian **G5** |
 
 ### G2. Naik dari versi 1.0.x ke 1.1.0
@@ -357,17 +357,17 @@ Tidak ada tab atau kolom baru, dan data lama tidak berubah. Yang berubah adalah 
 - Karyawan tanpa jadwal (fleksibel) tidak pernah dihitung alpa atau terlambat.
 - Saat server ramai, absen yang dikirim ulang otomatis langsung tercatat tanpa pindai wajah ulang.
 
-### G4. Naik dari versi 1.2.0 ke 1.4.0
+### G4. Naik dari versi 1.2.0 ke 1.5.0
 
-Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, dan tanggal terakhir bekerja.
+Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, tanggal terakhir bekerja, upah minimum per cabang, dan uang kompensasi kontrak.
 
 1. Di aplikasi, buka **Pengaturan** → **Sistem & backup** → **Backup sekarang**.
 2. Di Apps Script, klik **+** → **Skrip**, beri nama `16_Operasional`, lalu tempel isinya. Bila berkas itu sudah ada, ganti isinya.
-3. Ganti isi **9 berkas** berikut dengan urutan ini, lalu simpan satu per satu: `03_Akses`, `04_Kode`, `05_Auth`, `06_Absensi`, `08_Pengajuan`, `09_Admin`, `11_ScanQR`, `14_Setup`, dan **terakhir** `00_Config`. Kerjakan sekaligus sampai selesai, jangan ditinggal di tengah.
+3. Ganti isi **10 berkas** berikut dengan urutan ini, lalu simpan satu per satu: `03_Akses`, `04_Kode`, `05_Auth`, `06_Absensi`, `08_Pengajuan`, `09_Admin`, `10_Laporan`, `11_ScanQR`, `14_Setup`, dan **terakhir** `00_Config`. Kerjakan sekaligus sampai selesai, jangan ditinggal di tengah.
 4. **Deploy** → **Kelola deployment** → ikon pensil → **Versi: Versi baru** → **Deploy**.
-5. Buka aplikasi dan muat ulang. Empat tab baru (`Kunjungan`, `Klaim`, `Komponen_Gaji`, `Slip_Gaji`) dibuat otomatis. Data lama tidak berubah.
+5. Buka aplikasi dan muat ulang. Empat tab baru (`Kunjungan`, `Klaim`, `Komponen_Gaji`, `Slip_Gaji`) dibuat otomatis, dan kolom baru ditambahkan di ujung tab `Karyawan` dan `Cabang`. Data lama tidak berubah.
 
-Naik dari 1.3.0 memakai langkah yang sama.
+Naik dari 1.3.0 atau 1.4.0 memakai langkah yang sama.
 
 Fitur yang tidak dipakai bisa dimatikan di **Pengaturan**, bagian **Kunjungan & klaim biaya** dan **Penggajian**. Menunya langsung hilang untuk semua orang.
 
@@ -382,12 +382,14 @@ Bila data contoh Anda dibuat sebelum versi ini, jalankan `isiContohOperasional` 
 1. **Pengaturan**, bagian **Penggajian**: isi tanggal tutup buku, aturan potongan, dan pilih apakah slip perlu disetujui Owner (bawaannya ya).
 2. **Pengaturan**, bagian **BPJS dan pajak**: tekan **Isi angka umum**, cocokkan dengan surat dari BPJS, lalu simpan. Iuran kecelakaan kerja (JKK) berbeda menurut risiko usaha. Persentase bawaannya 0, jadi tidak ada yang dipotong sebelum Anda mengisinya.
 3. Ubah **Hitung PPh 21 otomatis** menjadi **Ya** bila pajaknya ingin dihitung aplikasi.
-4. **Penggajian** → menu tiga titik → **Impor data gaji**: unduh templat CSV yang sudah berisi nama karyawan, isi, lalu unggah. Isi juga status PTKP. Bila mulai memakai aplikasi di tengah tahun, isi kolom yang berakhiran `_sebelumnya` supaya pajak bulan Desember benar.
+4. **Departemen & Cabang** → **Ubah cabang** → **Upah minimum**: isi UMK kota atau kabupaten tiap cabang. Ulangi setiap awal tahun, isian tahun depan muncul mulai November.
+5. **Karyawan**: untuk karyawan kontrak yang sudah pernah diperpanjang, isi **Kontrak ini mulai**. Tanpa tanggal itu uang kompensasinya tidak bisa dihitung.
+6. **Penggajian** → menu tiga titik → **Impor data gaji**: unduh templat CSV yang sudah berisi nama karyawan, isi, lalu unggah. Isi juga status PTKP. Bila mulai memakai aplikasi di tengah tahun, isi kolom yang berakhiran `_sebelumnya` supaya pajak bulan Desember benar.
 
 **Setiap bulan:**
 
 1. HRD menekan **Hitung gaji** setelah periode berakhir. Hasilnya draf, belum terlihat oleh karyawan.
-2. Buka karyawan yang disebut di kotak peringatan. Bonus, komisi, dan kasbon banyak orang bisa masuk sekaligus lewat **Bonus & potongan**, dan THR lewat **Hitung THR**.
+2. Buka karyawan yang disebut di kotak peringatan. Bonus, komisi, dan kasbon banyak orang bisa masuk sekaligus lewat **Bonus & potongan**, dan THR lewat **Hitung THR**. Bila ada kontrak yang berakhir atau diperpanjang bulan itu, tekan **Hitung** di kotak peringatan untuk memasukkan **Uang kompensasi kontrak**.
 3. HRD menekan **Ajukan**.
 4. Owner membuka **Penggajian**, memeriksa **Rekap**, lalu **Setujui** atau **Kembalikan ke HRD** dengan catatan. Setelah disetujui, karyawan bisa membuka slipnya.
 
@@ -398,6 +400,7 @@ Yang perlu Anda ketahui:
 - **Kenaikan gaji**: isi upah baru, lalu pilih mulai gaji bulan berapa. Slip bulan sebelumnya tetap memakai upah lama. Pilih **Perbaikan salah isi** hanya bila angkanya memang salah sejak awal.
 - **Upah harian** dibayar menurut jumlah hari hadir dan dinas luar. Hari sakit atau cuti yang tetap dibayar ditambahkan lewat **Bonus & potongan**.
 - **Gaji minus tidak bisa diterbitkan.** Potongan yang melebihi separuh upah ditandai supaya diperiksa.
+- **Memperpanjang kontrak**: ubah data karyawannya, pilih perpanjangan ke berapa, lalu isi akhir kontrak yang baru. Kontrak lamanya tetap tercatat di **Riwayat kontrak**. Mengubah tanggalnya saja dianggap perbaikan salah isi, sehingga kontrak lama tidak ikut dihitung.
 - **Karyawan keluar**: di **Karyawan**, tekan **Nonaktifkan** dan isi hari terakhir bekerja. Slip terakhirnya tetap muncul di Penggajian dan dihitung sampai hari itu. Tanggalnya boleh diisi dari jauh hari.
 - **Absensi atau lembur yang disetujui setelah slip terbit** masuk sebagai koreksi di slip bulan berikutnya. Untuk karyawan yang sudah keluar, tarik slip terakhirnya lalu terbitkan ulang.
 - Gaji milik HRD sendiri hanya bisa diatur dan diterbitkan oleh Owner atau Super Admin.
@@ -494,8 +497,13 @@ Nilai bawaan mengikuti **UU 27/2026 tentang Pelindungan Ketenagakerjaan** (berla
 | Menikah, menikahkan/khitan/baptis anak, duka | 3 hari; 2 hari; 2 hari untuk keluarga inti dan 1 hari untuk anggota serumah | Pasal 149 ayat (4) |
 | Koreksi absen | Karyawan: 7 hari ke belakang, 3 kali per bulan, lewat persetujuan. HRD: 90 hari ke belakang, tercatat di Audit Log | Kebijakan perusahaan |
 | Kontrak (PKWT) | Akhir kontrak wajib diisi, perpanjangan paling banyak 2 kali. HRD diingatkan 30, 14, dan 10 hari sebelumnya. Pemberitahuan tertulis ke karyawan paling lambat 7 hari sebelum berakhir | Pasal 82 |
+| Upah saat sakit dan cuti | Karyawan bulanan tidak dipotong. Pekerja harian dibayar upah sehari untuk hari sakit dan cuti yang disetujui (setelan **Pekerja harian dibayar saat sakit dan cuti**). Uang makan dan izin pribadi tidak ikut. Pengurangan upah untuk sakit lebih dari 4 bulan dihitung sendiri oleh HRD | Pasal 149 |
+| Upah minimum | Diisi per cabang dan per tahun di **Departemen & Cabang**. Gaji pokok ditambah tunjangan tetap di bawah angka itu ditandai di Penggajian, tidak ditolak. Boleh kosong untuk usaha mikro dan kecil | PP 36/2021 |
+| Gaji pokok paling sedikit 75% | Dari gaji pokok ditambah tunjangan tetap. Yang kurang ditandai, tidak ditolak | PP 36/2021 |
+| Batas upah iuran BPJS | BPJS Kesehatan: dari upah minimum sampai Rp12.000.000. Jaminan Pensiun: sampai Rp11.086.300 (sejak Maret 2026). Aplikasi mengingatkan setiap Maret karena angkanya biasanya berubah | Perpres Jaminan Kesehatan, surat BPJS Ketenagakerjaan |
+| Uang kompensasi kontrak | Lama kontrak dibagi 12, dikali satu bulan upah (gaji pokok dan tunjangan tetap), setiap kali satu kontrak PKWT berakhir atau diperpanjang, asalkan sudah bekerja satu bulan. Pajaknya dihitung sebagai penghasilan bulan itu, karena belum ada aturan khusus: cocokkan dengan bagian keuangan | Pasal 88, PP 35/2021 Pasal 15 dan 16 |
 
-Yang **tidak** ada di aplikasi: pelaporan pajak dan BPJS, pesangon, uang kompensasi kontrak, dan penilaian kinerja.
+Yang **tidak** ada di aplikasi: pelaporan pajak dan BPJS, pesangon, dan penilaian kinerja.
 
 ### Jadwal dan shift
 - Mengubah jam shift berlaku mulai hari ini. Hari yang sudah lewat tetap dinilai dengan jam lama. Untuk memperbaiki salah ketik, centang pilihan **perbaikan salah ketik**.

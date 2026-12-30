@@ -191,3 +191,14 @@ Semua halaman diperiksa di lebar 280–430 px (tegak), HP mendatar, dan tablet. 
 - **Persen ditulis dengan koma** (3,7), sama seperti uang ditulis dengan titik ribuan.
 - **Baris nominal di layar 360 px ke bawah:** nama dan tombol hapus di baris pertama, jenis dan nominal di baris kedua, supaya Rp125.000.000 tetap terbaca utuh.
 - **Angka di menu ikut segar** dalam panggilan simpan yang sama, tanpa menunggu pembaruan berkala.
+
+## Tambahan 1.9.0: aturan penggajian
+
+- **Menandai, bukan menolak.** Gaji di bawah upah minimum dan gaji pokok di bawah 75% ditandai kuning atau oranye, tetapi tetap bisa disimpan dan diterbitkan. Keputusannya di HRD dan Owner. Yang tetap ditolak hanya gaji minus.
+- **Peringatan muncul saat mengetik,** tepat di bawah dasar upah pada form data gaji, lengkap dengan selisihnya ("Kurang Rp300.000", "Pindahkan Rp2.000.000 dari tunjangan ke gaji pokok"). Tidak menunggu tombol simpan.
+- **Tanda dari data gaji terlihat sebelum slip dihitung,** supaya HRD bisa memperbaikinya lebih dulu. Slip yang sudah terbit tidak ditandai lagi.
+- **Kotak peringatan boleh punya tindakan sendiri.** "Lihat" menyaring tabel, sedangkan "Hitung" pada uang kompensasi langsung membuka daftarnya.
+- **Uang kompensasi memakai pola yang sama dengan THR:** daftar bercentang, jumlah besar di atas, satu tombol "Masukkan ke slip". Kontrak yang berakhir di periode itu sudah tercentang. Kontrak lama dan harian lepas tampil tanpa centang, karena HRD yang tahu apakah sudah dibayar di luar aplikasi. Baris yang sudah masuk slip terkunci dan menyebut di gaji bulan apa.
+- **Memperpanjang kontrak mengisi tanggal mulai sendiri** (sehari setelah kontrak lama berakhir), dan kembali seperti semula bila pilihannya dibatalkan. "Kontrak sebelumnya mulai" hanya muncul bila tanggal itu memang belum tercatat.
+- **Sakit dipisahkan dari izin** di bagian Kehadiran pada slip, karena akibatnya terhadap upah berbeda.
+- **Tautan di dalam kotak info dan peringatan bergaris bawah,** supaya terlihat bisa ditekan.

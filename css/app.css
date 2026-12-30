@@ -685,7 +685,7 @@ label.btn:focus-within { outline: 2px solid var(--fokus); outline-offset: 2px; }
 .kj-foto { margin-top: 16px; } .kj-foto img { display: block; width: 100%; height: auto; border-radius: 12px; }
 .dropzone img { display: block; max-width: 100%; max-height: 180px; margin: 0 auto 10px; border-radius: 10px; } .dropzone.terisi { border-style: solid; }
 .tautan-tombol { min-height: var(--target); margin: -12px 0; padding: 0 4px; border: 0; background: none; font: inherit; font-weight: 700; color: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.info-kotak p + p { margin-top: 6px; } .info-kotak > div, .info-kotak > span { min-width: 0; }
+.info-kotak p + p { margin-top: 6px; } :is(.info-kotak, .peringatan-kotak) a:not(.btn) { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; } .info-kotak > div, .info-kotak > span { min-width: 0; }
 /* lama izin: seharian atau beberapa jam */
 .pilih-lama { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; } .pilih-lama button { padding: 12px 14px; border: 1.5px solid var(--garis-isian); border-radius: 12px; background: var(--surface); color: var(--teks); font: inherit; text-align: left; cursor: pointer; }
 .pilih-lama b { display: block; font-size: 14px; } .pilih-lama small { display: block; margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--teks-2); } .pilih-lama button[aria-pressed=true] { border-color: var(--tautan); background: var(--biru-tint); } .pilih-lama button[aria-pressed=true] b { color: var(--tautan); }
