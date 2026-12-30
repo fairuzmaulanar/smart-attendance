@@ -65,6 +65,13 @@ function catatanHari(b) {
     return '<div><span class="avatar ' + warna + '">' + ikon(r.tunggu ? 'hourglass' : x[0] === 'Masuk' ? 'check' : 'log-out') + '</span><div class="isi"><b>Absen ' + x[0].toLowerCase() + '</b><small>' + esc([cara, r.jarak !== null ? angka(r.jarak, 0) + '\u00a0m dari kantor' : ''].filter(Boolean).join(', ')) + '</small></div>' +
       '<div class="ujung"><b class="num">' + r.jam + '</b>' + (r.status === 'terlambat' ? lencana('terlambat', 'Telat ' + r.telat + ' mnt') : r.status !== 'valid' ? lencana(r.status, r.tunggu ? 'Belum terkirim' : r.luring && r.status === 'ditandai' ? 'Ditinjau HRD' : null) : '') + '</div></div>'; }).join('') + '</div></section>';
 }
+/* hari kerja lalu yang ada absen masuk tanpa absen pulang (dari server 1.7.0): jam kerjanya belum terhitung, jadi ditawarkan koreksi selagi masih boleh */
+function kotakLupaPulang(b) {
+  var l = b.lupaPulang, x = l && l.hari[0]; if (!x || Gudang.getItem('sa_tutup_pulang') === Sesi.me.id + '|' + x.tgl) return ''; var n = l.hari.length - 1;
+  return '<div class="peringatan-kotak kotak-luring" id="lupa-pulang">' + ikon('log-out') + '<div><b>' + (x.tgl === tambahHari(tglLokal(Jam.sekarang(), Jam.zona), -1) ? 'Kemarin' : hariIndo(x.tgl) + ', ' + tglIndo(x.tgl)) + ' belum ada absen pulang.</b> Anda absen masuk pukul ' + x.masuk + (x.jam_pulang ? ', jadwal pulang ' + x.jam_pulang : '') + '.' +
+    (n ? ' ' + n + ' hari lain juga belum lengkap, lihat <a href="#/riwayat">Riwayat</a>.' : '') + (l.koreksi ? '' : ' Hubungi HRD untuk membetulkannya.') +
+    '<div class="aksi-kotak">' + (l.koreksi ? '<a class="btn btn-garis btn-kecil" href="#/pengajuan?baru=koreksi&tgl=' + x.tgl + '">' + ikon('history') + 'Ajukan koreksi</a>' : '') + '<button type="button" class="btn btn-hantu btn-kecil" data-aksi="tutup-pulang" data-tgl="' + x.tgl + '">Tutup</button></div></div></div>';
+}
 /* Senin sampai Minggu: yang sudah lewat dari riwayat, yang akan datang dari jadwal. riw & jad boleh null (gagal dimuat) */
 function mingguIni(b, riw, jad) {
   var senin = tambahHari(b.tgl, -((new Date(b.tgl + 'T12:00:00Z').getUTCDay() + 6) % 7)), catat = {}, rencana = {};
@@ -98,14 +105,15 @@ Router.daftar('beranda', {
       if (baru.length) { var ubin = function (n) { return menu.filter(function (x) { return x[0] === n; })[0]; }, lama = ['Jadwal', 'Kartu QR', 'Koreksi', 'Riwayat', 'Profil'].map(ubin); menu = ['Izin', 'Cuti', 'Lembur'].map(ubin).concat(baru, lama).slice(0, 8); }
       ctx.el.innerHTML = '<div class="hal-beranda"><header class="sapa-kepala"><a class="sapa-foto" href="#/profil" aria-label="Profil saya">' + avatar(me.nama, 'besar') + '</a><div class="sapa-teks"><h1><span>' + sapaan() + ',</span> ' + esc(me.nama.split(' ')[0]) + '</h1><p>' + esc([me.departemen, b.cabang && b.cabang.nama].filter(Boolean).join(' · ') || 'NIK ' + me.nik) + '</p></div>' +
         '<div class="sapa-aksi hanya-hp">' + tombolInstal() + '<button type="button" class="btn btn-ikon lonceng" data-aksi="notif" aria-label="Notifikasi">' + ikon('bell') + '<span class="bdg"' + ($('#bdg-lonceng').hidden ? ' hidden' : '') + '></span></button></div></header>' +
-        Luring.kotak() + (b.perangkat === 'menunggu' ? '<div class="info-kotak" style="margin-bottom:16px">' + ikon('smartphone') + '<div><b>HP ini menunggu persetujuan HRD.</b> Anda bisa absen setelah disetujui.</div></div>' : '') +
+        Luring.kotak() + kotakLupaPulang(b) + (b.perangkat === 'menunggu' ? '<div class="info-kotak" style="margin-bottom:16px">' + ikon('smartphone') + '<div><b>HP ini menunggu persetujuan HRD.</b> Anda bisa absen setelah disetujui.</div></div>' : '') +
         '<div class="kisi-beranda"><div class="kol"><section class="kartu-shift" id="kartu-shift" aria-label="Absensi hari ini">' + kartuShift(b, Jam.sekarang(), jarak()) + '</section>' +
         '<nav class="ubin-menu" aria-label="Menu cepat">' + menu.map(function (x) { return '<a href="#/' + x[3] + '"><span class="w-' + x[2] + '">' + ikon(x[1]) + '</span>' + x[0] + '</a>'; }).join('') + '</nav>' + catatanHari(b) + '</div>' +
         '<div class="kol"><section class="kartu"><div class="kartu-kepala"><h2>Minggu ini</h2><a href="#/riwayat" class="kecil tebal tautan-sentuh">Riwayat</a></div><div class="kartu-isi"><div id="minggu-ini"><div class="skel" style="height:62px;border-radius:12px"></div></div>' +
         '<p class="ringkas-bulan"><span class="rb-bulan">' + BULAN[+b.tgl.slice(5, 7) - 1] + ':</span> ' + [[bl.hadir + bl.terlambat + bl.ditandai, 'hadir'], [bl.terlambat, 'terlambat'], [bl.izin + bl.cuti, 'izin atau cuti']].map(function (x) { return '<span><b>' + x[0] + '</b> ' + x[1] + '</span>'; }).join('') + '</p></div></section>' +
         '<a class="kartu kartu-cuti" href="#/pengajuan?baru=cuti"><span class="avatar w-hijau">' + ikon('palmtree') + '</span><span class="isi"><small>Sisa cuti ' + esc(b.saldo.tahun) + '</small><b>' + b.saldo.sisa + ' <i>dari ' + b.saldo.jatah + ' hari</i></b><small>' + (b.menunggu ? b.menunggu + ' pengajuan menunggu persetujuan' : 'Tidak ada pengajuan yang menunggu') + '</small></span>' + ikon('chevron-right') + '</a></div></div></div>';
       ctx.aksi({ absen: function () { Router.ke('#/absen?jenis=' + jenis); }, 'daftar-wajah': function () { Router.ke('#/daftar-wajah'); }, notif: function () { Shell.panelNotif(); },
-        'kirim-luring': function (b) { sibuk(b, Luring.kirim(true)); }, 'tutup-luring': function (b) { Luring.ubah(b.dataset.id, null); b.closest('.kotak-luring').remove(); } });
+        'kirim-luring': function (b) { sibuk(b, Luring.kirim(true)); }, 'tutup-luring': function (b) { Luring.ubah(b.dataset.id, null); b.closest('.kotak-luring').remove(); },
+        'tutup-pulang': function (b) { try { Gudang.setItem('sa_tutup_pulang', Sesi.me.id + '|' + b.dataset.tgl); } catch (e) { } b.closest('.kotak-luring').remove(); } });
       ctx.nanti(function () {
         // digambar ulang hanya bila isinya berubah (tiap menit); fokus tombol dikembalikan
         var gambar = function () {

@@ -323,12 +323,13 @@ Catatan:
 | Mengedit data langsung di spreadsheet | Hasilnya terlihat di aplikasi dalam ≤ 1 jam. Bila ingin segera: menu **Pengaturan** → tab **Sistem & backup** → **Bersihkan cache server**, atau jalankan `bersihkanCache` dari editor |
 | Backup | Otomatis tiap hari pukul 01:00 ke folder `Backup` (jumlah salinan diatur di Pengaturan). Backup manual: **Pengaturan** → tab **Sistem & backup** → **Backup sekarang** |
 | Cek kesehatan sistem | Jalankan `cekKesehatan` dari editor: versi, pemicu aktif, sisa kuota email |
-| Lupa sandi Super Admin | Jalankan `resetSandiSuperAdmin` dari editor |
+| Karyawan lupa sandi | Tekan **Lupa sandi?** di halaman masuk, lihat bagian **G8**. HRD juga tetap bisa mereset dari menu **Karyawan** |
+| Lupa sandi Super Admin | Tekan **Lupa sandi?** bila email atau nomor HP-nya sudah diisi. Bila belum, jalankan `resetSandiSuperAdmin` dari editor |
 | Curiga ada sesi bocor | Jalankan `rotasiSecretSesi`. Semua pengguna harus masuk ulang |
 | Mencoba data contoh | Jalankan `isiDataContoh`, lalu hapus dengan `hapusDataContoh` sebelum dipakai sungguhan. Lihat bagian F |
 | Naik dari versi 1.0.x ke 1.1.0 | Lihat bagian **G2** di bawah tabel ini |
 | Naik dari versi 1.1.0 ke 1.2.0 | Lihat bagian **G3** |
-| Naik dari versi 1.2.0 ke 1.6.0 | Lihat bagian **G4** |
+| Naik dari versi 1.2.0 ke 1.7.0 | Lihat bagian **G4** |
 | Menghitung dan menerbitkan gaji | Lihat bagian **G5** |
 | Absen saat HP tidak ada sinyal | Lihat bagian **G7** |
 
@@ -358,17 +359,17 @@ Tidak ada tab atau kolom baru, dan data lama tidak berubah. Yang berubah adalah 
 - Karyawan tanpa jadwal (fleksibel) tidak pernah dihitung alpa atau terlambat.
 - Saat server ramai, absen yang dikirim ulang otomatis langsung tercatat tanpa pindai wajah ulang.
 
-### G4. Naik dari versi 1.2.0 ke 1.6.0
+### G4. Naik dari versi 1.2.0 ke 1.7.0
 
-Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, tanggal terakhir bekerja, upah minimum per cabang, uang kompensasi kontrak, dan absen tanpa sinyal.
+Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, tanggal terakhir bekerja, upah minimum per cabang, uang kompensasi kontrak, absen tanpa sinyal, lupa sandi mandiri, dan pengingat absen pulang.
 
 1. Di aplikasi, buka **Pengaturan** → **Sistem & backup** → **Backup sekarang**.
 2. Di Apps Script, klik **+** → **Skrip**, beri nama `16_Operasional`, lalu tempel isinya. Bila berkas itu sudah ada, ganti isinya.
-3. Ganti isi **10 berkas** berikut dengan urutan ini, lalu simpan satu per satu: `03_Akses`, `04_Kode`, `05_Auth`, `06_Absensi`, `08_Pengajuan`, `09_Admin`, `10_Laporan`, `11_ScanQR`, `14_Setup`, dan **terakhir** `00_Config`. Kerjakan sekaligus sampai selesai, jangan ditinggal di tengah.
+3. Ganti isi **11 berkas** berikut dengan urutan ini, lalu simpan satu per satu: `03_Akses`, `04_Kode`, `05_Auth`, `06_Absensi`, `08_Pengajuan`, `09_Admin`, `10_Laporan`, `11_ScanQR`, `12_Notifikasi`, `14_Setup`, dan **terakhir** `00_Config`. Kerjakan sekaligus sampai selesai, jangan ditinggal di tengah.
 4. **Deploy** → **Kelola deployment** → ikon pensil → **Versi: Versi baru** → **Deploy**.
 5. Buka aplikasi dan muat ulang. Empat tab baru (`Kunjungan`, `Klaim`, `Komponen_Gaji`, `Slip_Gaji`) dibuat otomatis, dan kolom baru ditambahkan di ujung tab `Karyawan` dan `Cabang`. Data lama tidak berubah.
 
-Naik dari 1.3.0, 1.4.0, atau 1.5.0 memakai langkah yang sama.
+Naik dari 1.3.0 sampai 1.6.0 memakai langkah yang sama.
 
 Fitur yang tidak dipakai bisa dimatikan di **Pengaturan**, bagian **Kunjungan & klaim biaya** dan **Penggajian**. Menunya langsung hilang untuk semua orang.
 
@@ -436,6 +437,26 @@ Setelah itu absen tanpa sinyal caranya sama: tekan **Absen masuk**, ikuti geraka
 **Setelan** di **Pengaturan** → **Absen tanpa sinyal**: boleh atau tidak, perlu ditinjau HRD atau tidak, dan batas waktu mengirim (bawaan 48 jam).
 
 **Batasnya:** absen yang belum terkirim hilang bila data peramban dihapus, aplikasinya dicopot, atau HP-nya rusak. Keluar dari akun tidak menghapusnya. Di iPhone, pasang aplikasi ke layar utama, karena Safari menghapus data situs yang tidak dibuka selama 7 hari. Izin, kunjungan, dan klaim tetap memerlukan sinyal.
+
+### G8. Lupa sandi dan pengingat absen pulang
+
+Keduanya butuh server 1.7.0 dan aplikasi 1.11.0.
+
+**Sebelum dipakai, periksa dua hal ini:**
+
+1. **Nomor HP dan email di menu Karyawan sudah benar.** Kode dan pengingat dikirim ke sana. Karyawan yang keduanya kosong tetap harus direset oleh HRD.
+2. **WhatsApp aktif** di **Pengaturan** → **Notifikasi** (token Fonnte). Tanpa WhatsApp, kode sandi tetap dikirim lewat email, tetapi pengingat absen pulang belum berjalan sampai Anda mencentang WhatsApp atau email pada baris **Pengingat belum absen pulang**.
+
+**Lupa sandi.** Di halaman masuk, tekan **Lupa sandi?**, isi email atau NIK, masukkan kode 6 angka yang diterima, lalu buat sandi baru. Karyawan langsung masuk.
+
+- Kode berlaku 10 menit dan hangus setelah 5 kali salah. Permintaan dibatasi 3 kali per jam untuk tiap akun dan 60 kali per hari untuk seluruh perusahaan.
+- Sesudah sandi diganti, akun itu keluar dari semua HP lain.
+- Layar selalu menulis "bila terdaftar", juga untuk NIK yang salah. Ini disengaja supaya orang luar tidak bisa menebak siapa saja karyawan Anda.
+- Bisa dimatikan di **Pengaturan** → **Pengingat & lupa sandi**.
+
+**Pengingat absen pulang.** Karyawan yang sudah absen masuk tetapi belum absen pulang mendapat satu pesan 15 menit setelah jam pulangnya. Shift malam mengikuti jam pulang shiftnya, dan lembur yang sudah disetujui ditunggu sampai selesai. Menitnya bisa diubah di **Pengaturan** → **Pengingat & lupa sandi** (0 berarti mati).
+
+Bila pesan itu terlewat, Beranda karyawan menampilkan hari yang belum ada absen pulangnya beserta tombol **Ajukan koreksi**, selama masih dalam batas waktu koreksi. Kotak ini tampil walaupun WhatsApp dan email tidak aktif. Karyawan tanpa jadwal (fleksibel) tidak mendapat pesan pengingat, hanya kotak di Beranda.
 
 ---
 

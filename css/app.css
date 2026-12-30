@@ -481,7 +481,13 @@ button.thumb:hover { border-color: var(--garis-hover); }
 .login .identitas p.sub { font-size: 16px; line-height: 24px; }
 .login .kaki-login { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 20px; grid-column: 1 / -1; padding: 12px 24px; text-align: center; font-size: 12px; color: var(--teks-2); background: var(--surface); border-top: 1px solid var(--garis-2); }
 .login .panel-form { display: flex; align-items: center; justify-content: center; padding: 32px; background: var(--surface); }
-.login form { width: 100%; max-width: 400px; } .login form h1 { font-size: 24px; line-height: 32px; } .login form > p { color: var(--teks-2); margin: 6px 0 24px; }
+.login form { width: 100%; max-width: 400px; } .login form h1 { font-size: 24px; line-height: 32px; } .login form > p, #lupa-ket { color: var(--teks-2); margin: 6px 0 24px; }
+.baris-lupa { margin: -8px 0 12px !important; } .baris-lupa a, .kembali-login { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; font-weight: 600; color: var(--tautan); }
+.baris-lupa a:hover, .kembali-login:hover { text-decoration: underline; text-underline-offset: 3px; }
+.kembali-login { margin: -12px 0 4px; padding: 0; border: 0; background: none; font-family: inherit; cursor: pointer; } .kembali-login .ik { width: 18px; height: 18px; }
+.login form h1:focus { outline: none; } .login form .utuh-id { color: var(--teks); overflow-wrap: anywhere; }
+.isian-kode { font-size: 22px; font-weight: 600; letter-spacing: 6px; font-variant-numeric: tabular-nums; }
+.login .kaki-form { margin-top: 20px; } .login .kaki-form p + p { margin-top: 8px; } .login .kaki-form .tautan-tombol { color: var(--tautan); }
 .akun-demo { margin-top: 20px; padding: 16px; border-radius: 16px; background: var(--bg); color: var(--teks-2); font-size: 13px; line-height: 20px; }
 .akun-demo h2 { font-size: 13px; line-height: 20px; font-weight: 600; color: var(--teks-2); }
 .pil-demo { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; } .pil-demo .btn { min-height: 44px; padding: 0 16px 0 14px; border-radius: 999px; background: var(--surface); border-color: var(--garis); color: var(--teks); font-weight: 500; } .pil-demo .btn .ik { color: var(--teks-2); }

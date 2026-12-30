@@ -142,7 +142,7 @@ function tindakKasus(ids, aksi, selesai) {
    DASHBOARD
    ============================================================ */
 /* Persiapan sebelum dipakai karyawan: hanya untuk Super Admin, hanya menampilkan yang belum beres, dan hilang sendiri setelah semuanya selesai */
-var NAMA_BAWAAN = 'PT Contoh Sejahtera', SERVER_BARU = '1.6.0';
+var NAMA_BAWAAN = 'PT Contoh Sejahtera', SERVER_BARU = '1.7.0';
 var Persiapan = {
   sembunyi: function (ya) { try { if (ya === undefined) return localStorage.getItem('sa_siap') === '1'; if (ya) localStorage.setItem('sa_siap', '1'); else localStorage.removeItem('sa_siap'); } catch (e) { } return false; },
   bawaan: function (c) { return Math.abs(c.lat + 6.175392) < 1e-5 && Math.abs(c.lng - 106.827153) < 1e-5; },   // titik kantor dari setup: Monas
@@ -1164,13 +1164,13 @@ var LABEL_SET = { NAMA_PERUSAHAAN: 'Nama perusahaan', MULAI_PAKAI: 'Mulai dipaka
   DENDA_TERLAMBAT: 'Denda tiap kali terlambat', GAJI_SETUJU_OWNER: 'Slip gaji perlu persetujuan Owner', LEMBUR_DASAR_75: 'Dasar lembur paling sedikit 75% upah', HARIAN_BAYAR_SAKIT_CUTI: 'Pekerja harian dibayar saat sakit dan cuti',
   PPH21_AKTIF: 'Hitung PPh 21 otomatis', BPJS_KES_PERSEN: 'BPJS Kesehatan, bagian karyawan (%)', BPJS_KES_PERUSAHAAN: 'BPJS Kesehatan, bagian perusahaan (%)', BPJS_KES_BATAS: 'Batas upah BPJS Kesehatan', BPJS_JHT_PERSEN: 'Jaminan Hari Tua, bagian karyawan (%)', BPJS_JHT_PERUSAHAAN: 'Jaminan Hari Tua, bagian perusahaan (%)',
   BPJS_JP_PERSEN: 'Jaminan Pensiun, bagian karyawan (%)', BPJS_JP_PERUSAHAAN: 'Jaminan Pensiun, bagian perusahaan (%)', BPJS_JP_BATAS: 'Batas upah Jaminan Pensiun', BPJS_JKK_PERSEN: 'Jaminan Kecelakaan Kerja (%)', BPJS_JKM_PERSEN: 'Jaminan Kematian (%)',
-  JAM_PENGINGAT: 'Jam pengingat otomatis', APP_URL: 'Alamat aplikasi (untuk tautan pesan)', KEEP_WARM: 'Hangatkan cache tiap menit' };
-var GRUP_SET = [['Umum', ['NAMA_PERUSAHAAN', 'MULAI_PAKAI', 'APP_URL']], ['Lokasi & waktu', ['GPS_AKURASI_MAKS', 'ABSEN_SEMUA_CABANG', 'JAM_SELISIH_MAKS', 'BUKA_SEBELUM_MENIT']], ['Absen tanpa sinyal', ['ABSEN_OFFLINE', 'OFFLINE_TINJAU', 'OFFLINE_MAKS_JAM']], ['Verifikasi wajah & risiko', ['WAJAH_AMBANG', 'WAJAH_AMBANG_TANDAI', 'SKOR_TANDAI', 'PERANGKAT_WAJIB_SETUJU']],
+  JAM_PENGINGAT: 'Pengingat absen masuk (jam)', PENGINGAT_PULANG_MENIT: 'Pengingat absen pulang (menit setelah jam pulang)', LUPA_SANDI: 'Karyawan bisa membuat sandi baru sendiri', APP_URL: 'Alamat aplikasi (untuk tautan pesan)', KEEP_WARM: 'Hangatkan cache tiap menit' };
+var GRUP_SET = [['Umum', ['NAMA_PERUSAHAAN', 'MULAI_PAKAI', 'APP_URL']], ['Lokasi & waktu', ['GPS_AKURASI_MAKS', 'ABSEN_SEMUA_CABANG', 'JAM_SELISIH_MAKS', 'BUKA_SEBELUM_MENIT']], ['Pengingat & lupa sandi', ['JAM_PENGINGAT', 'PENGINGAT_PULANG_MENIT', 'LUPA_SANDI']], ['Absen tanpa sinyal', ['ABSEN_OFFLINE', 'OFFLINE_TINJAU', 'OFFLINE_MAKS_JAM']], ['Verifikasi wajah & risiko', ['WAJAH_AMBANG', 'WAJAH_AMBANG_TANDAI', 'SKOR_TANDAI', 'PERANGKAT_WAJIB_SETUJU']],
   ['Cuti tahunan & izin', ['JATAH_CUTI_TAHUNAN', 'CUTI_BAWA_MAKS', 'CUTI_BAWA_SAMPAI', 'SAKIT_LAMPIRAN_HARI', 'IZIN_JAM_MAKS']], ['Lembur', ['LEMBUR_MAKS_HARI', 'LEMBUR_MAKS_MINGGU', 'LEMBUR_LIBUR_DIBATASI']],
   ['Koreksi absen & kontrak', ['KOREKSI_MAKS_HARI', 'KOREKSI_MAKS_BULAN', 'KONTRAK_INGAT_HARI']], ['Persetujuan Owner', ['OWNER_AMBANG_CUTI_HARI', 'OWNER_AMBANG_LEMBUR_JAM', 'OWNER_AMBANG_KLAIM']],
   ['Kunjungan & klaim biaya', ['MODUL_KUNJUNGAN', 'KUNJUNGAN_FOTO', 'MODUL_KLAIM', 'KLAIM_LEWAT_GAJI', 'KLAIM_MAKS_HARI', 'KLAIM_BUKTI_MULAI']],
   ['Penggajian', ['MODUL_GAJI', 'GAJI_SETUJU_OWNER', 'GAJI_TUTUP_BUKU', 'GAJI_HARI_PEMBAGI', 'GAJI_POTONG_ALPA', 'GAJI_POTONG_IZIN', 'HARIAN_BAYAR_SAKIT_CUTI', 'DENDA_TERLAMBAT', 'LEMBUR_DASAR_75']],
-  ['BPJS dan pajak', ['BPJS_KES_PERSEN', 'BPJS_KES_PERUSAHAAN', 'BPJS_JHT_PERSEN', 'BPJS_JHT_PERUSAHAAN', 'BPJS_JP_PERSEN', 'BPJS_JP_PERUSAHAAN', 'BPJS_JKK_PERSEN', 'BPJS_JKM_PERSEN', 'BPJS_KES_BATAS', 'BPJS_JP_BATAS', 'PPH21_AKTIF']], ['Data & sistem', ['RETENSI_FOTO_BULAN', 'BACKUP_SIMPAN', 'JAM_PENGINGAT', 'KEEP_WARM']]];
+  ['BPJS dan pajak', ['BPJS_KES_PERSEN', 'BPJS_KES_PERUSAHAAN', 'BPJS_JHT_PERSEN', 'BPJS_JHT_PERUSAHAAN', 'BPJS_JP_PERSEN', 'BPJS_JP_PERUSAHAAN', 'BPJS_JKK_PERSEN', 'BPJS_JKM_PERSEN', 'BPJS_KES_BATAS', 'BPJS_JP_BATAS', 'PPH21_AKTIF']], ['Data & sistem', ['RETENSI_FOTO_BULAN', 'BACKUP_SIMPAN', 'KEEP_WARM']]];
 var SET_RP = /^(KLAIM_BUKTI_MULAI|OWNER_AMBANG_KLAIM|DENDA_TERLAMBAT|BPJS_KES_BATAS|BPJS_JP_BATAS)$/;    // pengaturan berupa nominal rupiah
 var SET_PERSEN = /^BPJS_.*(PERSEN|PERUSAHAAN)$/;    // ditulis dengan koma: 0,24
 /* angka umum untuk mulai; tiap perusahaan mencocokkannya dengan surat dari BPJS (JKK menurut tingkat risiko usaha) */

@@ -213,3 +213,12 @@ Semua halaman diperiksa di lebar 280–430 px (tegak), HP mendatar, dan tablet. 
 - **Bagi karyawan statusnya "Ditinjau HRD", bukan "Ditandai".** Ia tidak berbuat salah, sinyalnya yang tidak ada. Di sisi HRD tetap "Ditandai" karena memang perlu keputusan.
 - **Keluar akun menanyakan dulu** bila ada absen yang belum terkirim atau sedang tidak ada sinyal, karena sesudahnya karyawan tidak bisa masuk lagi.
 - **Sinyal lemah diperlakukan seperti tanpa sinyal.** Aplikasi menunggu 4 detik, lalu tampil dari salinan terakhir dan menyegarkan diri begitu server menjawab.
+
+## Tambahan 1.11.0: lupa sandi dan pengingat absen pulang
+
+- **Lupa sandi selesai di tempat yang sama.** Hanya isi panel masuk yang berganti, foto dan identitas perusahaan tetap. Dua langkah: minta kode, lalu kode dan sandi baru dalam satu formulir. Sesudahnya langsung masuk, tidak kembali ke formulir login.
+- **Alamatnya `#/login?lupa=1`,** jadi tombol Kembali di HP kembali ke halaman masuk, bukan menutup aplikasi.
+- **Orang pasti berpindah aplikasi untuk membaca kodenya.** Bila HP memuat ulang halaman, ia kembali ke isian kode, bukan mulai dari awal. Yang diingat hanya email atau NIK dan batas waktunya, tidak pernah kode atau sandinya.
+- **Jangan membocorkan siapa yang terdaftar.** Kalimatnya selalu "Bila ... terdaftar, kode sudah dikirim", dan sama untuk semua isian.
+- **Bila tidak bisa, katakan di awal.** Server lama, fitur dimatikan, atau tidak ada saluran pengiriman: formulirnya diganti petunjuk menghubungi HRD sebelum orang mengetik apa pun.
+- **Kotak "belum ada absen pulang" di Beranda satu saja,** untuk hari terbaru, dengan satu tindakan. Hari lain cukup disebut jumlahnya dan diarahkan ke Riwayat. Kotak yang ditutup tidak muncul lagi untuk hari yang sama.

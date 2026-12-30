@@ -10,7 +10,7 @@ var ADA_SERVER = !!CFG.GAS_API_URL && !/^demo$/i.test(CFG.GAS_API_URL);
 /* TAB_DEMO: demo yang dibuka lewat tombol di halaman masuk. Hanya berlaku di tab itu (sessionStorage), server tidak dihubungi. */
 var TAB_DEMO = false; try { TAB_DEMO = ADA_SERVER && CFG.TOMBOL_DEMO !== false && sessionStorage.getItem('sa_demo') === '1'; } catch (e) { }
 var MODE_DEMO = !ADA_SERVER || TAB_DEMO;
-var VERSI_APP = '1.10.0';
+var VERSI_APP = '1.11.0';
 /* Penyimpanan data akun. Selama TAB_DEMO isinya dialihkan ke sessionStorage berawalan demo_, supaya token, antrean scan,
    dan nama perusahaan milik akun asli di perangkat ini tidak tertimpa data contoh. */
 var Gudang = {
@@ -262,7 +262,7 @@ function sibuk(btn, janji) {
    ============================================================ */
 var BACA = {};
 function aksiBaca(daftar) { daftar.split(/\s+/).forEach(function (a) { if (a) BACA[a] = 1; }); }
-aksiBaca('cuti.saldo jadwal.riwayat auth.boot badge.data beranda.data absen.mulai absen.riwayat absen.foto jadwal.saya profil.data pengajuan.saya pengajuan.lampiran persetujuan.list dash.data monitor.list monitor.detail ' +
+aksiBaca('cuti.saldo jadwal.riwayat auth.lupaInfo auth.boot badge.data beranda.data absen.mulai absen.riwayat absen.foto jadwal.saya profil.data pengajuan.saya pengajuan.lampiran persetujuan.list dash.data monitor.list monitor.detail ' +
   'curiga.list karyawan.list org.list jadwal.list perangkat.list ref.data laporan.data scan.index scan.report blast.list set.get notif.get audit.list akses.get migrasi.pindai ' +
   'kunjungan.saya kunjungan.foto kunjungan.list klaim.saya klaim.bukti klaim.list gaji.list gaji.detail gaji.thr gaji.kompensasi gaji.rekap slip.saya slip.detail');
 function ApiError(code, message, fields, reason) { this.code = code || 'SERVER'; this.message = message || 'Terjadi kesalahan.'; this.fields = fields || null; this.reason = reason || ''; }
@@ -467,12 +467,14 @@ var Sesi = {
   muatBoot: function () { var self = this; return API.panggil('auth.boot', {}, { diam: true }).then(function (b) { self.terapkanBoot(b); return b; }); },
   segarkanBoot: debounce(function () { if (!Sesi.token) return; var t = +sessionStorage.getItem('sa_sb') || 0; if (Date.now() - t < 15000) return; sessionStorage.setItem('sa_sb', Date.now());
     API.panggil('auth.boot', { _fresh: true }, { diam: true }).then(function (b) { Sesi.terapkanBoot(b); Shell.gambarMenu(); if (!Router.boleh(Router.kini)) Router.ke('#/' + halamanAwal()); }).catch(function () { }); }, 300),
-  masuk: function (id, sandi) {
+  masuk: function (id, sandi) { return this.masukLewat('auth.login', { id: id, sandi: sandi }); },
+  /** auth.login atau auth.pulihkan (lupa sandi): keduanya menjawab dengan token */
+  masukLewat: function (aksi, isian) {
     Data.hapusSemua();
     var tujuan = halamanAwal(true), def = Halaman[tujuan], muat = def && def.muat ? def.muat({}) : [];
     // desktop: sertakan data dashboard (admin) & beranda sekaligus → login sampai halaman awal = 1 panggilan
     if (window.innerWidth >= 1024 && tujuan !== 'dashboard') muat = [['dash.data', { tanggal: '', id_cabang: '' }], ['ref.data', {}]].concat(Halaman.beranda.muat({}));
-    return T('auth.login', { id: id, sandi: sandi, _ua: navigator.userAgent.slice(0, 120) }, { lengkap: true, sesudah: [['auth.boot', {}]].concat(muat), tanpaSegar: true }).then(function (res) {
+    return T(aksi, Object.assign({ _ua: navigator.userAgent.slice(0, 120) }, isian), { lengkap: true, sesudah: [['auth.boot', {}]].concat(muat), tanpaSegar: true }).then(function (res) {
       Sesi.simpan(res.data.token);
       (res.sesudah || []).forEach(function (r, i) { var q = [['auth.boot', {}]].concat(muat)[i]; if (r && r.ok && i > 0) Data.c[Data.kunci(q[0], q[1])] = { d: r.data, t: Date.now(), h: hashData(r.data) }; });
       var boot = res.sesudah && res.sesudah[0];
@@ -957,9 +959,9 @@ function legenda(items) { return '<div class="legenda">' + items.map(function (x
    LOGIN
    ============================================================ */
 var Login = {
-  tampil: function () {
-    Shell.terpasang = false; document.title = 'Masuk · Smart Attendance';
-    var app = $('#app'); app.className = '';
+  id: '',   // isian email/NIK terakhir, dibawa ke langkah lupa sandi dan kembali lagi
+  bingkai: function () {
+    var app = $('#app'), ada = $('.login .panel-form', app); app.className = ''; if (ada) return ada;   // berpindah ke Lupa sandi tidak memuat ulang fotonya
     // Nama perusahaan: dari sesi terakhir (Pengaturan), lalu dari js/config.js. Bila belum ada, nama aplikasi yang tampil besar.
     var pt = ''; try { pt = Gudang.getItem('sa_pt') || ''; } catch (e) { } pt = pt || CFG.NAMA_PERUSAHAAN || '';
     // Panel merek: foto kota berlapis navy, logo, lalu nama. Tanpa slogan atau klaim. Bila foto gagal dimuat, bidang navy tetap ada.
@@ -967,17 +969,33 @@ var Login = {
       '<img class="foto-login" onerror="this.remove()" src="./gambar/login-1014.webp" srcset="./gambar/login-640.webp 640w, ./gambar/login-1014.webp 1014w" sizes="(max-width: 900px) 100vw, 50vw" width="1014" height="1014" alt="" fetchpriority="high" decoding="async">' +
       '<img class="logo-login" src="./icons/icon-192.png" width="56" height="56" alt="">' +
       '<div class="identitas"><p class="nama-app">' + esc(pt || 'Smart Attendance') + '</p><div class="garis-emas" aria-hidden="true"></div><p class="sub">' + (pt ? 'Smart Attendance, absensi karyawan' : 'Absensi dan manajemen karyawan') + '</p></div></header>' +
-      '<main class="panel-form"><form id="f-login" novalidate><h1>Masuk ke akun Anda</h1><p>Gunakan email perusahaan atau NIK terdaftar.</p><div id="info-kunci"></div>' + (Luring.tertinggal() ? '<div class="info-kotak" style="margin-bottom:16px">' + ikon('hourglass') + '<div><b>' + Luring.tertinggal() + ' absen belum terkirim dari HP ini.</b> Masuk dengan akun yang tadi dipakai absen untuk mengirimnya.</div></div>' : '') +
-      '<div class="bidang"><label for="l-id" class="wajib">Email atau NIK</label><div class="input-ikon">' + ikon('user-round') + '<input class="input" id="l-id" name="id" autocomplete="username" required></div></div>' +
-      '<div class="bidang"><label for="l-sandi" class="wajib">Kata sandi</label><div class="input-ikon">' + ikon('lock') + '<input class="input" id="l-sandi" name="sandi" type="password" autocomplete="current-password" required style="padding-right:48px"><button type="button" class="btn btn-hantu btn-ikon ujung" id="l-lihat" aria-label="Tampilkan sandi" aria-pressed="false">' + ikon('eye') + '</button></div></div>' +
-      '<p class="kecil redup" style="margin:-4px 0 20px">Lupa sandi? Hubungi HRD untuk reset.</p>' +
-      '<button class="btn btn-primer btn-besar btn-blok" id="l-masuk" data-sibuk="Masuk…">Masuk</button>' +
-      (Demo.tampil() ? '<section class="akun-demo" aria-labelledby="jd-demo"><h2 id="jd-demo">Akun demo, masuk cepat sebagai</h2><div class="pil-demo">' + Demo.AKUN.map(function (a) { return '<button type="button" class="btn" data-demo="' + a[0] + '" data-sibuk="Menyiapkan…">' + ikon(a[2]) + a[1] + '</button>'; }).join('') + '</div><p>Tanpa sandi, untuk melihat isi menu tiap peran dengan data contoh.</p></section>' : '') +
-      '</form></main><footer class="versi kaki-login"><span>Smart Attendance · versi ' + VERSI_APP + '</span> ' +
+      '<main class="panel-form"></main><footer class="versi kaki-login"><span>Smart Attendance · versi ' + VERSI_APP + '</span> ' +
       // Kredit foto wajib tampil (lisensi CC BY-SA 2.0). Hapus baris ini hanya bila fotonya diganti; lihat gambar/LISENSI.md.
       '<span>Foto: <a href="https://www.flickr.com/photos/thisisinbalitimur/42534174610/" target="_blank" rel="noopener noreferrer">Ya, saya inBaliTimur</a>, <a href="https://creativecommons.org/licenses/by-sa/2.0/deed.id" target="_blank" rel="noopener noreferrer">CC BY-SA 2.0</a>, dipotong</span></footer></div>';
+    return $('.panel-form', app);
+  },
+  bidangSandi: function (id, nama, label, isi, bawah) {
+    return '<div class="bidang"><label for="' + id + '" class="wajib">' + label + '</label><div class="input-ikon">' + ikon('lock') + '<input class="input" id="' + id + '" name="' + nama + '" type="password" autocomplete="' + isi + '" required style="padding-right:48px"><button type="button" class="btn btn-hantu btn-ikon ujung lihat-sandi" aria-label="Tampilkan sandi" aria-pressed="false">' + ikon('eye') + '</button></div>' + (bawah || '') + '</div>';
+  },
+  bidangId: function (id) { return '<div class="bidang"><label for="' + id + '" class="wajib">Email atau NIK</label><div class="input-ikon">' + ikon('user-round') + '<input class="input" id="' + id + '" name="id" autocomplete="username" autocapitalize="none" spellcheck="false" required value="' + esc(this.id) + '"></div></div>'; },
+  pasangLihat: function (f) { $$('.lihat-sandi', f).forEach(function (b) { b.onclick = function () { var s = $('input', b.parentNode), lihat = s.type === 'password'; s.type = lihat ? 'text' : 'password'; b.setAttribute('aria-pressed', lihat); b.setAttribute('aria-label', lihat ? 'Sembunyikan sandi' : 'Tampilkan sandi'); }; }); },
+  /** jangan merebut kursor dari isian yang sudah dipilih; di HP papan ketik tidak dibuka sendiri */
+  fokus: function (f, sel) { if (window.innerWidth > 640) setTimeout(function () { var i = $(sel, f); if (i && !f.contains(document.activeElement)) i.focus(); }, 50); },
+  selesai: function (kata) { this.id = ''; this.lupakan(); Toast.sukses(kata + Sesi.me.nama.split(' ')[0] + '!'); Router.ke('#/' + (Sesi.me.wajib_ganti_sandi ? 'ganti-sandi' : halamanAwal())); Luring.bangun(); },
+
+  tampil: function () {
+    Shell.terpasang = false; clearInterval(this._hitung);
+    var lupa = Router.urai().q.lupa, main = this.bingkai(), self = this;
+    if (lupa) return this.lupa(main);
+    document.title = 'Masuk · Smart Attendance';
+    main.innerHTML = '<form id="f-login" novalidate><h1>Masuk ke akun Anda</h1><p>Gunakan email perusahaan atau NIK terdaftar.</p><div id="info-kunci"></div>' + (Luring.tertinggal() ? '<div class="info-kotak" style="margin-bottom:16px">' + ikon('hourglass') + '<div><b>' + Luring.tertinggal() + ' absen belum terkirim dari HP ini.</b> Masuk dengan akun yang tadi dipakai absen untuk mengirimnya.</div></div>' : '') +
+      this.bidangId('l-id') + this.bidangSandi('l-sandi', 'sandi', 'Kata sandi', 'current-password') +
+      '<p class="baris-lupa"><a href="#/login?lupa=1">' + (this.ingat() ? 'Sudah punya kode? Buat sandi baru' : 'Lupa sandi?') + '</a></p>' +
+      '<button class="btn btn-primer btn-besar btn-blok" id="l-masuk" data-sibuk="Masuk…">Masuk</button>' +
+      (Demo.tampil() ? '<section class="akun-demo" aria-labelledby="jd-demo"><h2 id="jd-demo">Akun demo, masuk cepat sebagai</h2><div class="pil-demo">' + Demo.AKUN.map(function (a) { return '<button type="button" class="btn" data-demo="' + a[0] + '" data-sibuk="Menyiapkan…">' + ikon(a[2]) + a[1] + '</button>'; }).join('') + '</div><p>Tanpa sandi, untuk melihat isi menu tiap peran dengan data contoh.</p></section>' : '') +
+      '</form>';
     var f = $('#f-login'), jalan = false;   // jalan: satu proses masuk pada satu waktu, supaya token akun asli tidak tersimpan sebagai akun demo
-    $('#l-lihat').onclick = function () { var s = $('#l-sandi'), lihat = s.type === 'password'; s.type = lihat ? 'text' : 'password'; this.setAttribute('aria-pressed', lihat); this.setAttribute('aria-label', lihat ? 'Sembunyikan sandi' : 'Tampilkan sandi'); };
+    this.pasangLihat(f); $('#l-id').addEventListener('input', function () { self.id = this.value.trim(); });
     var kunciForm = function (ya) { jalan = ya; $$('button', f).forEach(function (b) { b.disabled = ya; }); };
     $$('[data-demo]').forEach(function (b) { b.onclick = function () {
       if (jalan) return; bersihGalat(f); var janji = Demo.masuk(b.dataset.demo); janji = sibuk(b, janji); kunciForm(true);
@@ -989,14 +1007,68 @@ var Login = {
       if (Object.keys(g).length) return tampilGalat(f, { message: 'Lengkapi isian.', fields: g });
       bersihGalat(f);
       var janji = sibuk($('#l-masuk'), Sesi.masuk(d.id, d.sandi)); kunciForm(true);
-      janji.then(function (r) { kunciForm(false); return r; }, function (er) { kunciForm(false); throw er; }).then(function () { Toast.sukses('Selamat datang, ' + Sesi.me.nama.split(' ')[0] + '!'); Router.ke('#/' + (Sesi.me.wajib_ganti_sandi ? 'ganti-sandi' : halamanAwal())); Luring.bangun(); }, function (er) {
-        if (er.code === 'TERKUNCI') $('#info-kunci').innerHTML = '<div class="peringatan-kotak">' + ikon('lock') + '<div><b>Akun dikunci sementara</b><br>' + esc(er.message) + '</div></div>';
+      janji.then(function (r) { kunciForm(false); return r; }, function (er) { kunciForm(false); throw er; }).then(function () { self.selesai('Selamat datang, '); }, function (er) {
+        if (er.code === 'TERKUNCI') $('#info-kunci').innerHTML = '<div class="peringatan-kotak">' + ikon('lock') + '<div><b>Akun dikunci sementara</b><br>' + esc(er.message) + '<div class="aksi-kotak"><a class="btn btn-garis btn-kecil" href="#/login?lupa=1">Lupa sandi? Buat yang baru</a></div></div></div>';
         tampilGalat(f, er);
       });
     });
     API.hangatkan('login');
     try { if (Gudang.getItem('sa_admin') === '1') muatSkrip('js/admin.js').catch(function () { }); } catch (e) { }
-    if (window.innerWidth > 640) setTimeout(function () { var i = $('#l-id'); if (i && !f.contains(document.activeElement)) i.focus(); }, 50);   // jangan merebut kursor dari isian yang sudah dipilih
+    this.fokus(f, this.id ? '#l-sandi' : '#l-id');
+  },
+
+  /* ---------- Lupa sandi: 1) NIK/email, kode dikirim; 2) kode + sandi baru, langsung masuk ----------
+     Alamatnya #/login?lupa=1, jadi tombol Kembali HP kembali ke halaman masuk. Permintaan terakhir diingat selama kodenya berlaku:
+     HP sering memuat ulang aplikasi saat orang pindah ke WhatsApp atau email untuk membaca kodenya. Kode dan sandi tidak pernah disimpan. */
+  ingat: function () { try { var o = JSON.parse(Gudang.getItem('sa_lupa') || 'null'); return o && o.sampai > Date.now() && o.sampai < Date.now() + 36e5 ? o : null; } catch (e) { return null; } },
+  lupakan: function () { try { Gudang.removeItem('sa_lupa'); } catch (e) { } },
+  saluran: function (k) { return k.length > 1 ? 'WhatsApp dan email' : k[0] === 'WA' ? 'WhatsApp' : 'email'; },
+  lupa: function (main) {
+    var self = this, o = this.ingat(); document.title = 'Lupa sandi · Smart Attendance';
+    if (o) return this.kode(main, o);
+    main.innerHTML = '<form id="f-lupa" novalidate><a class="kembali-login" href="#/login">' + ikon('arrow-left') + 'Halaman masuk</a><h1 tabindex="-1">Lupa kata sandi</h1><div id="lupa-isi"><p id="lupa-ket">Masukkan email atau NIK Anda. Kode untuk membuat sandi baru dikirim ke kontak Anda yang tercatat di HRD.</p>' + this.bidangId('u-id') +
+      '<button class="btn btn-primer btn-besar btn-blok" data-sibuk="Mengirim kode…">Kirim kode</button><p class="kecil redup kaki-form">Nomor HP atau email Anda belum tercatat? Hubungi HRD untuk reset sandi.</p></div></form>';
+    var f = $('#f-lupa', main), mati = function (teks) { if (!document.contains(f)) return; $('#lupa-isi', f).innerHTML = '<div class="info-kotak" style="margin:16px 0 20px">' + ikon('info') + '<div>' + teks + '</div></div><a class="btn btn-garis btn-besar btn-blok" href="#/login">Kembali ke halaman masuk</a>'; };
+    // server lama, setelan dimatikan, atau tidak ada saluran: katakan sekarang, jangan setelah orangnya mengisi
+    var taksiap = 'Sandi belum bisa dibuat ulang lewat aplikasi. <b>Hubungi HRD untuk reset sandi.</b> Anda akan diberi sandi sementara.';
+    if (MODE_DEMO) return mati('Ini mode demo, jadi tidak ada kode yang dikirim. Pilih salah satu akun demo di halaman masuk.');
+    T('auth.lupaInfo', {}, { diam: true }).then(function (r) { if (!r.kanal.length) return mati(taksiap); var k = $('#lupa-ket', f); if (k) k.textContent = 'Masukkan email atau NIK Anda. Kode 6 angka untuk membuat sandi baru dikirim ke ' + self.saluran(r.kanal) + ' Anda yang tercatat di HRD.'; }, function (er) { if (er.code === 'SERVER_LAMA') mati(taksiap); });
+    f.addEventListener('submit', function (e) {
+      e.preventDefault(); var id = $('#u-id', f).value.trim(); self.id = id; if (!id) return tampilGalat(f, { message: 'Isi email atau NIK Anda.', fields: { id: 'Email atau NIK wajib diisi.' } });
+      bersihGalat(f); sibuk($('.btn-primer', f), self.minta(id)).then(function (o) { if (document.contains(f)) self.kode(main, o); }, function (er) { if (er.code === 'LUPA_MATI' || er.code === 'SERVER_LAMA') return mati(er.code === 'LUPA_MATI' ? esc(er.message) : taksiap); tampilGalat(f, er); });
+    });
+    this.fokus(f, '#u-id');
+  },
+  /** minta kode. Ditolak karena baru saja diminta berarti kodenya sudah dikirim: lanjut ke langkah berikutnya */
+  minta: function (id) {
+    var simpan = function (o) { try { Gudang.setItem('sa_lupa', JSON.stringify(o)); } catch (e) { } return o; }, self = this;
+    return T('auth.lupa', { id: id }, { tanpaSegar: true }).then(function (r) { return simpan({ id: id, kanal: r.kanal, sampai: Date.now() + r.menit * 60000, lagi: Date.now() + r.jeda * 1000 }); }, function (er) {
+      if (er.code !== 'JEDA') throw er; var lama = self.ingat(), n = +(er.message.match(/\d+/) || [60])[0];
+      return simpan({ id: id, kanal: lama && lama.kanal || [], sampai: lama && lama.id === id ? lama.sampai : Date.now() + 54e4, lagi: Date.now() + n * 1000, jeda: er.message });
+    });
+  },
+  kode: function (main, o) {
+    var self = this; document.title = 'Buat sandi baru · Smart Attendance'; clearInterval(this._hitung); this.id = o.id;
+    main.innerHTML = '<form id="f-kode" novalidate><button type="button" class="kembali-login" data-l="ulang">' + ikon('arrow-left') + 'Ganti email atau NIK</button><h1 tabindex="-1">Buat sandi baru</h1>' +
+      '<p>Bila <b class="utuh-id">' + esc(o.id) + '</b> terdaftar, kode 6 angka sudah dikirim ke ' + (o.kanal.length ? this.saluran(o.kanal) : 'kontak Anda') + ' yang tercatat di HRD. Berlaku sampai pukul ' + jamLokal(o.sampai, Jam.zona) + '.</p>' +
+      '<input class="sr" type="text" name="username" autocomplete="username" tabindex="-1" aria-hidden="true" readonly value="' + esc(o.id) + '">' +
+      '<div class="bidang"><label for="k-kode" class="wajib">Kode 6 angka</label><input class="input isian-kode" id="k-kode" name="kode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></div>' +
+      this.bidangSandi('k-baru', 'baru', 'Kata sandi baru', 'new-password', '<div class="bantu">Minimal 8 karakter, memuat huruf dan angka.</div>') +
+      '<button class="btn btn-primer btn-besar btn-blok" data-sibuk="Menyimpan…">Simpan dan masuk</button>' +
+      '<div class="kaki-form kecil redup"><p>Belum menerima kode? <button type="button" class="tautan-tombol" data-l="lagi" data-sibuk="Mengirim…">Kirim ulang</button><span id="k-tunggu"></span></p><p>' + (o.kanal.indexOf('EMAIL') > -1 || !o.kanal.length ? 'Periksa juga folder spam. ' : '') + 'Bila tetap tidak ada, minta HRD memeriksa nomor HP dan email Anda.</p></div></form>';
+    var f = $('#f-kode', main), lagi = $('[data-l=lagi]', f), jalan = false; this.pasangLihat(f);
+    var hitung = function () { if (!document.contains(f)) return clearInterval(self._hitung); var n = Math.ceil((o.lagi - Date.now()) / 1000), t = $('#k-tunggu', f); lagi.hidden = n > 0; t.textContent = n > 0 ? 'Bisa dikirim ulang dalam ' + n + ' detik.' : ''; if (n <= 0) clearInterval(self._hitung); };
+    var mulai = function () { clearInterval(self._hitung); hitung(); self._hitung = setInterval(hitung, 1000); }; mulai();
+    $('[data-l=ulang]', f).onclick = function () { self.lupakan(); self.lupa(main); };
+    lagi.onclick = function () { if (jalan) return; bersihGalat(f); jalan = true; sibuk(lagi, self.minta(o.id)).then(function (b) { if (!document.contains(f)) return; self.kode(main, b); if (b.jeda) Toast.info(b.jeda); else Toast.sukses('Kode baru diminta. Pakai kode yang terakhir Anda terima.'); }, function (er) { jalan = false; Toast.galat(pesanGalat(er)); }); };
+    f.addEventListener('submit', function (e) {
+      e.preventDefault(); if (jalan) return; var d = bacaForm(f), g = {}, kode = d.kode.replace(/\D/g, '');
+      if (kode.length !== 6) g.kode = 'Kode terdiri dari 6 angka.'; if (d.baru.length < 8 || !/\d/.test(d.baru) || !/[A-Za-z]/.test(d.baru)) g.baru = d.baru ? 'Sandi belum memenuhi syarat ini.' : 'Isi kata sandi baru.';
+      if (Object.keys(g).length) return tampilGalat(f, { message: g.kode || g.baru, fields: g });
+      bersihGalat(f); jalan = true;
+      sibuk($('.btn-primer', f), Sesi.masukLewat('auth.pulihkan', { id: o.id, kode: kode, baru: d.baru })).then(function () { self.selesai('Sandi baru tersimpan. Selamat datang, '); }, function (er) { jalan = false; tampilGalat(f, er); });
+    });
+    window.scrollTo(0, 0); if (window.innerWidth > 640) this.fokus(f, '#k-kode'); else $('h1', f).focus({ preventScroll: true });
   }
 };
 
