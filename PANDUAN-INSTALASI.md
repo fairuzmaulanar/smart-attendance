@@ -10,7 +10,7 @@ Panduan ini ditulis untuk orang yang belum pernah memakai Apps Script maupun Git
 
 | Berkas | Isi | Dipakai di |
 |---|---|---|
-| `appsscript.json` + 15 berkas `.gs` (diberikan satu per satu) | Backend: server API, database, keamanan | Google Apps Script (Tahap A) |
+| `appsscript.json` + 17 berkas `.gs` (diberikan satu per satu) | Backend: server API, database, keamanan | Google Apps Script (Tahap A) |
 | `smart-attendance-v1.1.0.zip` | Frontend: tampilan aplikasi (PWA) | GitHub Pages (Tahap B) |
 | `PANDUAN-INSTALASI.md` | Dokumen ini (salinannya juga ada di dalam ZIP) | Dibaca lebih dulu |
 
@@ -48,7 +48,7 @@ Kunci rahasia (kunci sesi, kunci enkripsi biometrik, token Fonnte) hanya tersimp
 
 > Bila Apps Script Anda berbahasa Inggris: **Project Settings** → **Show "appsscript.json" manifest file in editor**. Berkas bawaannya bernama `Code.gs`.
 
-### A3. Tempel 17 berkas backend
+### A3. Tempel 18 berkas backend
 Urutan yang disarankan (urutan sebenarnya bebas, karena semua berkas dibaca bersamaan):
 
 | No | Berkas | Isi |
@@ -70,6 +70,7 @@ Urutan yang disarankan (urutan sebenarnya bebas, karena semua berkas dibaca bers
 | 15 | `13_Migrasi.gs` | Impor dari spreadsheet lama |
 | 16 | `14_Setup.gs` | Setup awal, pemicu, backup |
 | 17 | `16_Operasional.gs` | Kunjungan, klaim biaya, izin per jam, penggajian |
+| 18 | `17_NotifikasiHP.gs` | Notifikasi langsung ke HP |
 
 Cara menempel:
 - **`appsscript.json`** sudah ada. Klik berkas itu, tekan **Ctrl+A**, lalu tempel isi berkas `appsscript.json` dari paket dan tekan **Ctrl+S**.
@@ -329,9 +330,10 @@ Catatan:
 | Mencoba data contoh | Jalankan `isiDataContoh`, lalu hapus dengan `hapusDataContoh` sebelum dipakai sungguhan. Lihat bagian F |
 | Naik dari versi 1.0.x ke 1.1.0 | Lihat bagian **G2** di bawah tabel ini |
 | Naik dari versi 1.1.0 ke 1.2.0 | Lihat bagian **G3** |
-| Naik dari versi 1.2.0 ke 1.7.0 | Lihat bagian **G4** |
+| Naik dari versi 1.2.0 ke 1.8.0 | Lihat bagian **G4** |
 | Menghitung dan menerbitkan gaji | Lihat bagian **G5** |
 | Absen saat HP tidak ada sinyal | Lihat bagian **G7** |
+| Notifikasi langsung ke HP | Lihat bagian **G9** |
 
 ### G2. Naik dari versi 1.0.x ke 1.1.0
 
@@ -359,17 +361,18 @@ Tidak ada tab atau kolom baru, dan data lama tidak berubah. Yang berubah adalah 
 - Karyawan tanpa jadwal (fleksibel) tidak pernah dihitung alpa atau terlambat.
 - Saat server ramai, absen yang dikirim ulang otomatis langsung tercatat tanpa pindai wajah ulang.
 
-### G4. Naik dari versi 1.2.0 ke 1.7.0
+### G4. Naik dari versi 1.2.0 ke 1.8.0
 
-Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, tanggal terakhir bekerja, upah minimum per cabang, uang kompensasi kontrak, absen tanpa sinyal, lupa sandi mandiri, dan pengingat absen pulang.
+Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, tanggal terakhir bekerja, upah minimum per cabang, uang kompensasi kontrak, absen tanpa sinyal, lupa sandi mandiri, pengingat absen pulang, dan notifikasi langsung ke HP.
 
 1. Di aplikasi, buka **Pengaturan** → **Sistem & backup** → **Backup sekarang**.
-2. Di Apps Script, klik **+** → **Skrip**, beri nama `16_Operasional`, lalu tempel isinya. Bila berkas itu sudah ada, ganti isinya.
-3. Ganti isi **11 berkas** berikut dengan urutan ini, lalu simpan satu per satu: `03_Akses`, `04_Kode`, `05_Auth`, `06_Absensi`, `08_Pengajuan`, `09_Admin`, `10_Laporan`, `11_ScanQR`, `12_Notifikasi`, `14_Setup`, dan **terakhir** `00_Config`. Kerjakan sekaligus sampai selesai, jangan ditinggal di tengah.
-4. **Deploy** → **Kelola deployment** → ikon pensil → **Versi: Versi baru** → **Deploy**.
-5. Buka aplikasi dan muat ulang. Empat tab baru (`Kunjungan`, `Klaim`, `Komponen_Gaji`, `Slip_Gaji`) dibuat otomatis, dan kolom baru ditambahkan di ujung tab `Karyawan` dan `Cabang`. Data lama tidak berubah.
+2. Di Apps Script, klik **+** → **Skrip**, beri nama `17_NotifikasiHP`, lalu tempel isinya. Ulangi untuk `16_Operasional`. Bila berkasnya sudah ada, ganti isinya.
+3. Ganti isi **12 berkas** berikut dengan urutan ini, lalu simpan satu per satu: `03_Akses`, `04_Kode`, `05_Auth`, `06_Absensi`, `08_Pengajuan`, `09_Admin`, `10_Laporan`, `11_ScanQR`, `12_Notifikasi`, `13_Migrasi`, `14_Setup`, dan **terakhir** `00_Config`. Kerjakan sekaligus sampai selesai, jangan ditinggal di tengah.
+4. Pilih fungsi **cekNotifikasiHP**, klik **▷ Jalankan**, lalu lihat hasilnya di Log eksekusi (penjelasannya di **G9**).
+5. **Deploy** → **Kelola deployment** → ikon pensil → **Versi: Versi baru** → **Deploy**.
+6. Buka aplikasi dan muat ulang. Lima tab baru (`Kunjungan`, `Klaim`, `Komponen_Gaji`, `Slip_Gaji`, `LanggananHP`) dibuat otomatis, dan kolom baru ditambahkan di ujung tab `Karyawan` dan `Cabang`. Data lama tidak berubah.
 
-Naik dari 1.3.0 sampai 1.6.0 memakai langkah yang sama.
+Naik dari 1.3.0 sampai 1.7.0 memakai langkah yang sama.
 
 Fitur yang tidak dipakai bisa dimatikan di **Pengaturan**, bagian **Kunjungan & klaim biaya** dan **Penggajian**. Menunya langsung hilang untuk semua orang.
 
@@ -458,6 +461,37 @@ Keduanya butuh server 1.7.0 dan aplikasi 1.11.0.
 
 Bila pesan itu terlewat, Beranda karyawan menampilkan hari yang belum ada absen pulangnya beserta tombol **Ajukan koreksi**, selama masih dalam batas waktu koreksi. Kotak ini tampil walaupun WhatsApp dan email tidak aktif. Karyawan tanpa jadwal (fleksibel) tidak mendapat pesan pengingat, hanya kotak di Beranda.
 
+### G9. Notifikasi langsung ke HP
+
+Butuh server 1.8.0 dan aplikasi 1.12.0. Notifikasi muncul di layar HP seperti pesan biasa, juga saat aplikasi ditutup. Gratis, tanpa Firebase, dan tidak memakai kuota Fonnte.
+
+**Yang dikirim:** pengingat absen masuk dan pulang, keputusan pengajuan dan klaim, pengajuan baru untuk penyetuju, slip gaji terbit, permintaan absen ulang, kabar untuk HRD dan Owner, serta pengumuman. Mengetuk notifikasi langsung membuka halamannya. Sandi akun baru tidak pernah dikirim lewat jalur ini.
+
+**Setiap orang menyalakannya sendiri**, sekali untuk tiap HP:
+
+1. Buka aplikasi, tekan **Nyalakan** di Beranda atau di **Profil** → **Notifikasi di HP ini**.
+2. Pilih **Izinkan** saat HP bertanya.
+3. Tekan **Kirim uji**. Notifikasi harus muncul dalam beberapa detik.
+
+**iPhone:** aplikasi harus dipasang dulu ke layar utama (lihat bagian **D**), lalu dibuka dari ikonnya. Perlu iOS 16.4 atau lebih baru. Dari Safari biasa tidak bisa, ini aturan Apple.
+
+**Untuk HRD**, di **Pengaturan** → **Notifikasi**:
+
+- Saklar **Notifikasi HP** menampilkan berapa karyawan yang sudah menyalakan.
+- Kolom **HP** pada tabel kejadian menentukan apa saja yang dikirim. Teksnya bisa diubah lewat **Template**. Teks ini terlihat di layar kunci, jadi jangan menulis nominal gaji.
+- **Hemat kuota WhatsApp**: karyawan yang HP-nya sudah menerima notifikasi tidak dikirimi WhatsApp untuk kabar yang sama. Bawaannya mati.
+- **Pengumuman** punya kanal **Notifikasi HP**. Yang menerima hanya karyawan yang sudah menyalakannya.
+
+**Memeriksa sambungan server.** Jalankan `cekNotifikasiHP` dari editor. Fungsi ini mengirim pesan percobaan ke alamat palsu di Google, jadi tidak ada HP yang menerimanya. Log menulis **siap** bila server Anda bisa mengirim.
+
+**Batasnya:**
+
+- Bila HP mati atau tidak ada internet, notifikasi muncul begitu HP tersambung lagi. Pengingat absen yang sudah terlalu lama tidak ditampilkan.
+- Penghemat baterai di sebagian HP menunda notifikasi. Keluarkan Chrome (atau aplikasinya) dari pembatasan baterai bila sering terlambat.
+- HP tanpa layanan Google belum bisa menerimanya lewat Chrome.
+- Keluar akun, ganti sandi, atau reset sandi menghentikan notifikasi ke HP itu. Saat orang yang sama masuk lagi, notifikasinya menyala kembali sendiri.
+- Jadi, untuk kabar yang benar-benar penting, tetap nyalakan juga WhatsApp atau email.
+
 ---
 
 ## H. Kuota Google Apps Script (penting)
@@ -494,6 +528,7 @@ Kuota bergantung pada jenis akun pemilik:
 
   Absensi berisiko berstatus **ditandai** dan masuk menu **Pusat Kecurigaan** untuk ditinjau HRD.
 - Data biometrik disimpan sebagai deskriptor terenkripsi (HMAC-SHA256 mode CTR + tanda MAC), bukan sebagai foto template. Apps Script tidak menyediakan AES, jadi dipakai konstruksi standar dari HMAC. Persetujuan karyawan dicatat, dan data biometrik bisa dihapus (sesuai UU PDP No. 27/2022). Foto bukti absensi dihapus otomatis setelah masa simpan.
+- Isi notifikasi HP dienkripsi di server Anda dan hanya bisa dibuka oleh HP tujuannya. Google, Apple, atau Mozilla yang meneruskannya tidak bisa membacanya. Kunci pengirimnya disimpan di Script Properties.
 - Audit log mencatat setiap perubahan data penting, dengan rahasia disamarkan.
 
 **Batasan yang perlu Anda ketahui (tidak ada sistem yang aman 100%):**
@@ -518,6 +553,7 @@ Kuota bergantung pada jenis akun pemilik:
 | "Perangkat belum disetujui" | Karyawan memakai HP lain atau data situs terhapus. HRD menyetujui di **Perangkat & Wajah** |
 | Wajah sering tidak cocok | Karyawan menekan **Ajukan daftar ulang wajah** di Profil, lalu HRD menekan **Izinkan daftar ulang wajah** (menu **Perangkat & Wajah** atau detail karyawan). Daftar ulang di tempat terang. Bila perlu, longgarkan sedikit **Ambang kecocokan wajah** di **Pengaturan** (misal 0.50 → 0.53) |
 | Notifikasi WA tidak terkirim | Cek saklar WhatsApp dan token Fonnte di **Pengaturan → Notifikasi**, perangkat Fonnte harus tersambung, lalu coba **Kirim uji**. Bagian **Antrean terakhir** di tab yang sama menampilkan pesan yang antre, terkirim, dan gagal |
+| Notifikasi HP tidak muncul | Buka **Profil** → **Notifikasi di HP ini**. Bila tertulis **Diblokir**, izinkan notifikasi di setelan situs. Bila **Menyala**, tekan **Kirim uji**. Bila uji pun tidak muncul, periksa mode Jangan Ganggu dan penghemat baterai di HP. Bila semua HP tidak menerima, jalankan `cekNotifikasiHP` dari editor |
 | Mengubah kode backend tapi tidak berubah | Buat **Versi baru** pada deployment (lihat Bagian G) |
 | Tampilan masih versi lama | Tekan **Ctrl+Shift+R** di laptop. Di HP, tutup aplikasi lalu buka lagi. Bila Anda mengubah berkas frontend, naikkan `VERSI` di `sw.js` |
 

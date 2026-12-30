@@ -222,3 +222,14 @@ Semua halaman diperiksa di lebar 280–430 px (tegak), HP mendatar, dan tablet. 
 - **Jangan membocorkan siapa yang terdaftar.** Kalimatnya selalu "Bila ... terdaftar, kode sudah dikirim", dan sama untuk semua isian.
 - **Bila tidak bisa, katakan di awal.** Server lama, fitur dimatikan, atau tidak ada saluran pengiriman: formulirnya diganti petunjuk menghubungi HRD sebelum orang mengetik apa pun.
 - **Kotak "belum ada absen pulang" di Beranda satu saja,** untuk hari terbaru, dengan satu tindakan. Hari lain cukup disebut jumlahnya dan diarahkan ke Riwayat. Kotak yang ditutup tidak muncul lagi untuk hari yang sama.
+
+## Tambahan 1.12.0: notifikasi langsung ke HP
+
+- **Jangan meminta izin tanpa diminta.** Jendela izin peramban hanya muncul setelah orang menekan Nyalakan. Sekali ditolak, peramban tidak bertanya lagi, jadi kesempatan itu tidak boleh terbuang saat aplikasi baru dibuka.
+- **Ajakan di Beranda menunggu giliran.** Baru muncul setelah wajah terdaftar dan orangnya pernah absen, hanya bila tidak ada kotak lain, dan "Nanti saja" menyembunyikannya selama 30 hari. Tempat tetapnya di Profil dan di panel lonceng.
+- **Satu kartu untuk semua keadaan:** belum menyala, menyala, diblokir, perlu instal dulu (iPhone), dan tidak didukung. Tiap keadaan punya satu kalimat dan satu tindakan yang benar-benar bisa dilakukan.
+- **"Menyala" harus bisa dibuktikan.** Tombol Kirim uji selalu ada di sebelahnya.
+- **Isi notifikasi pendek dan aman dilihat orang lain.** Terlihat di layar kunci, jadi tanpa nominal gaji, alasan izin, atau sandi. Rinciannya terbuka setelah diketuk.
+- **Sebut alatnya dengan benar:** "HP ini" di HP, "komputer ini" di laptop.
+- **Yang bisa dibetulkan sendiri tidak dibebankan ke orang.** Alamat notifikasi yang kedaluwarsa, ganti sandi, atau masuk ulang diperbarui diam-diam.
+- **Server lama tidak menampilkan apa pun** tentang notifikasi HP, daripada tombol yang tidak berfungsi.

@@ -189,7 +189,7 @@
     };
     var terkirim = [];
     var MailApp = { sendEmail: function (o) { terkirim.push({ kanal: 'EMAIL', o: o }); }, getRemainingDailyQuota: function () { return 100; } };
-    var UrlFetchApp = { fetch: function (url, o) { terkirim.push({ kanal: 'URL', url: url, o: o });
+    var UrlFetchApp = { fetchAll: function (d) { return d.map(function (x) { return UrlFetchApp.fetch(x.url, x); }); }, fetch: function (url, o) { terkirim.push({ kanal: 'URL', url: url, o: o });
       var body = /validate/.test(url) ? { status: true, registered: String((o.payload || {}).target || '').split(',').filter(function (x, i) { return i % 5 !== 4; }), not_registered: [] } : { status: true, detail: 'demo: pesan tidak benar-benar dikirim' };
       return { getResponseCode: function () { return 200; }, getContentText: function () { return JSON.stringify(body); } }; } };
     var ContentService = { MimeType: { JSON: 'JSON' }, createTextOutput: function (s) { return { s: s, setMimeType: function () { return this; }, getContent: function () { return this.s; } }; } };
@@ -239,8 +239,8 @@ window.DEMO = (function () {
  *  di tingkat atas berkas mana pun.
  * ============================================================
  */
-var APP_VERSION = '1.7.0';
-var SKEMA_VERSI = '5';                                            // naik bila ada tab/kolom baru → skema ditambah otomatis (lihat pastikanSkema_)
+var APP_VERSION = '1.8.0';
+var SKEMA_VERSI = '6';                                            // naik bila ada tab/kolom baru → skema ditambah otomatis (lihat pastikanSkema_)
 var APP_NAMA = 'Smart Attendance';
 var ZONA_DEFAULT = 'Asia/Jakarta';
 
@@ -287,6 +287,8 @@ var SKEMA = {
     'respon', 'dibuat', 'dikirim'],
   BlastWA: ['id', 'judul', 'pesan', 'sasaran', 'kanal', 'total', 'terkirim', 'gagal', 'ukuran_batch', 'jeda_detik', 'status',
     'dibuat_oleh', 'tanggal', 'selesai'],
+  // satu baris per HP yang menyalakan notifikasi (17_NotifikasiHP.gs). endpoint = alamat kirim dari peramban, p256dh & auth = kunci enkripsi milik HP itu
+  LanggananHP: ['id', 'id_karyawan', 'id_perangkat', 'nama_hp', 'endpoint', 'p256dh', 'auth', 'sesi_ver', 'status', 'created_at', 'updated_at', 'deleted_at'],
   Kunjungan: ['id', 'id_karyawan', 'tanggal', 'klien', 'tujuan', 'waktu_mulai', 'ts_mulai', 'lat_mulai', 'lng_mulai', 'akurasi_mulai', 'foto',
     'waktu_selesai', 'ts_selesai', 'lat_selesai', 'lng_selesai', 'akurasi_selesai', 'hasil', 'status', 'catatan', 'created_at', 'updated_at', 'deleted_at'],
   Klaim: ['id', 'id_karyawan', 'tanggal', 'kategori', 'nominal', 'keterangan', 'bukti', 'id_kunjungan', 'status', 'tahap', 'id_penyetuju',
@@ -360,11 +362,13 @@ var PENGATURAN_DEFAULT = {
   RETENSI_FOTO_BULAN: ['12', 'Foto bukti absensi dihapus otomatis setelah sekian bulan'],
   BACKUP_SIMPAN: ['14', 'Jumlah salinan backup spreadsheet yang disimpan'],
   JAM_PENGINGAT: ['', 'Jam pengingat otomatis bagi yang belum absen masuk, mis. 08:15 (kosong = mati)'],
-  PENGINGAT_PULANG_MENIT: ['15', 'Karyawan yang belum absen pulang diingatkan sekian menit setelah jam pulangnya, atau setelah lembur yang disetujui. 0 = mati. Perlu notifikasi WhatsApp atau email yang aktif'],
+  PENGINGAT_PULANG_MENIT: ['15', 'Karyawan yang belum absen pulang diingatkan sekian menit setelah jam pulangnya, atau setelah lembur yang disetujui. 0 = mati. Dikirim lewat WhatsApp, email, atau notifikasi HP yang aktif'],
   LUPA_SANDI: ['ya', 'ya = karyawan yang lupa sandi bisa membuat sandi baru sendiri dengan kode yang dikirim ke WhatsApp (bila aktif) dan email di data karyawan'],
   APP_URL: ['', 'Alamat aplikasi (GitHub Pages) untuk tautan di notifikasi'],
   NOTIF_WA_AKTIF: ['tidak', 'Saklar utama notifikasi WhatsApp (Fonnte)'],
   NOTIF_EMAIL_AKTIF: ['tidak', 'Saklar utama notifikasi email (Gmail)'],
+  NOTIF_HP_AKTIF: ['ya', 'Saklar utama notifikasi langsung ke HP. Hanya sampai ke karyawan yang menyalakannya di HP masing-masing'],
+  NOTIF_HP_HEMAT: ['tidak', 'ya = pesan WhatsApp tidak dikirim ke karyawan yang HP-nya sudah menerima notifikasi langsung'],
   NOTIF_MATRIKS: ['', 'JSON kanal per kejadian (diatur dari halaman Pengaturan)'],
   NOTIF_TEMPLATE: ['', 'JSON template pesan khusus per kejadian'],
   KEEP_WARM: ['on', 'on = pemicu tiap menit memanaskan cache agar respons cepat (pukul 05.00–21.00)']
@@ -380,33 +384,33 @@ var SETTING_ANGKA = { WAJAH_AMBANG: [0.3, 0.7], WAJAH_AMBANG_TANDAI: [0.2, 0.7],
 
 /* ---------- Kejadian notifikasi (gas-notifikasi-wa-crm) ---------- */
 var NOTIF_EVENTS = {
-  PENGAJUAN_BARU: { label: 'Pengajuan baru masuk (ke penyetuju)', wa: true, email: true, subjek: 'Pengajuan {jenis} dari {nama_pengaju}',
+  PENGAJUAN_BARU: { label: 'Pengajuan baru masuk (ke penyetuju)', wa: true, email: true, hp: 'Untuk {periode}. Ketuk untuk memutuskan.', subjek: 'Pengajuan {jenis} dari {nama_pengaju}',
     pesan: 'Halo {nama},\nAda pengajuan *{jenis}* dari *{nama_pengaju}* untuk {periode}.\nAlasan: {alasan}\nTinjau di: {link}\n\n{institusi}' },
-  PENGAJUAN_DIPUTUS: { label: 'Pengajuan disetujui / ditolak (ke karyawan)', wa: true, email: true, subjek: 'Pengajuan {jenis} {keputusan}',
+  PENGAJUAN_DIPUTUS: { label: 'Pengajuan disetujui / ditolak (ke karyawan)', wa: true, email: true, hp: 'Untuk {periode}. {catatan}', subjek: 'Pengajuan {jenis} {keputusan}',
     pesan: 'Halo {nama},\nPengajuan *{jenis}* Anda untuk {periode} *{keputusan}*.\n{catatan}\n\n{institusi}' },
-  ABSEN_DITANDAI: { label: 'Absensi ditandai mencurigakan (ke HRD)', wa: true, email: false, subjek: 'Absensi ditandai: {nama_karyawan}',
+  ABSEN_DITANDAI: { label: 'Absensi ditandai mencurigakan (ke HRD)', wa: true, email: false, hp: 'Absen {jenis} pukul {waktu}. Ketuk untuk meninjau.', subjek: 'Absensi ditandai: {nama_karyawan}',
     pesan: 'Halo {nama},\nAbsensi *{jenis}* {nama_karyawan} pukul {waktu} ditandai: {sinyal}.\nTinjau di Pusat Kecurigaan: {link}\n\n{institusi}' },
-  PERANGKAT_BARU: { label: 'Permintaan perangkat baru (ke HRD)', wa: true, email: false, subjek: 'Perangkat baru: {nama_karyawan}',
+  PERANGKAT_BARU: { label: 'Permintaan perangkat baru (ke HRD)', wa: true, email: false, hp: '{model} menunggu persetujuan Anda.', subjek: 'Perangkat baru: {nama_karyawan}',
     pesan: 'Halo {nama},\n{nama_karyawan} meminta persetujuan perangkat baru ({model}).\nTinjau di menu Perangkat: {link}\n\n{institusi}' },
-  WAJAH_ULANG: { label: 'Permintaan daftar ulang wajah (ke HRD)', wa: true, email: false, subjek: 'Permintaan daftar ulang wajah: {nama_karyawan}',
+  WAJAH_ULANG: { label: 'Permintaan daftar ulang wajah (ke HRD)', wa: true, email: false, hp: 'Alasan: {alasan}. Ketuk untuk meninjau.', subjek: 'Permintaan daftar ulang wajah: {nama_karyawan}',
     pesan: 'Halo {nama},\n{nama_karyawan} meminta pendaftaran ulang wajah.\nAlasan: {alasan}\nIzinkan di menu Perangkat: {link}\n\n{institusi}' },
-  PENGINGAT_ABSEN: { label: 'Pengingat belum absen (ke karyawan)', wa: true, email: false, subjek: 'Pengingat absensi',
+  PENGINGAT_ABSEN: { label: 'Pengingat belum absen (ke karyawan)', wa: true, email: false, hp: 'Anda belum absen masuk. Jadwal Anda {jam_masuk}. Ketuk untuk absen.', subjek: 'Pengingat absensi',
     pesan: 'Halo {nama},\nAnda belum absen masuk hari ini (jadwal {jam_masuk}). Silakan absen melalui {link}\n\n{institusi}' },
-  PENGINGAT_PULANG: { label: 'Pengingat belum absen pulang (ke karyawan)', wa: true, email: false, subjek: 'Anda belum absen pulang',
+  PENGINGAT_PULANG: { label: 'Pengingat belum absen pulang (ke karyawan)', wa: true, email: false, hp: 'Jadwal pulang {jam_pulang}. Ketuk untuk absen pulang. Bila masih bekerja, abaikan pesan ini.', subjek: 'Anda belum absen pulang',
     pesan: 'Halo {nama},\nAnda absen masuk pukul {jam_masuk}, tetapi belum absen pulang (jadwal pulang {jam_pulang}). Absen pulang di {link}\nBila sudah meninggalkan kantor, ajukan koreksi di menu Pengajuan. Bila masih bekerja, abaikan pesan ini.\n\n{institusi}' },
-  VERIFIKASI_ULANG: { label: 'HRD meminta absen ulang (ke karyawan)', wa: true, email: true, subjek: 'Mohon absen ulang',
+  VERIFIKASI_ULANG: { label: 'HRD meminta absen ulang (ke karyawan)', wa: true, email: true, hp: 'Absen {jenis} tanggal {tanggal} perlu diulang. {catatan}', subjek: 'Mohon absen ulang',
     pesan: 'Halo {nama},\nAbsensi {jenis} Anda tanggal {tanggal} perlu diulang. Catatan HRD: {catatan}\nBuka: {link}\n\n{institusi}' },
-  KONTRAK_BERAKHIR: { label: 'Kontrak karyawan akan berakhir (ke HRD)', wa: true, email: true, subjek: 'Kontrak {nama_karyawan} berakhir {tanggal}',
+  KONTRAK_BERAKHIR: { label: 'Kontrak karyawan akan berakhir (ke HRD)', wa: true, email: true, hp: '{sisa} hari lagi. Ketuk untuk membuka data karyawan.', subjek: 'Kontrak {nama_karyawan} berakhir {tanggal}',
     pesan: 'Halo {nama},\nKontrak *{nama_karyawan}* ({jabatan}) berakhir pada {tanggal}, {sisa} hari lagi.\nBila akan diperpanjang, beri tahu karyawan secara tertulis paling lambat 7 hari sebelum berakhir.\nBuka data karyawan: {link}\n\n{institusi}' },
-  SLIP_TERBIT: { label: 'Slip gaji terbit (ke karyawan)', wa: true, email: true, subjek: 'Slip gaji {periode} sudah terbit',
+  SLIP_TERBIT: { label: 'Slip gaji terbit (ke karyawan)', wa: true, email: true, hp: 'Ketuk untuk membuka slip gaji Anda.', subjek: 'Slip gaji {periode} sudah terbit',
     pesan: 'Halo {nama},\nSlip gaji Anda untuk *{periode}* sudah terbit. Buka menu Slip gaji di aplikasi: {link}\n\n{institusi}' },
-  GAJI_DIAJUKAN: { label: 'Gaji menunggu persetujuan (ke Owner)', wa: true, email: true, subjek: 'Gaji {periode} menunggu persetujuan Anda',
+  GAJI_DIAJUKAN: { label: 'Gaji menunggu persetujuan (ke Owner)', wa: true, email: true, hp: '{nama_pengaju} mengajukan gaji untuk {jumlah} karyawan. Ketuk untuk memeriksa.', subjek: 'Gaji {periode} menunggu persetujuan Anda',
     pesan: 'Halo {nama},\n{nama_pengaju} mengajukan gaji *{periode}* untuk {jumlah} karyawan, total {total}.\nPeriksa dan setujui di menu Penggajian: {link}\n\n{institusi}' },
-  GAJI_DIKEMBALIKAN: { label: 'Gaji dikembalikan Owner (ke pengaju)', wa: true, email: true, subjek: 'Gaji {periode} perlu diperbaiki',
+  GAJI_DIKEMBALIKAN: { label: 'Gaji dikembalikan Owner (ke pengaju)', wa: true, email: true, hp: '{jumlah} slip perlu diperbaiki. Catatan: {catatan}', subjek: 'Gaji {periode} perlu diperbaiki',
     pesan: 'Halo {nama},\nOwner mengembalikan {jumlah} slip gaji *{periode}*.\nCatatan: {catatan}\nBuka menu Penggajian: {link}\n\n{institusi}' },
   AKUN_BARU: { label: 'Akun baru dibuat (ke karyawan)', wa: false, email: false, subjek: 'Akun Smart Attendance Anda',
     pesan: 'Halo {nama},\nAkun Smart Attendance Anda sudah aktif.\nMasuk dengan NIK *{nik}* dan sandi awal *{sandi}* di {link}\nSegera ganti sandi setelah masuk.\n\n{institusi}' },
-  PENGUMUMAN: { label: 'Pengumuman (blast)', wa: true, email: true, subjek: '{judul}', pesan: '{pesan}' }
+  PENGUMUMAN: { label: 'Pengumuman (blast)', wa: true, email: true, hp: '{pesan}', subjek: '{judul}', pesan: '{pesan}' }
 };
 
 /* ---------- Katalog fitur untuk Hak Akses (gas-hak-akses-role) ----------
@@ -1084,7 +1088,7 @@ function registry_() {
   if (_REG) return _REG;
   _REG = {};
   [aksiAuth_(), aksiAkses_(), aksiAbsensi_(), aksiWajah_(), aksiPengajuan_(), aksiAdmin_(), aksiLaporan_(),
-    aksiScan_(), aksiNotifikasi_(), aksiMigrasi_(), aksiOperasional_()].forEach(function (m) { Object.keys(m).forEach(function (k) { _REG[k] = m[k]; }); });
+    aksiScan_(), aksiNotifikasi_(), aksiMigrasi_(), aksiOperasional_(), aksiNotifHp_()].forEach(function (m) { Object.keys(m).forEach(function (k) { _REG[k] = m[k]; }); });
   return _REG;
 }
 function aksi_(nama) { return registry_()[nama]; }
@@ -1203,7 +1207,7 @@ function hangatkan_(lingkup) {
   if (c.get(flag)) return 'lewati'; c.put(flag, '1', lingkup === 'tick' ? 50 : 60);
   if (!prop_('SPREADSHEET_ID')) return 'belum-setup';
   try { pastikanSkema_(); } catch (e) { return 'sibuk'; }
-  ['Karyawan', 'Pengaturan', 'Cabang', 'Departemen', 'Jadwal', 'Riwayat_Jadwal', 'Versi_Shift', 'Hari_Libur', 'Saldo_Cuti', 'Perangkat', 'Pengajuan', 'Klaim', tabAbsensi_(tanggal_())].forEach(function (t) { muatTabel_(t); });
+  ['Karyawan', 'Pengaturan', 'Cabang', 'Departemen', 'Jadwal', 'Riwayat_Jadwal', 'Versi_Shift', 'Hari_Libur', 'Saldo_Cuti', 'Perangkat', 'Pengajuan', 'Klaim', 'LanggananHP', tabAbsensi_(tanggal_())].forEach(function (t) { muatTabel_(t); });
   return 'ok';
 }
 
@@ -1337,7 +1341,7 @@ function aksiAuth_() {
         },
         menu: menuBoleh_(me),
         setting: pengaturanPublik_(),
-        badge: badge_(me),
+        badge: badge_(me), hp: bootHp_(k),
         server: { waktu: Date.now(), zona: cab && cab.zona_waktu || ZONA_DEFAULT, versi: APP_VERSION }
       };
     } },
@@ -2673,10 +2677,10 @@ function aksiAdmin_() {
       ids.forEach(function (id) {
         var k = DB.get('Karyawan', id); if (!k || !lingkup(k)) return;
         var j = jadwalKaryawan_(k);                          // jadwal hari ini
-        n += kirimNotif_('PENGINGAT_ABSEN', [{ penerima: penerimaDari_(k), vars: { jam_masuk: j ? j.jam_masuk : '-' }, refId: k.id }], { paksa: true });
+        if (kirimNotif_('PENGINGAT_ABSEN', [{ penerima: penerimaDari_(k), vars: { jam_masuk: j ? j.jam_masuk : '-' }, refId: k.id }], { paksa: true })) n++;
       });
       audit_(ctx, 'dash.ingatkan', 'Karyawan', '', null, { jumlah: ids.length });
-      return { antre: n, pesan: n ? n + ' pengingat masuk antrean.' : 'Tidak ada pengingat terkirim. Pastikan notifikasi WA/Email aktif dan nomor/email karyawan terisi.' };
+      return { antre: n, pesan: n ? n + ' karyawan akan menerima pengingat.' + (ids.length > n ? ' ' + (ids.length - n) + ' lainnya belum bisa dihubungi: nomor atau email kosong, dan notifikasi HP belum dinyalakan.' : '') : 'Tidak ada pengingat terkirim. Nyalakan notifikasi WhatsApp atau email di Pengaturan, atau minta karyawan menyalakan notifikasi di HP masing-masing.' };
     } },
 
     /* ---------- Monitoring absensi harian ---------- */
@@ -3396,7 +3400,7 @@ function aksiScan_() {
 /* ===== backend/12_Notifikasi.gs ===== */
 /**
  * ============================================================
- *  NOTIFIKASI WA (Fonnte) + EMAIL + PENGUMUMAN (gas-notifikasi-wa-crm)
+ *  NOTIFIKASI WA (Fonnte) + EMAIL + HP + PENGUMUMAN (gas-notifikasi-wa-crm)
  *  - Antrean non-blocking: transaksi hanya menambah baris AntrianNotif
  *  - Pemicu tiap menit / notif.kuras memproses antrean (di luar kunci tulis)
  *  - Dua lapis saklar: saklar kanal + matriks per kejadian
@@ -3404,6 +3408,7 @@ function aksiScan_() {
  *  - Nomor: simpan 08…, kirim 62…
  *  - Blast ber-batch dengan jeda (anti-blokir), hormati opt-out
  *  - CRM kontak = data Karyawan (penerima pesan seluruhnya karyawan)
+ *  - Kanal HP: satu baris antrean per karyawan, pengirimannya di 17_NotifikasiHP.gs
  * ============================================================
  */
 function hp08_(hp) { var s = String(hp || '').replace(/[^\d]/g, ''); if (s.indexOf('62') === 0) s = '0' + s.slice(2); else if (s.indexOf('8') === 0) s = '0' + s; return s; }
@@ -3417,13 +3422,16 @@ function matriksNotif_() {
   var simpan = parseJson_(setting_('NOTIF_MATRIKS'), {}), tpl = parseJson_(setting_('NOTIF_TEMPLATE'), {}), out = {};
   Object.keys(NOTIF_EVENTS).forEach(function (e) {
     var d = NOTIF_EVENTS[e], s = simpan[e] || {}, t = tpl[e] || {};
-    out[e] = { label: d.label, wa: s.wa !== undefined ? !!s.wa : d.wa, email: s.email !== undefined ? !!s.email : d.email, subjek: t.subjek || d.subjek, pesan: t.pesan || d.pesan, bawaan: { subjek: d.subjek, pesan: d.pesan } };
+    out[e] = { label: d.label, wa: s.wa !== undefined ? !!s.wa : d.wa, email: s.email !== undefined ? !!s.email : d.email, hp: d.hp ? s.hp !== false : null, subjek: t.subjek || d.subjek, pesan: t.pesan || d.pesan, singkat: t.singkat || d.hp || '',
+      bawaan: { subjek: d.subjek, pesan: d.pesan, singkat: d.hp || '' } };   // hp: null = kejadian ini tidak pernah lewat HP (isinya sandi)
   });
   return out;
 }
 function penerimaDari_(k) { return { id: k.id, nama: k.nama, hp: k.no_hp, email: k.email, contoh: lewatiNotif_(k) }; }
 /* Karyawan contoh (penanda CONTOH dari isiDataContoh) tidak pernah dikirimi WA/email dan nomornya tidak dicek ke Fonnte:
-   nomor HP contoh dibuat acak dan bisa saja milik orang sungguhan. Di mode demo tidak ada pengiriman nyata, jadi tidak dilewati. */
+   nomor HP contoh dibuat acak dan bisa saja milik orang sungguhan. Di mode demo tidak ada pengiriman nyata, jadi tidak dilewati.
+   Notifikasi HP tetap dikirim: yang menerimanya hanya HP yang dipakai masuk dengan akun itu dan menyalakannya sendiri. */
+function punyaHp_(id) { var k = DB.get('Karyawan', id); return hpAktif_() && DB.all('LanggananHP').some(function (r) { return r.id_karyawan === id && langgananSah_(r, k); }); }
 function penandaContoh_(k) { return !!k && String(k.penanda || '').indexOf('CONTOH') > -1; }
 function lewatiNotif_(k) { return penandaContoh_(k) && prop_('DEMO_MODE') !== '1'; }
 function barisAntrian_(kanal, tujuan, nama, subjek, pesan, event, refId, blastId) {
@@ -3433,16 +3441,18 @@ function barisAntrian_(kanal, tujuan, nama, subjek, pesan, event, refId, blastId
 function kirimNotif_(event, daftar, opsi) {
   try {
     opsi = opsi || {};
-    var waOn = waAktif_(), emOn = emailAktif_(); if (!waOn && !emOn) return 0;
+    var waOn = waAktif_(), emOn = emailAktif_(), hpOn = hpAktif_(); if (!waOn && !emOn && !hpOn) return 0;
     var m = matriksNotif_()[event]; if (!m) return 0;
-    var pakaiWa = waOn && (m.wa || (opsi.paksa && NOTIF_EVENTS[event].wa)), pakaiEmail = emOn && (m.email || (opsi.paksa && NOTIF_EVENTS[event].email));
+    var pakaiWa = waOn && (m.wa || (opsi.paksa && NOTIF_EVENTS[event].wa)), pakaiEmail = emOn && (m.email || (opsi.paksa && NOTIF_EVENTS[event].email)), pakaiHp = hpOn && !!m.singkat && (m.hp || !!opsi.paksa), hemat = settingYa_('NOTIF_HP_HEMAT');
     if (opsi.paksa && !pakaiWa && !pakaiEmail) { pakaiWa = waOn; pakaiEmail = !waOn && emOn; }
-    if (!pakaiWa && !pakaiEmail) return 0;
+    if (!pakaiWa && !pakaiEmail && !pakaiHp) return 0;
     var dasar = { institusi: setting_('NAMA_PERUSAHAAN'), link: setting_('APP_URL') || '(aplikasi Smart Attendance)' }, rows = [];
     daftar.forEach(function (d) {
       var p = d.penerima || {}, v = Object.assign({}, dasar, { nama: p.nama || 'Bapak/Ibu' }, d.vars || {});
+      var keHp = pakaiHp && !!p.id && punyaHp_(p.id);
+      if (keHp) rows.push(barisAntrian_('HP', p.id, p.nama, isiTemplate_(m.subjek, v), isiTemplate_(m.singkat, Object.assign({}, v, { link: '' })), event, d.refId, ''));
       if (p.contoh) return;
-      if (pakaiWa && hpValid_(p.hp)) rows.push(barisAntrian_('WA', hp62_(p.hp), p.nama, '', isiTemplate_(m.pesan, v), event, d.refId, ''));
+      if (pakaiWa && hpValid_(p.hp) && !(hemat && keHp)) rows.push(barisAntrian_('WA', hp62_(p.hp), p.nama, '', isiTemplate_(m.pesan, v), event, d.refId, ''));
       if (pakaiEmail && emailValid_(p.email)) rows.push(barisAntrian_('EMAIL', String(p.email).trim(), p.nama, isiTemplate_(m.subjek, v), isiTemplate_(m.pesan, v), event, d.refId, ''));
     });
     if (!rows.length) return 0;
@@ -3494,26 +3504,33 @@ function prosesAntrianNotif(opsi) {
     if (last < mulai) { setProp_('ANTRIAN_ADA', '0'); flushProp_(); return hasil; }
     var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String), ix = {}; head.forEach(function (h, i) { ix[h] = i; });
     var n = Math.min(last - mulai + 1, 400), blok = sh.getRange(mulai, 1, n, head.length).getValues();
-    var blast = petaId_(DB.all('BlastWA')), batas = opsi.maks || 30, waBiasa = [], emailBiasa = [], perBlast = {};
+    var blast = petaId_(DB.all('BlastWA')), batas = opsi.maks || 30, batasHp = opsi.maks || 100, waBiasa = [], emailBiasa = [], hpBiasa = [], perBlast = {};
     blok.forEach(function (r, i) {
       if (r[ix.status] !== 'Antri') return;
       var bid = r[ix.blast_id];
       if (bid) {
         var b = blast[bid]; if (!b || b.status === 'Dihentikan') { r[ix.status] = 'Batal'; return; }
-        var arr = perBlast[bid] = perBlast[bid] || []; if (arr.length < num_(b.ukuran_batch, 20)) arr.push(i);
+        var arr = perBlast[bid] = perBlast[bid] || []; if (arr.length < (b.kanal === 'HP' ? batasHp : num_(b.ukuran_batch, 20))) arr.push(i);
         return;
       }
       if (r[ix.kanal] === 'WA' && waBiasa.length < batas) waBiasa.push(i);
       if (r[ix.kanal] === 'EMAIL' && emailBiasa.length < batas) emailBiasa.push(i);
+      if (r[ix.kanal] === 'HP' && hpBiasa.length < batasHp) hpBiasa.push(i);
     });
     var tandai = function (idxs, res) {
       idxs.forEach(function (i) {
         var r = blok[i]; r[ix.percobaan] = num_(r[ix.percobaan]) + 1; r[ix.respon] = res.respon || '';
         if (res.ok) { r[ix.status] = 'Terkirim'; r[ix.dikirim] = waktu_(); hasil.terkirim++; }
-        else if (r[ix.percobaan] >= 3) { r[ix.status] = 'Gagal'; hasil.gagal++; }
+        else if (res.akhir || r[ix.percobaan] >= 3) { r[ix.status] = 'Gagal'; hasil.gagal++; }
         hasil.diproses++;
       });
     };
+    var keHp = function (idxs) {
+      if (!idxs.length) return;
+      if (!hpAktif_()) return idxs.forEach(function (i) { tandai([i], { ok: false, akhir: true, respon: 'Notifikasi HP nonaktif' }); });
+      kirimAntrianHp_(idxs.map(function (i) { var r = blok[i]; return { id_karyawan: r[ix.tujuan], judul: r[ix.subjek], pesan: r[ix.pesan], event: r[ix.event], ref: r[ix.blast_id] || r[ix.ref_id] }; })).forEach(function (h, n) { tandai([idxs[n]], h); });
+    };
+    keHp(hpBiasa);                                                 // paling dulu: gratis, dan paling cepat sampai
     if (waBiasa.length) {
       if (waAktif_()) tandai(waBiasa, kirimWaBatch_(waBiasa.map(function (i) { return { tujuan: blok[i][ix.tujuan], pesan: blok[i][ix.pesan] }; }), 2));
       else waBiasa.forEach(function (i) { blok[i][ix.status] = 'Batal'; blok[i][ix.respon] = 'WA nonaktif'; });
@@ -3525,6 +3542,7 @@ function prosesAntrianNotif(opsi) {
       var t0 = hasil.terkirim, g0 = hasil.gagal;
       if (wa.length) tandai(wa, waAktif_() ? kirimWaBatch_(wa.map(function (i) { return { tujuan: blok[i][ix.tujuan], pesan: blok[i][ix.pesan] }; }), num_(b.jeda_detik, 5)) : { ok: false, respon: 'WA nonaktif' });
       em.forEach(function (i) { tandai([i], kirimEmail_({ tujuan: blok[i][ix.tujuan], subjek: blok[i][ix.subjek], pesan: blok[i][ix.pesan] })); });
+      keHp(idxs.filter(function (i) { return blok[i][ix.kanal] === 'HP'; }));
       ringBlast[bid] = { t: hasil.terkirim - t0, g: hasil.gagal - g0 };
     });
     sh.getRange(mulai, 1, n, head.length).setValues(blok);
@@ -3547,7 +3565,7 @@ function pengingatOtomatis_() {
   var jam = setting_('JAM_PENGINGAT'); if (!jam || jamMenit_(jam) === null) return;
   var hari = tanggal_(), now = Date.now();
   if (prop_('PENGINGAT_TGL') === hari || jamMenit_(fmt_(new Date(), ZONA_DEFAULT, 'HH:mm')) < jamMenit_(jam)) return;
-  if (!waAktif_() && !emailAktif_()) return;
+  if (!waAktif_() && !emailAktif_() && !hpDipakai_()) return;
   kunci_(function () {
     var kx = konteksHari_(hari, hari), n = 0;
     DB.all('Karyawan').forEach(function (k) {
@@ -3574,11 +3592,11 @@ function akhirLembur_(dari, sampai) {
  *  supaya jadwal dan lembur yang baru berubah ikut terbaca. Tiap orang diingatkan sekali untuk satu jam pulang. */
 function pengingatPulang_() {
   var now = Date.now(), cek = prop_('PULANG_CEK').split('|'); if (now < num_(cek[1])) return 0;
-  var menit = settingAngka_('PENGINGAT_PULANG_MENIT'), m = menit > 0 && (waAktif_() || emailAktif_()) ? matriksNotif_().PENGINGAT_PULANG : null;
-  if (!m || !((m.wa && waAktif_()) || (m.email && emailAktif_()))) return 0;
+  var menit = settingAngka_('PENGINGAT_PULANG_MENIT'), m = menit > 0 && (waAktif_() || emailAktif_() || hpDipakai_()) ? matriksNotif_().PENGINGAT_PULANG : null;
+  if (!m || !((m.wa && waAktif_()) || (m.email && emailAktif_()) || (m.hp && hpDipakai_()))) return 0;
   var dari = Math.max(num_(cek[0]), now - 3600e3), nanti = now + 1800e3, tempo = [], ids = {}, hari0 = tambahHari_(tanggal_(), -2), hari9 = tambahHari_(tanggal_(), 1), libur = setLibur_(), lembur = akhirLembur_(hari0, hari9);   // pemicu sempat mati: yang lewat lebih dari sejam tidak dikejar
   DB.all('Karyawan').forEach(function (k) {
-    if (k.status !== 'aktif' || lewatiNotif_(k)) return;
+    if (k.status !== 'aktif' || (lewatiNotif_(k) && !punyaHp_(k.id))) return;
     var hari = tanggal_(zonaKaryawan_(k), new Date(now));
     [tambahHari_(hari, -1), hari].forEach(function (tgl) {
       var j = jadwalPada_(k, tgl, libur); if (!j.ada || !j.tPulang) return;
@@ -3606,21 +3624,24 @@ function aksiNotifikasi_() {
       var token = prop_('FONNTE_TOKEN'), m = matriksNotif_(), ant = { antri: 0, terkirim: 0, gagal: 0 };
       DB.tail('AntrianNotif', 600).forEach(function (r) { if (r.status === 'Antri') ant.antri++; else if (r.status === 'Terkirim') ant.terkirim++; else if (r.status === 'Gagal') ant.gagal++; });
       var kuota = 0; try { kuota = MailApp.getRemainingDailyQuota(); } catch (e) { }
-      return { wa_aktif: settingYa_('NOTIF_WA_AKTIF'), email_aktif: settingYa_('NOTIF_EMAIL_AKTIF'), token: { ada: !!token, samar: samarkan_(token) },
-        kejadian: Object.keys(m).map(function (e) { return { id: e, label: m[e].label, wa: m[e].wa, email: m[e].email, subjek: m[e].subjek, pesan: m[e].pesan, bawaan: m[e].bawaan }; }),
-        kuotaEmail: kuota, antrean: ant, terakhir: DB.tail('AntrianNotif', 15).map(function (r) { return { waktu: r.dibuat, kanal: r.kanal, tujuan: r.kanal === 'WA' ? String(r.tujuan).slice(0, 5) + '•••' + String(r.tujuan).slice(-3) : r.tujuan, event: r.event, status: r.status, respon: r.respon }; }) };
+      var petaHp = petaHp_(), aktif = DB.all('Karyawan').filter(function (k) { return k.status === 'aktif'; }).length;
+      return { wa_aktif: settingYa_('NOTIF_WA_AKTIF'), email_aktif: settingYa_('NOTIF_EMAIL_AKTIF'), hp_aktif: settingYa_('NOTIF_HP_AKTIF'), hp_hemat: settingYa_('NOTIF_HP_HEMAT'), hp: { menyala: Object.keys(petaHp).length, karyawan: aktif }, token: { ada: !!token, samar: samarkan_(token) },
+        kejadian: Object.keys(m).map(function (e) { return { id: e, label: m[e].label, wa: m[e].wa, email: m[e].email, hp: m[e].hp, subjek: m[e].subjek, pesan: m[e].pesan, singkat: m[e].singkat, bawaan: m[e].bawaan }; }),
+        kuotaEmail: kuota, antrean: ant, terakhir: DB.tail('AntrianNotif', 15).map(function (r) { return { waktu: r.dibuat, kanal: r.kanal, tujuan: r.kanal === 'HP' ? r.nama_penerima : r.kanal === 'WA' ? String(r.tujuan).slice(0, 5) + '•••' + String(r.tujuan).slice(-3) : r.tujuan, event: r.event, status: r.status, respon: r.respon }; }) };
     } },
 
     'notif.simpan': { tulis: true, roles: ['SUPERADMIN'], fn: function (ctx, p) {
       var simpanSet = function (k, v) { var r = DB.get('Pengaturan', k); if (r) DB.update('Pengaturan', k, { nilai: v }); else DB.insert('Pengaturan', [{ id: k, nilai: v, keterangan: PENGATURAN_DEFAULT[k][1] }]); };
       if (p.wa_aktif !== undefined) simpanSet('NOTIF_WA_AKTIF', p.wa_aktif ? 'ya' : 'tidak');
       if (p.email_aktif !== undefined) simpanSet('NOTIF_EMAIL_AKTIF', p.email_aktif ? 'ya' : 'tidak');
+      if (p.hp_aktif !== undefined) { simpanSet('NOTIF_HP_AKTIF', p.hp_aktif ? 'ya' : 'tidak'); if (p.hp_aktif) siapkanKunciHp_(); }
+      if (p.hp_hemat !== undefined) simpanSet('NOTIF_HP_HEMAT', p.hp_hemat ? 'ya' : 'tidak');
       if (p.kejadian) {
-        var mat = {}, tpl = {};
+        var mat = {}, tpl = {}, kini = matriksNotif_();
         (p.kejadian || []).forEach(function (e) {
-          if (!NOTIF_EVENTS[e.id]) return; mat[e.id] = { wa: !!e.wa, email: !!e.email };
-          var d = NOTIF_EVENTS[e.id], ps = teks_(e.pesan, 1500), sj = teks_(e.subjek, 150);
-          if ((ps && ps !== d.pesan) || (sj && sj !== d.subjek)) tpl[e.id] = { pesan: ps && ps !== d.pesan ? ps : '', subjek: sj && sj !== d.subjek ? sj : '' };
+          if (!NOTIF_EVENTS[e.id]) return; mat[e.id] = { wa: !!e.wa, email: !!e.email, hp: e.hp === undefined || e.hp === null ? kini[e.id].hp !== false : !!e.hp };   // aplikasi lama tidak mengirim hp: pilihan yang ada dipertahankan
+          var d = NOTIF_EVENTS[e.id], ps = teks_(e.pesan, 1500), sj = teks_(e.subjek, 150), sk = e.singkat === undefined ? kini[e.id].singkat : teks_(e.singkat, 250);
+          if ((ps && ps !== d.pesan) || (sj && sj !== d.subjek) || (d.hp && sk && sk !== d.hp)) tpl[e.id] = { pesan: ps && ps !== d.pesan ? ps : '', subjek: sj && sj !== d.subjek ? sj : '', singkat: d.hp && sk && sk !== d.hp ? sk : '' };
         });
         simpanSet('NOTIF_MATRIKS', JSON.stringify(mat)); simpanSet('NOTIF_TEMPLATE', JSON.stringify(tpl));
       }
@@ -3628,7 +3649,7 @@ function aksiNotifikasi_() {
       var tok = String(p.token || '').trim();
       if (tok === '__HAPUS__') delProp_('FONNTE_TOKEN');
       else if (tok) { wajib_(/^[A-Za-z0-9!@#$%^&*()_+\-=.]{10,100}$/.test(tok), 'Format token Fonnte tidak valid.', { token: 'Periksa token.' }); setProp_('FONNTE_TOKEN', tok); }
-      audit_(ctx, 'notif.simpan', 'Pengaturan', '', null, { wa_aktif: p.wa_aktif, email_aktif: p.email_aktif, token: tok ? '[DIUBAH]' : '' });
+      audit_(ctx, 'notif.simpan', 'Pengaturan', '', null, { wa_aktif: p.wa_aktif, email_aktif: p.email_aktif, hp_aktif: p.hp_aktif, hp_hemat: p.hp_hemat, token: tok ? '[DIUBAH]' : '' });
       return { ok: true };
     } },
 
@@ -3660,34 +3681,34 @@ function aksiNotifikasi_() {
 
     /* ---------- Pengumuman (blast) ---------- */
     'blast.list': { roles: ['SUPERADMIN', 'HRD'], fn: function (ctx) {
-      var lingkup = cakupan_(ctx.me);
+      var lingkup = cakupan_(ctx.me), peta = hpAktif_() ? petaHp_() : {};
       return { daftar: DB.all('BlastWA').sort(function (a, b) { return a.tanggal < b.tanggal ? 1 : -1; }).slice(0, 50).map(function (b) {
           return { id: b.id, judul: b.judul, pesan: b.pesan, sasaran: parseJson_(b.sasaran, {}), kanal: b.kanal, total: num_(b.total), terkirim: num_(b.terkirim), gagal: num_(b.gagal), ukuran_batch: num_(b.ukuran_batch), jeda: num_(b.jeda_detik), status: b.status, oleh: namaRef_('Karyawan', b.dibuat_oleh), tanggal: b.tanggal, selesai: b.selesai };
         }),
-        kanal: { wa: waAktif_(), email: emailAktif_() },
-        penerima: DB.all('Karyawan').filter(function (k) { return k.status === 'aktif' && lingkup(k) && !lewatiNotif_(k); }).map(function (k) { return { id_departemen: k.id_departemen, id_cabang: k.id_cabang, role: k.role, hp: hpValid_(k.no_hp) ? 1 : 0, email: emailValid_(k.email) ? 1 : 0, optout: num_(k.optout_pengumuman) === 1 ? 1 : 0, wa: k.status_wa }; }) };
+        kanal: { wa: waAktif_(), email: emailAktif_(), hp: hpAktif_() },
+        penerima: DB.all('Karyawan').filter(function (k) { return k.status === 'aktif' && lingkup(k) && (!lewatiNotif_(k) || peta[k.id]); }).map(function (k) { if (lewatiNotif_(k)) return { id_departemen: k.id_departemen, id_cabang: k.id_cabang, role: k.role, optout: num_(k.optout_pengumuman) === 1 ? 1 : 0, layar: 1 }; return { layar: peta[k.id] ? 1 : 0, id_departemen: k.id_departemen, id_cabang: k.id_cabang, role: k.role, hp: hpValid_(k.no_hp) ? 1 : 0, email: emailValid_(k.email) ? 1 : 0, optout: num_(k.optout_pengumuman) === 1 ? 1 : 0, wa: k.status_wa }; }) };
     } },
     'blast.buat': { tulis: true, roles: ['SUPERADMIN', 'HRD'], fn: function (ctx, p) {
-      var judul = teks_(p.judul, 120), pesan = teks_(p.pesan, 2000), kanal = p.kanal === 'EMAIL' ? 'EMAIL' : 'WA', f = {};
+      var judul = teks_(p.judul, 120), pesan = teks_(p.pesan, 2000), kanal = ['EMAIL', 'HP'].indexOf(p.kanal) > -1 ? p.kanal : 'WA', f = {};
       if (!judul) f.judul = 'Wajib diisi.'; if (pesan.length < 5) f.pesan = 'Minimal 5 karakter.';
       if (Object.keys(f).length) throw galat_('VALIDATION', 'Periksa isian pengumuman.', f);
-      wajib_(kanal === 'WA' ? waAktif_() : emailAktif_(), 'Kanal ' + (kanal === 'WA' ? 'WhatsApp' : 'email') + ' belum aktif. Aktifkan di Pengaturan → Notifikasi.');
+      wajib_(kanal === 'HP' ? hpAktif_() : kanal === 'WA' ? waAktif_() : emailAktif_(), 'Kanal ' + { WA: 'WhatsApp', EMAIL: 'email', HP: 'notifikasi HP' }[kanal] + ' belum aktif. Aktifkan di Pengaturan → Notifikasi.');
       var s = p.sasaran || {}, lingkup = cakupan_(ctx.me), ukuran = [10, 20, 50].indexOf(num_(p.ukuran_batch)) > -1 ? num_(p.ukuran_batch) : 20, jeda = Math.max(3, Math.min(8, num_(p.jeda_detik, 5)));
-      var penerima = DB.all('Karyawan').filter(function (k) {
-        return k.status === 'aktif' && lingkup(k) && !lewatiNotif_(k) && num_(k.optout_pengumuman) !== 1 && (!s.id_departemen || k.id_departemen === s.id_departemen) && (!s.id_cabang || k.id_cabang === s.id_cabang) &&
-          (!s.role || k.role === s.role) && (kanal === 'WA' ? hpValid_(k.no_hp) && k.status_wa !== 'Tidak Terdaftar' : emailValid_(k.email));
+      var peta = kanal === 'HP' ? petaHp_() : {}, penerima = DB.all('Karyawan').filter(function (k) {
+        return k.status === 'aktif' && lingkup(k) && (kanal === 'HP' || !lewatiNotif_(k)) && num_(k.optout_pengumuman) !== 1 && (!s.id_departemen || k.id_departemen === s.id_departemen) && (!s.id_cabang || k.id_cabang === s.id_cabang) &&
+          (!s.role || k.role === s.role) && (kanal === 'HP' ? !!peta[k.id] : kanal === 'WA' ? hpValid_(k.no_hp) && k.status_wa !== 'Tidak Terdaftar' : emailValid_(k.email));
       });
-      wajib_(penerima.length, 'Tidak ada penerima yang cocok dengan sasaran ini.');
+      wajib_(penerima.length, kanal === 'HP' ? 'Belum ada karyawan di sasaran ini yang menyalakan notifikasi HP.' : 'Tidak ada penerima yang cocok dengan sasaran ini.');
       var b = { judul: judul, pesan: pesan, sasaran: JSON.stringify(s), kanal: kanal, total: penerima.length, terkirim: 0, gagal: 0, ukuran_batch: ukuran, jeda_detik: jeda, status: 'Berjalan', dibuat_oleh: ctx.me.id, tanggal: waktu_(), selesai: '' };
       DB.insert('BlastWA', [b]);
       var dasar = { institusi: setting_('NAMA_PERUSAHAAN'), link: setting_('APP_URL'), judul: judul };
       DB.append('AntrianNotif', penerima.map(function (k) {
         var v = Object.assign({}, dasar, { nama: k.nama }), isi = isiTemplate_(pesan, v);
-        return barisAntrian_(kanal, kanal === 'WA' ? hp62_(k.no_hp) : k.email, k.nama, judul, isi, 'PENGUMUMAN', k.id, b.id);
+        return barisAntrian_(kanal, kanal === 'HP' ? k.id : kanal === 'WA' ? hp62_(k.no_hp) : k.email, k.nama, judul, isi, 'PENGUMUMAN', k.id, b.id);
       }));
       setProp_('ANTRIAN_ADA', '1');
       audit_(ctx, 'blast.buat', 'BlastWA', b.id, null, { judul: judul, total: penerima.length, kanal: kanal });
-      return { id: b.id, total: penerima.length, estimasiMenit: Math.ceil(penerima.length / ukuran) };
+      return { id: b.id, total: penerima.length, estimasiMenit: Math.ceil(penerima.length / (kanal === 'HP' ? 100 : ukuran)) };
     } },
     'blast.hentikan': { tulis: true, roles: ['SUPERADMIN', 'HRD'], fn: function (ctx, p) {
       var b = DB.get('BlastWA', p.id); wajib_(b && b.status === 'Berjalan', 'Pengumuman tidak sedang berjalan.');
@@ -3827,7 +3848,7 @@ function pastikanSkema_() {
     log = log.concat(skemaUpgrade_(ss));
     CacheService.getScriptCache().remove('vers'); _VERS = null; _DB = {}; _SH = {}; Object.keys(TAB_LOG).forEach(function (t) { CacheService.getScriptCache().remove('head_' + t); });
     Object.keys(PENGATURAN_DEFAULT).forEach(function (k) { if (!DB.get('Pengaturan', k)) DB.insert('Pengaturan', [{ id: k, nilai: PENGATURAN_DEFAULT[k][0], keterangan: PENGATURAN_DEFAULT[k][1] }]); });
-    siapkanSaldo_();
+    siapkanSaldo_(); siapkanKunciHp_();
     setProp_('SKEMA_VERSI', SKEMA_VERSI); audit_(null, 'sistem.naikVersi', '', '', null, { versi: APP_VERSION, perubahan: log });
     flush_(); console.log('Skema diperbarui: ' + log.join('; '));
     return true;
@@ -3886,7 +3907,7 @@ function aksiMigrasi_() {
  *  Jalankan setupAppEnvironment() SEKALI dari editor (aman diulang).
  * ============================================================
  */
-/* Pastikan ke-16 berkas .gs lain sudah ditempel dan disimpan, SEBELUM membuat apa pun di Drive.
+/* Pastikan ke-17 berkas .gs lain sudah ditempel dan disimpan, SEBELUM membuat apa pun di Drive.
    Setiap berkas diperiksa lewat nama yang ada di bagian akhir isinya, jadi isi yang terpotong juga ketahuan. */
 function cekBerkas_() {
   // typeof aman untuk nama yang belum pernah dideklarasikan (tidak melempar ReferenceError)
@@ -3896,7 +3917,7 @@ function cekBerkas_() {
     '04_Kode': typeof hangatkan_ === 'function', '05_Auth': typeof aksiAuth_ === 'function', '06_Absensi': typeof aksiAbsensi_ === 'function',
     '07_Wajah': typeof aksiWajah_ === 'function', '08_Pengajuan': typeof selesaiHari_ === 'function', '09_Admin': typeof aksiAdmin_ === 'function',
     '10_Laporan': typeof aksiLaporan_ === 'function', '11_ScanQR': typeof aksiScan_ === 'function', '12_Notifikasi': typeof aksiNotifikasi_ === 'function',
-    '13_Migrasi': typeof aksiMigrasi_ === 'function', '16_Operasional': typeof isiContohOperasional === 'function'
+    '13_Migrasi': typeof aksiMigrasi_ === 'function', '16_Operasional': typeof isiContohOperasional === 'function', '17_NotifikasiHP': typeof aksiNotifHp_ === 'function'
   };
   var kurang = Object.keys(ada).filter(function (k) { return !ada[k]; }).map(function (k) { return k + '.gs'; });
   if (kurang.length) throw new Error('Berkas belum lengkap: ' + kurang.join(', ') + '. Buka berkas itu di Apps Script, klik area kode, tekan Ctrl+A lalu Ctrl+V dengan isi dari tombol "Salin isi" di panduan, tekan Ctrl+S, lalu jalankan setupAppEnvironment lagi. Belum ada yang dibuat di Drive.');
@@ -3937,6 +3958,7 @@ function setupAppEnvironment() {
   // 3) Rahasia Kelas A (dibangkitkan sekali, tidak ditimpa)
   if (!prop_('SESSION_SECRET')) { setProp_('SESSION_SECRET', acak_(64)); log.push('SESSION_SECRET dibuat.'); }
   if (!prop_('ENC_KEY')) { setProp_('ENC_KEY', acak_(64)); log.push('ENC_KEY (enkripsi biometrik) dibuat.'); }
+  if (siapkanKunciHp_()) log.push('Kunci notifikasi HP dibuat.');
   flushProp_();
   // 4) Pengaturan & data awal (hanya bila kosong)
   var akun = null;
@@ -5358,11 +5380,324 @@ function lokasiContoh_() {
     '<rect x="116" y="182" width="92" height="62" fill="#A9C7DC"/><rect x="230" y="176" width="58" height="92" fill="#5F7F98"/><rect x="306" y="182" width="62" height="62" fill="#A9C7DC"/><circle cx="279" cy="224" r="3" fill="#F3EBDD"/><text x="240" y="126" font-size="20" font-weight="700" text-anchor="middle" fill="#5A3A25">TOKO CONTOH</text><text x="240" y="330" font-size="15" text-anchor="middle" fill="#FFFFFF">Foto contoh untuk uji coba aplikasi</text></svg>';
 }
 
-  function __reset() { _DB = {}; _PEND = {}; _APP = {}; _NQ = 0; _PROP = null; _PROP_UBAH = {}; _PROP_HAPUS = {}; _VERS = null; _SS = null; _SH = {}; }
+/* ===== backend/17_NotifikasiHP.gs ===== */
+/**
+ * ============================================================
+ *  NOTIFIKASI LANGSUNG KE HP (Web Push standar, tanpa Firebase)
+ *  - Karyawan menyalakannya sendiri di HP masing-masing. Peramban lalu memberi alamat kirim (endpoint) milik
+ *    Google, Apple, atau Mozilla. Alamat itu disimpan di tab LanggananHP, satu baris per HP.
+ *  - Isi pesan dienkripsi untuk HP penerima (RFC 8291, aes128gcm) dan pengirimnya ditandatangani (RFC 8292, VAPID).
+ *    Google, Apple, dan Mozilla hanya meneruskan, tidak bisa membaca isinya.
+ *  - Kuncinya dibuat sekali oleh server ini. Kunci privat hanya di Script Properties (VAPID_PRIVAT).
+ *  - Antreannya sama dengan WA dan email (kanal HP di tab AntrianNotif), lihat 12_Notifikasi.gs.
+ *  - Periksa dari editor: jalankan cekNotifikasiHP.
+ * ============================================================
+ */
+var HP_MAKS = 5;                                                   // HP per karyawan; yang paling lama tidak dipakai dilepas
+/* hanya layanan pesan peramban yang dikenal: server tidak boleh bisa disuruh membuka alamat lain */
+var HP_LAYANAN = /^https:\/\/(fcm\.googleapis\.com|[a-z0-9.-]+\.push\.apple\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.notify\.windows\.com)\/[\w\-.~:\/?=&%+]{10,900}$/;
+var HP_TUJUAN = { PENGAJUAN_BARU: 'persetujuan', PENGAJUAN_DIPUTUS: 'pengajuan', ABSEN_DITANDAI: 'kecurigaan', PERANGKAT_BARU: 'perangkat', WAJAH_ULANG: 'perangkat', PENGINGAT_ABSEN: 'absen', PENGINGAT_PULANG: 'absen',
+  VERIFIKASI_ULANG: 'absen', KONTRAK_BERAKHIR: 'karyawan', SLIP_TERBIT: 'slip', GAJI_DIAJUKAN: 'penggajian', GAJI_DIKEMBALIKAN: 'penggajian' };
+
+function hpAktif_() { return settingYa_('NOTIF_HP_AKTIF') && !!prop_('VAPID_PUBLIK'); }
+/** dipakai pemicu pengingat: selama belum ada HP yang terdaftar, kanal ini dianggap belum ada (pengingat hari itu tidak ditandai selesai sebelum ada yang bisa menerimanya) */
+function hpDipakai_() { return hpAktif_() && DB.all('LanggananHP').some(function (r) { return r.status === 'aktif'; }); }
+/** satu langganan masih berlaku bila akunnya aktif dan sesinya belum dicabut (ganti sandi, keluar dari semua perangkat, dinonaktifkan) */
+function langgananSah_(r, k) { return r.status === 'aktif' && !!r.endpoint && !!k && k.status === 'aktif' && !k.deleted_at && num_(r.sesi_ver, 0) === num_(k.sesi_ver, 0); }
+/** idKaryawan → [langganan yang masih berlaku] */
+function petaHp_() {
+  var kar = petaId_(DB.all('Karyawan')), m = {};
+  DB.all('LanggananHP').forEach(function (r) { if (langgananSah_(r, kar[r.id_karyawan])) (m[r.id_karyawan] = m[r.id_karyawan] || []).push(r); });
+  return m;
+}
+/** untuk auth.boot: kunci publik dan ekor alamat HP milik akun ini, supaya aplikasi tahu apakah HP yang sedang dipakai masih terdaftar */
+function bootHp_(k) {
+  if (!hpAktif_()) return null;
+  return { kunci: prop_('VAPID_PUBLIK'), daftar: DB.all('LanggananHP').filter(function (r) { return r.id_karyawan === k.id && langgananSah_(r, k); }).map(function (r) { return String(r.endpoint).slice(-24); }) };
+}
+/** kunci dibuat sekali. Bila diganti, semua HP harus menyalakan notifikasi lagi, jadi tidak pernah ditimpa. */
+function siapkanKunciHp_() {
+  if (prop_('VAPID_PUBLIK') && prop_('VAPID_PRIVAT')) return false;
+  var k = pasanganKunci_();
+  setProp_('VAPID_PRIVAT', b64url_(k.d)); setProp_('VAPID_PUBLIK', b64url_(k.publik));
+  return true;
+}
+
+/* ---------- Isi pesan ---------- */
+/** halaman yang dibuka saat notifikasi diketuk */
+function tujuanHp_(event, ref) {
+  if (/^PENGAJUAN_/.test(event) && ref && DB.get('Klaim', ref)) return event === 'PENGAJUAN_BARU' ? 'klaim-tim' : 'klaim';     // klaim biaya memakai kejadian yang sama dengan pengajuan
+  return (HP_TUJUAN[event] || 'beranda') + (/^GAJI_/.test(event) && /^\d{4}-\d{2}$/.test(ref) ? '?periode=' + ref : '');
+}
+function rapikanHp_(s, maks) { s = String(s || '').replace(/\*/g, '').replace(/\s+/g, ' ').trim(); return s.length > maks ? s.slice(0, maks - 1).replace(/\s\S*$/, '') + '…' : s; }
+function isiHp_(o) {                                               // o: {event, judul, pesan, ref}
+  return { j: rapikanHp_(o.judul, 90) || APP_NAMA, i: rapikanHp_(o.pesan, 260), u: '#/' + tujuanHp_(o.event, o.ref), t: (o.event + '-' + (/^PENGINGAT/.test(o.event) ? '' : o.ref || '')).slice(0, 60) };
+}
+/** pengingat yang datang terlambat berjam-jam menyesatkan, jadi umurnya pendek; yang lain ditunggu sampai 3 hari bila HP mati */
+function umurHp_(event) { return /^PENGINGAT/.test(event) ? 7200 : 259200; }
+
+/* ---------- Pengiriman ---------- */
+/** daftar: [{endpoint, p256dh, auth, isi, umur, topik}] → [{ok, mati, kode, respon}] dengan urutan yang sama */
+function kirimHp_(daftar) {
+  if (!daftar.length) return [];
+  var minta = daftar.map(function (x) {
+    try { return { url: x.endpoint, method: 'post', muteHttpExceptions: true, followRedirects: false, contentType: 'application/octet-stream',
+      headers: kepalaHp_(x, true), payload: enkripsiHp_(x.p256dh, x.auth, JSON.stringify(x.isi)) }; } catch (e) { return { galat: e.message }; }
+  });
+  var siap = minta.filter(function (m) { return !m.galat; }), balas = null, ke = 0;
+  try { balas = siap.length ? UrlFetchApp.fetchAll(siap) : []; } catch (e) { balas = null; }                      // satu alamat bermasalah menggagalkan semuanya: ulangi satu per satu
+  return minta.map(function (m, i) {
+    if (m.galat) return { ok: false, mati: true, kode: 0, respon: 'Kunci HP rusak' };                            // langganan ini tidak akan pernah bisa dikirimi
+    if (balas) return artiBalasan_(balas[ke++]);
+    var url = m.url, o = Object.assign({}, m); delete o.url;
+    try { return artiBalasan_(UrlFetchApp.fetch(url, o)); } catch (e) {
+      if (!/header|attribute|encoding/i.test(e.message)) return { ok: false, kode: 0, respon: teks_(e.message, 150) };
+      // Google menolak kepala Content-Encoding: kirim tanpa isi, HP menampilkan pesan umum
+      try { return artiBalasan_(UrlFetchApp.fetch(url, { method: 'post', muteHttpExceptions: true, followRedirects: false, headers: kepalaHp_(daftar[i], false), payload: '' })); } catch (e2) { return { ok: false, kode: 0, respon: teks_(e2.message, 150) }; }
+    }
+  });
+}
+function kepalaHp_(x, berisi) {
+  var h = { TTL: String(x.umur || 86400), Urgency: 'high', Authorization: 'vapid t=' + jwtHp_(x.endpoint) + ', k=' + prop_('VAPID_PUBLIK') };
+  if (berisi) h['Content-Encoding'] = 'aes128gcm';
+  if (x.topik) h.Topic = String(x.topik).replace(/[^\w-]/g, '').slice(0, 32);                                     // pesan bertopik sama yang belum sampai diganti yang terbaru
+  return h;
+}
+function artiBalasan_(r) {
+  var kode = r.getResponseCode();
+  if (kode >= 200 && kode < 300) return { ok: true, kode: kode, respon: 'terkirim' };
+  if (kode === 404 || kode === 410) return { ok: false, mati: true, kode: kode, respon: 'Notifikasi di HP itu sudah dimatikan' };   // izin dicabut atau aplikasi dihapus
+  return { ok: false, kode: kode, respon: kode + ': ' + teks_(String(r.getContentText() || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' '), 140) };
+}
+/** proses baris antrean kanal HP. baris: [{id_karyawan, judul, pesan, event, ref}] → [{ok, akhir, respon}] */
+function kirimAntrianHp_(baris) {
+  var peta = petaHp_(), kirim = [], hasil = baris.map(function (b, i) {
+    var hp = peta[b.id_karyawan] || []; if (!hp.length) return { ok: false, batal: true, respon: 'Belum ada HP yang menyalakan notifikasi' };
+    hp.forEach(function (r) { kirim.push({ i: i, id: r.id, endpoint: r.endpoint, p256dh: r.p256dh, auth: r.auth, isi: isiHp_(b), umur: umurHp_(b.event), topik: /^PENGINGAT/.test(b.event) ? b.event : '' }); });
+    return { ok: false, n: 0, mati: 0, hp: hp.length, respon: '' };
+  });
+  if (!kirim.length) return hasil;
+  var balas = kirimHp_(kirim), lepas = {};
+  balas.forEach(function (r, n) {
+    var h = hasil[kirim[n].i]; if (r.ok) { h.ok = true; h.n++; return; }
+    if (r.mati) { h.mati++; lepas[kirim[n].id] = kirim[n].endpoint; } h.respon = h.respon || r.respon;
+  });
+  hasil.forEach(function (h) { if (h.ok) h.respon = h.n > 1 ? 'terkirim ke ' + h.n + ' HP' : 'terkirim'; else if (h.hp && h.mati === h.hp) h.akhir = true; });
+  if (Object.keys(lepas).length) kunci_(function () { Object.keys(lepas).forEach(function (id) { var r = DB.get('LanggananHP', id); if (r && r.endpoint === lepas[id]) lepasHp_(r); }); });
+  return hasil;
+}
+function lepasHp_(r) { DB.update('LanggananHP', r.id, { status: 'mati', endpoint: '', p256dh: '', auth: '' }); }
+
+/* ---------- Tanda pengirim (VAPID) ---------- */
+function jwtHp_(endpoint) {
+  var asal = String(endpoint).match(/^https:\/\/[^\/]+/)[0], pub = prop_('VAPID_PUBLIK'), kunci = 'vapid_' + sha256Hex_(asal + pub).slice(0, 24), c = CacheService.getScriptCache();
+  _JWT_HP = _JWT_HP || {}; if (_JWT_HP[kunci]) return _JWT_HP[kunci];
+  var t = c.get(kunci);
+  if (!t) {
+    var web = setting_('APP_URL'), sub = /^https:\/\/[\w.-]+\.[a-z]{2,}/i.test(web) ? web.match(/^https:\/\/[\w.-]+/)[0] : 'https://script.google.com';   // alamat aplikasi, bukan email pemilik
+    var isi = teksB64_(JSON.stringify({ typ: 'JWT', alg: 'ES256' })) + '.' + teksB64_(JSON.stringify({ aud: asal, exp: Math.floor(Date.now() / 1000) + 43200, sub: sub }));
+    t = isi + '.' + b64url_(tandaTangan_(dariB64_(prop_('VAPID_PRIVAT')), Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, isi)));
+    c.put(kunci, t, 21600);                                         // Apple meminta tanda ini tidak dibuat ulang lebih sering dari sejam sekali
+  }
+  return (_JWT_HP[kunci] = t);
+}
+var _JWT_HP = null;
+
+/* ---------- Bita ---------- */
+function takBertanda_(b) { return b.map(function (x) { return x & 0xff; }); }
+function b64url_(b) { return Utilities.base64EncodeWebSafe(b.map(keSigned_)).replace(/=+$/, ''); }
+function dariB64_(s) { s = String(s || '').replace(/=+$/, ''); while (s.length % 4) s += '='; return takBertanda_(Utilities.base64DecodeWebSafe(s)); }
+function teksB64_(s) { return b64url_(bitaTeks_(s)); }
+function bitaTeks_(s) { return takBertanda_(Utilities.newBlob(String(s)).getBytes()); }
+function hmacBita_(kunci, isi) { return takBertanda_(Utilities.computeHmacSha256Signature(isi.map(keSigned_), kunci.map(keSigned_))); }
+function acak32_() { return takBertanda_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid() + Math.random())); }
+
+/* ---------- Kurva P-256 (Apps Script tidak menyediakannya) ----------
+ * BigInt dipanggil sebagai fungsi, tanpa penulisan 1n, dan tetapannya baru dibuat saat dipakai. */
+var _EC = null;
+function ec_() {
+  if (_EC) return _EC;
+  var h = function (s) { return BigInt('0x' + s); };
+  return (_EC = { p: h('ffffffff00000001000000000000000000000000ffffffffffffffffffffffff'), n: h('ffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551'), b: h('5ac635d8aa3a93e7b3ebbd55769886bc651d06b0cc53b0f63bce3c3e27d2604b'),
+    g: [h('6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'), h('4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5')], n0: BigInt(0), n1: BigInt(1), n2: BigInt(2), n3: BigInt(3), n4: BigInt(4), n8: BigInt(8) });
+}
+function besar_(bita) { return BigInt('0x' + (bita.map(function (b) { return ('0' + (b & 0xff).toString(16)).slice(-2); }).join('') || '0')); }
+function bita32_(x) { var h = x.toString(16), out = []; while (h.length < 64) h = '0' + h; for (var i = 0; i < 64; i += 2) out.push(parseInt(h.substr(i, 2), 16)); return out; }
+function sisa_(a, m) { var r = a % m; return r < 0 ? r + m : r; }
+function balik_(a, m) {                                            // kebalikan perkalian (Euclid)
+  var E = ec_(), r0 = m, r1 = sisa_(a, m), t0 = E.n0, t1 = E.n1;
+  while (r1 > 0) { var q = r0 / r1, r = r0 - q * r1, t = t0 - q * t1; r0 = r1; r1 = r; t0 = t1; t1 = t; }
+  return sisa_(t0, m);
+}
+/* titik dalam koordinat Jacobi [x, y, z]; null = titik tak hingga */
+function ganda_(P) {
+  if (!P) return null; var E = ec_(), p = E.p, d = sisa_(P[2] * P[2], p), g = sisa_(P[1] * P[1], p), b = sisa_(P[0] * g, p), a = sisa_(E.n3 * (P[0] - d) * (P[0] + d), p);
+  var x = sisa_(a * a - E.n8 * b, p), z = sisa_((P[1] + P[2]) * (P[1] + P[2]) - g - d, p);
+  return [x, sisa_(a * (E.n4 * b - x) - E.n8 * g * g, p), z];
+}
+function tambahTitik_(P, Q) {
+  if (!P) return Q; if (!Q) return P;
+  var E = ec_(), p = E.p, z1 = sisa_(P[2] * P[2], p), z2 = sisa_(Q[2] * Q[2], p), u1 = sisa_(P[0] * z2, p), u2 = sisa_(Q[0] * z1, p), s1 = sisa_(P[1] * Q[2] * z2, p), s2 = sisa_(Q[1] * P[2] * z1, p), h = sisa_(u2 - u1, p), r = sisa_(s2 - s1, p);
+  if (h === E.n0) return r === E.n0 ? ganda_(P) : null;
+  var h2 = sisa_(h * h, p), h3 = sisa_(h * h2, p), v = sisa_(u1 * h2, p), x = sisa_(r * r - h3 - E.n2 * v, p);
+  return [x, sisa_(r * (v - x) - s1 * h3, p), sisa_(h * P[2] * Q[2], p)];
+}
+/** k × titik [x, y] → [x, y] */
+function kali_(k, T) {
+  var E = ec_(), P = [T[0], T[1], E.n1], tab = [null, P], R = null, h = k.toString(16);
+  for (var i = 2; i < 16; i++) tab.push(tambahTitik_(tab[i - 1], P));
+  for (i = 0; i < h.length; i++) { R = ganda_(ganda_(ganda_(ganda_(R)))); R = tambahTitik_(R, tab[parseInt(h.charAt(i), 16)]); }
+  if (!R) return null; var z = balik_(R[2], E.p), z2 = sisa_(z * z, E.p);
+  return [sisa_(R[0] * z2, E.p), sisa_(R[1] * z2 * z, E.p)];
+}
+function bitaTitik_(T) { return [4].concat(bita32_(T[0]), bita32_(T[1])); }
+/** 65 bita → titik, dan harus benar-benar ada di kurva */
+function titikDari_(b) {
+  var E = ec_(); if (b.length !== 65 || b[0] !== 4) return null;
+  var x = besar_(b.slice(1, 33)), y = besar_(b.slice(33)); if (x >= E.p || y >= E.p) return null;
+  return sisa_(y * y - x * x * x + E.n3 * x - E.b, E.p) === E.n0 ? [x, y] : null;
+}
+function pasanganKunci_() {
+  var E = ec_(), d; do { d = besar_(acak32_()); } while (d === E.n0 || d >= E.n);
+  return { d: bita32_(d), publik: bitaTitik_(kali_(d, E.g)) };
+}
+/** ECDSA P-256 dengan nonce tetap (RFC 6979): tidak bergantung pada mutu bilangan acak */
+function tandaTangan_(privat, sidik) {
+  var E = ec_(), d = besar_(privat), e = sisa_(besar_(sidik), E.n), x = bita32_(d), h1 = bita32_(e), V = [], K = [];
+  for (var i = 0; i < 32; i++) { V.push(1); K.push(0); }
+  K = hmacBita_(K, V.concat([0], x, h1)); V = hmacBita_(K, V); K = hmacBita_(K, V.concat([1], x, h1)); V = hmacBita_(K, V);
+  for (;;) {
+    V = hmacBita_(K, V); var k = besar_(V);
+    if (k > 0 && k < E.n) {
+      var r = sisa_(kali_(k, E.g)[0], E.n), s = sisa_(balik_(k, E.n) * (e + r * d), E.n);
+      if (r !== E.n0 && s !== E.n0) return bita32_(r).concat(bita32_(s));
+    }
+    K = hmacBita_(K, V.concat([0])); V = hmacBita_(K, V);
+  }
+}
+
+/* ---------- AES-128-GCM ---------- */
+var _SBOX = null;
+function sbox_() {
+  if (_SBOX) return _SBOX; var s = [], p = 1, q = 1; s[0] = 0x63;
+  do {
+    p = p ^ ((p << 1) & 0xff) ^ (p & 0x80 ? 0x1b : 0);
+    q ^= q << 1; q ^= q << 2; q ^= q << 4; q &= 0xff; if (q & 0x80) q ^= 0x09;
+    s[p] = (q ^ (q << 1 | q >> 7) ^ (q << 2 | q >> 6) ^ (q << 3 | q >> 5) ^ (q << 4 | q >> 4) ^ 0x63) & 0xff;
+  } while (p !== 1);
+  return (_SBOX = s);
+}
+function kunciAes_(k) {
+  var S = sbox_(), w = k.slice(), r = 1;
+  for (var i = 16; i < 176; i += 4) {
+    var t = w.slice(i - 4, i); if (i % 16 === 0) { t = [S[t[1]] ^ r, S[t[2]], S[t[3]], S[t[0]]]; r = (r << 1) ^ (r & 0x80 ? 0x11b : 0); }
+    for (var j = 0; j < 4; j++) w.push(w[i - 16 + j] ^ t[j]);
+  }
+  return w;
+}
+function blokAes_(w, b) {
+  var S = sbox_(), s = b.map(function (x, i) { return x ^ w[i]; });
+  for (var r = 1; r < 11; r++) {
+    var t = []; for (var i = 0; i < 16; i++) t.push(S[s[(i + 4 * (i % 4)) % 16]]);
+    if (r < 10) for (i = 0; i < 16; i += 4) {
+      var a = t.slice(i, i + 4), semua = a[0] ^ a[1] ^ a[2] ^ a[3];
+      for (var j = 0; j < 4; j++) { var d = a[j] ^ a[(j + 1) % 4]; t[i + j] = a[j] ^ semua ^ (((d << 1) ^ (d & 0x80 ? 0x1b : 0)) & 0xff); }
+    }
+    s = t.map(function (x, i) { return x ^ w[r * 16 + i]; });
+  }
+  return s;
+}
+function kata_(b, i) { return ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0; }
+function kaliGcm_(X, H) {
+  var z0 = 0, z1 = 0, z2 = 0, z3 = 0, a = H[0], b = H[1], c = H[2], d = H[3];
+  for (var i = 0; i < 128; i++) {
+    if (X[i >> 5] >>> (31 - (i & 31)) & 1) { z0 ^= a; z1 ^= b; z2 ^= c; z3 ^= d; }
+    var sisa = d & 1; d = (d >>> 1) | (c << 31); c = (c >>> 1) | (b << 31); b = (b >>> 1) | (a << 31); a = a >>> 1; if (sisa) a ^= 0xe1000000;
+  }
+  return [z0 >>> 0, z1 >>> 0, z2 >>> 0, z3 >>> 0];
+}
+/** AES-128-GCM tanpa data tambahan → sandi + tanda 16 bita */
+function aesGcm_(kunci, iv, isi) {
+  var w = kunciAes_(kunci), nol = []; while (nol.length < 16) nol.push(0);
+  var h = blokAes_(w, nol), H = [kata_(h, 0), kata_(h, 4), kata_(h, 8), kata_(h, 12)], out = [], X = [0, 0, 0, 0];
+  var blok = function (n) { return blokAes_(w, iv.concat([(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255])); };
+  var campur = function (b) { X = kaliGcm_([X[0] ^ kata_(b, 0), X[1] ^ kata_(b, 4), X[2] ^ kata_(b, 8), X[3] ^ kata_(b, 12)], H); };
+  for (var i = 0; i < isi.length; i += 16) { var ks = blok(2 + i / 16), c = isi.slice(i, i + 16).map(function (x, j) { return x ^ ks[j]; }); out = out.concat(c); campur(c.concat(nol).slice(0, 16)); }
+  var n = out.length * 8; campur(nol.slice(0, 12).concat([(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]));
+  var t = blok(1); X.forEach(function (x, i) { t[i * 4] ^= x >>> 24; t[i * 4 + 1] ^= (x >>> 16) & 255; t[i * 4 + 2] ^= (x >>> 8) & 255; t[i * 4 + 3] ^= x & 255; });
+  return out.concat(t);
+}
+
+/* ---------- Isi terenkripsi untuk satu HP (RFC 8291) ---------- */
+function enkripsiHp_(p256dh, auth, teks, tetap) {                  // tetap: kunci & garam tertentu, hanya untuk pemeriksaan
+  var ua = dariB64_(p256dh), rahasia = dariB64_(auth), T = titikDari_(ua); if (!T || rahasia.length !== 16) throw new Error('Kunci HP tidak sah');
+  var as = tetap ? tetap.kunci : pasanganKunci_(), garam = tetap ? tetap.garam : acak32_().slice(0, 16);
+  var bersama = bita32_(kali_(besar_(as.d), T)[0]);
+  var ikm = hmacBita_(hmacBita_(rahasia, bersama), bitaTeks_('WebPush: info').concat([0], ua, as.publik, [1])), prk = hmacBita_(garam, ikm);
+  var kunci = hmacBita_(prk, bitaTeks_('Content-Encoding: aes128gcm').concat([0, 1])).slice(0, 16), iv = hmacBita_(prk, bitaTeks_('Content-Encoding: nonce').concat([0, 1])).slice(0, 12);
+  return garam.concat([0, 0, 16, 0, 65], as.publik, aesGcm_(kunci, iv, bitaTeks_(teks).concat([2]))).map(keSigned_);
+}
+
+/* ---------- Pemeriksaan dari editor ---------- */
+/** Jalankan dari editor Apps Script. Menghitung contoh resmi RFC 8291, lalu mengetuk layanan Google dengan alamat palsu: tidak ada pesan yang sampai ke siapa pun. */
+function cekNotifikasiHP() {
+  var as = { d: dariB64_('yfWPiYE-n46HLnH0KqZOF1fJJU3MYrct3AELtAQ-oRw'), publik: dariB64_('BP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A8') };
+  var harap = 'DGv6ra1nlYgDCS1FRnbzlwAAEABBBP4z9KsN6nGRTbVYI_c7VJSPQTBtkgcy27mlmlMoZIIgDll6e3vCYLocInmYWAmS6TlzAC8wEqKK6PBru3jl7A_yl95bQpu6cVPTpK4Mqgkf1CXztLVBSt2Ks3oZwbuwXPXLWyouBWLVWGNWQexSgSxsj_Qulcy4a-fN';
+  var jadi = b64url_(enkripsiHp_('BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', 'BTBZMqHH6r4Tts7J_aSIgg', 'When I grow up, I want to be a watermelon', { kunci: as, garam: dariB64_('DGv6ra1nlYgDCS1FRnbzlw') }));
+  if (jadi !== harap) { Logger.log('❌ Hitungan enkripsi tidak cocok. Tempel ulang isi berkas 17_NotifikasiHP, lalu jalankan lagi.'); return false; }
+  if (siapkanKunciHp_()) flushProp_();
+  var r = null; try { r = UrlFetchApp.fetch('https://fcm.googleapis.com/fcm/send/uji-alamat-palsu', { method: 'post', muteHttpExceptions: true, contentType: 'application/octet-stream', headers: kepalaHp_({ endpoint: 'https://fcm.googleapis.com/fcm/send/uji', umur: 60 }, true), payload: dariB64_(harap).map(keSigned_) }); } catch (e) { Logger.log('❌ Google menolak permintaannya sebelum dikirim: ' + e.message + '. Salin pesan ini ke pembuat aplikasi.'); return false; }
+  var kode = r.getResponseCode(), ok = kode === 404 || kode === 410;                // alamatnya memang palsu: 404/410 = tanda pengirimnya diterima. 401/403 = ditolak
+  Logger.log(ok ? '✅ SERVER SIAP MENGIRIM NOTIFIKASI KE HP. Langkah berikut: buka aplikasi di HP, menu Profil, lalu nyalakan notifikasi.' : '⚠️ Layanan Google menjawab ' + kode + ': ' + teks_(r.getContentText(), 200));
+  return ok;
+}
+
+/* ---------- Aksi ---------- */
+function aksiNotifHp_() {
+  return {
+    /** HP yang sedang dipakai minta dikirimi. Dipanggil juga diam-diam bila peramban mengganti alamatnya. */
+    'hp.daftar': { tulis: true, fn: function (ctx, p) {
+      wajib_(hpAktif_(), 'Notifikasi ke HP sedang dimatikan oleh admin.');
+      var alamat = String(p.endpoint || ''), kunciHp = String(p.p256dh || ''), auth = String(p.auth || ''), alat = teks_(p.perangkat, 80), k = DB.get('Karyawan', ctx.me.id);
+      wajib_(HP_LAYANAN.test(alamat), 'Peramban ini memakai layanan notifikasi yang belum didukung. Coba lewat Chrome.');
+      wajib_(alat && dariB64_(auth).length === 16 && titikDari_(dariB64_(kunciHp)), 'Data notifikasi dari HP tidak lengkap. Tutup aplikasi, buka lagi, lalu ulangi.');
+      var semua = DB.all('LanggananHP'), isi = { id_karyawan: k.id, id_perangkat: alat, nama_hp: teks_(p.nama, 60), endpoint: alamat, p256dh: kunciHp, auth: auth, sesi_ver: num_(k.sesi_ver, 0), status: 'aktif' };
+      var baris = semua.filter(function (r) { return r.endpoint === alamat; })[0] || semua.filter(function (r) { return r.id_perangkat === alat; })[0];   // satu baris per HP: HP yang berganti pemakai ikut pindah
+      if (baris) DB.update('LanggananHP', baris.id, isi); else { baris = Object.assign({}, isi); DB.insert('LanggananHP', [baris]); }
+      semua.filter(function (r) { return r.id !== baris.id && (r.endpoint === alamat || r.id_perangkat === alat) && r.status === 'aktif'; }).forEach(lepasHp_);
+      semua.filter(function (r) { return r.id !== baris.id && r.id_karyawan === k.id && r.status === 'aktif'; }).sort(function (a, b) { return a.updated_at < b.updated_at ? 1 : -1; }).slice(HP_MAKS - 1).forEach(lepasHp_);
+      if (!p.diam) audit_(ctx, 'hp.daftar', 'LanggananHP', baris.id, null, { hp: isi.nama_hp });
+      return { ok: true, ekor: alamat.slice(-24) };
+    } },
+    /** siapa pun yang masuk di HP itu boleh melepasnya: hanya HP itu sendiri yang tahu alamat kirimnya */
+    'hp.cabut': { tulis: true, saatGantiSandi: true, fn: function (ctx, p) {
+      var n = 0, alamat = String(p.endpoint || ''), alat = String(p.perangkat || '');
+      DB.all('LanggananHP').forEach(function (r) { if (r.status === 'aktif' && ((alamat && r.endpoint === alamat) || (alat && r.id_perangkat === alat && r.id_karyawan === ctx.me.id))) { lepasHp_(r); n++; } });
+      return { ok: true, dilepas: n };
+    } },
+    'hp.uji': { tulis: true, lockSendiri: true, fn: function (ctx, p) {
+      wajib_(hpAktif_(), 'Notifikasi ke HP sedang dimatikan oleh admin.');
+      var alamat = String(p.endpoint || ''), r = DB.find('LanggananHP', function (x) { return x.endpoint === alamat && x.id_karyawan === ctx.me.id && x.status === 'aktif'; });
+      if (!r) throw galat_('HP_LEPAS', 'HP ini belum terdaftar. Matikan lalu nyalakan lagi notifikasinya.');
+      var c = CacheService.getScriptCache(); if (c.get('hu_' + ctx.me.id)) throw galat_('JEDA', 'Tunggu sebentar sebelum mengirim uji lagi.'); c.put('hu_' + ctx.me.id, '1', 10);
+      var h = kirimHp_([{ endpoint: r.endpoint, p256dh: r.p256dh, auth: r.auth, umur: 300, isi: { j: 'Notifikasi sudah menyala', i: 'Pengingat absen dan kabar pengajuan akan muncul di sini, ' + String(ctx.me.nama).split(' ')[0] + '.', u: '#/beranda', t: 'uji' } }])[0];
+      if (h.mati) { kunci_(function () { lepasHp_(r); }); c.remove('hu_' + ctx.me.id); throw galat_('HP_LEPAS', 'HP ini perlu didaftarkan lagi. Matikan lalu nyalakan lagi notifikasinya.'); }
+      if (!h.ok) throw galat_('NOTIF_GAGAL', 'Notifikasi belum bisa dikirim. Jawaban layanan: ' + h.respon);
+      return { ok: true, pesan: 'Dikirim. Notifikasi biasanya muncul dalam beberapa detik.' };
+    } }
+  };
+}
+
+  function __reset() { _JWT_HP = null; _DB = {}; _PEND = {}; _APP = {}; _NQ = 0; _PROP = null; _PROP_UBAH = {}; _PROP_HAPUS = {}; _VERS = null; _SS = null; _SH = {}; }
   function siap() {
     if (!G._state.props.SPREADSHEET_ID) { G._state.props.DEMO_MODE = '1'; __reset(); setupAppEnvironment(); __reset(); isiDataContoh(); __reset(); simpan(G._state); }
     if (G._state.props.OPS_CONTOH !== '1') { __reset(); pastikanSkema_(); __reset(); isiContohOperasional(); G._state.props.OPS_CONTOH = '1'; __reset(); simpan(G._state); }   // demo lama: tambah kunjungan, klaim, dan gaji
     if (G._state.props.FOTO_CONTOH !== '1') { __reset(); isiFotoContoh(); G._state.props.FOTO_CONTOH = '1'; __reset(); simpan(G._state); }   // demo lama ikut dilengkapi
+    if (G._state.props.HP_CONTOH !== '1') {   // dua dari tiga karyawan dianggap sudah menyalakan notifikasi HP. Hanya di sini, tidak pernah di server sungguhan
+      __reset(); pastikanSkema_(); __reset();
+      kunci_(function () { var kunciHp = b64url_(pasanganKunci_().publik), auth = b64url_(acak32_().slice(0, 16)); DB.insert('LanggananHP', DB.all('Karyawan').filter(function (k, i) { return k.status === 'aktif' && i % 3; }).map(function (k) { return { id_karyawan: k.id, id_perangkat: 'contoh-' + k.nik, nama_hp: 'HP contoh', endpoint: 'https://fcm.googleapis.com/fcm/send/contoh-' + k.id, p256dh: kunciHp, auth: auth, sesi_ver: num_(k.sesi_ver, 0), status: 'aktif' }; })); });
+      G._state.props.HP_CONTOH = '1'; __reset(); simpan(G._state);
+    }
     return Promise.resolve();
   }
   function post(body) {

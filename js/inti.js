@@ -10,7 +10,7 @@ var ADA_SERVER = !!CFG.GAS_API_URL && !/^demo$/i.test(CFG.GAS_API_URL);
 /* TAB_DEMO: demo yang dibuka lewat tombol di halaman masuk. Hanya berlaku di tab itu (sessionStorage), server tidak dihubungi. */
 var TAB_DEMO = false; try { TAB_DEMO = ADA_SERVER && CFG.TOMBOL_DEMO !== false && sessionStorage.getItem('sa_demo') === '1'; } catch (e) { }
 var MODE_DEMO = !ADA_SERVER || TAB_DEMO;
-var VERSI_APP = '1.11.0';
+var VERSI_APP = '1.12.0';
 /* Penyimpanan data akun. Selama TAB_DEMO isinya dialihkan ke sessionStorage berawalan demo_, supaya token, antrean scan,
    dan nama perusahaan milik akun asli di perangkat ini tidak tertimpa data contoh. */
 var Gudang = {
@@ -459,7 +459,7 @@ var Sesi = {
   berakhir: function (pesan) { if (!this.token) return; if (TAB_DEMO) return Demo.keluar(); this.hapus(); Toast.peringatan(pesan || 'Sesi berakhir. Silakan masuk kembali.'); Router.ke('#/login'); },
   bootTersimpan: function () { try { return JSON.parse(sessionStorage.getItem('boot_' + this.uid) || 'null'); } catch (e) { return null; } },
   terapkanBoot: function (b, salinan) {   // salinan: dari simpanan, jadi jam server di dalamnya sudah lewat
-    this.boot = b; this.me = b.me; if (salinan) Jam.pulih(); else { Jam.setel(b.server.waktu); Luring.catat({ boot: b }); } Jam.zona = b.server.zona || 'Asia/Jakarta'; FotoContoh.dariBoot(b);
+    this.boot = b; this.me = b.me; if (salinan) Jam.pulih(); else { Jam.setel(b.server.waktu); Luring.catat({ boot: b }); NotifHP.selaras(); } Jam.zona = b.server.zona || 'Asia/Jakarta'; FotoContoh.dariBoot(b);
     try { sessionStorage.setItem('boot_' + this.uid, JSON.stringify(b)); Gudang.setItem('sa_admin', b.me.admin ? '1' : '0'); } catch (e) { }
     if (b.me.admin && !window.HalAdmin) muatSkrip('js/admin.js').catch(function () { });
     siapkanOperasional(b.menu);
@@ -482,7 +482,7 @@ var Sesi = {
       Sesi.terapkanBoot(boot.data); Data.simpanSesi(); return boot.data;
     });
   },
-  keluar: function () { if (TAB_DEMO) return Demo.keluar(); this.hapus(); Router.ke('#/login'); },
+  keluar: function () { if (TAB_DEMO) return Demo.keluar(); NotifHP.lepas(); this.hapus(); Router.ke('#/login'); },
   /** tanya dulu bila keluar sekarang merugikan: ada absen yang belum terkirim, atau tidak ada sinyal untuk masuk lagi */
   mintaKeluar: function (selalu) {
     if (TAB_DEMO) return Demo.keluar();
@@ -760,9 +760,9 @@ var Shell = {
     if (b.gaji) baris.push(['penggajian?periode=' + b.gaji_periode, 'wallet', 'Gaji ' + bulanIndo(b.gaji_periode) + (['OWNER', 'SUPERADMIN'].indexOf(Sesi.me.role) > -1 ? ' menunggu persetujuan Anda' : ' dikembalikan Owner') + (b.gaji > 1 ? ', dan ' + (b.gaji - 1) + ' bulan lain' : ''), 'u-kuning']);
     if (b.kecurigaan) baris.push(['kecurigaan', 'shield-alert', b.kecurigaan + ' absensi ditandai perlu ditinjau', 'u-oranye']);
     if (b.perangkat) baris.push(['perangkat', 'smartphone', b.perangkat + ' perangkat menunggu persetujuan', 'u-biru']);
-    Modal.buka({ judul: 'Notifikasi', kaki: false, isi: baris.length ? '<div class="daftar">' + baris.map(function (x) {
+    Modal.buka({ judul: 'Notifikasi', kaki: false, isi: (baris.length ? '<div class="daftar">' + baris.map(function (x) {
       return '<a href="#/' + x[0] + '" style="color:inherit"><span class="kpi" style="padding:0"><span class="ubin ' + x[3] + '">' + ikon(x[1]) + '</span></span><span class="isi"><b>' + esc(x[2]) + '</b><small>Ketuk untuk membuka</small></span>' + ikon('chevron-right', 'ik-k') + '</a>';
-    }).join('') + '</div>' : kosong('bell', 'Semua beres', 'Tidak ada tugas yang menunggu Anda.') });
+    }).join('') + '</div>' : kosong('bell', 'Semua beres', 'Tidak ada tugas yang menunggu Anda.')) + (NotifHP.bisaDitawarkan() ? '<a class="btn btn-garis btn-blok panel-kaki" href="#/profil?lihat=notif">' + ikon('bell-ring') + 'Nyalakan notifikasi di ' + NotifHP.alat() + ' ini</a>' : '') });
   }
 };
 window.addEventListener('online', function () { API.putus = false; Shell.statusJaringan(); Router.segarkanDiam(); });
@@ -771,16 +771,18 @@ window.addEventListener('offline', function () { Shell.statusJaringan(); });
 /* ---------- Polling adaptif (badge) ---------- */
 var Polling = {
   lencana: function (b) { if (b && Sesi.boot && hashData(b) !== hashData(Sesi.boot.badge)) { Sesi.boot.badge = b; Shell.gambarMenu(); } },
+  /** angka di menu dan isi halaman yang sedang terbuka. semua: ada kabar baru, jadi halaman yang tidak dipantau berkala ikut disegarkan */
+  tarik: function (semua) {
+    if (!Sesi.token || !Sesi.me || document.visibilityState !== 'visible' || navigator.onLine === false) return;
+    if (Sesi.me.admin) API.panggil('badge.data', {}, { diam: true }).then(this.lencana).catch(function () { });
+    var d = Halaman[Router.kini]; if (d && d.muat && !d.penuh && (d.polling || semua)) Data.segarkan(d.muat(Router.q).concat(d.susulan ? d.susulan(Router.q) : []));
+  },
   aktif: Date.now(), mulai: function () {
     var self = this;['click', 'keydown', 'touchstart', 'scroll'].forEach(function (ev) { window.addEventListener(ev, function () { self.aktif = Date.now(); }, { passive: true }); });
     var tik = function () {
       var jeda = Date.now() - self.aktif > 120000 ? 180000 : 60000;
       self.t = setTimeout(function () {
-        if (Sesi.token && Sesi.me && document.visibilityState === 'visible' && navigator.onLine !== false) {
-          if (Sesi.me.admin) API.panggil('badge.data', {}, { diam: true }).then(self.lencana).catch(function () { });
-          var d = Halaman[Router.kini]; if (d && d.polling && d.muat) Data.segarkan(d.muat(Router.q).concat(d.susulan ? d.susulan(Router.q) : []));
-        }
-        tik();
+        self.tarik(); tik();
       }, jeda);
     };
     tik();
@@ -1194,6 +1196,137 @@ var PWA = {
 };
 function tombolInstal() { return '<button type="button" class="btn btn-instal" data-instal="kepala" aria-label="Instal aplikasi"' + (PWA.perlu() ? '' : ' hidden') + '>' + ikon('download') + '<span>Instal<span class="lbr"> aplikasi</span></span></button>'; }
 PWA.dengar();
+
+/* ============================================================
+   NOTIFIKASI LANGSUNG KE HP (Web Push). Server: 17_NotifikasiHP.gs, penerima: sw.js
+   Karyawan menyalakannya sendiri di Profil. Peramban memberi alamat kirim, server menyimpannya satu baris per HP.
+   Penanda di HP ini: { u: id karyawan yang menyalakan, e: ekor alamatnya, n: sudah berapa kali didaftarkan ulang diam-diam }
+   ============================================================ */
+var NotifHP = {
+  _sibuk: false,
+  /** boot.hp tidak ada = server sebelum 1.8.0, null = dimatikan admin */
+  ada: function () { return !MODE_DEMO && !!(Sesi.boot && Sesi.boot.hp) && location.protocol !== 'file:'; },
+  dukung: function () { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; },
+  alat: function () { return PWA.alat().hp ? 'HP' : 'komputer'; },
+  tanda: function () { try { return JSON.parse(localStorage.getItem('sa_notif') || 'null'); } catch (e) { return null; } },
+  tandai: function (t) { try { if (t) localStorage.setItem('sa_notif', JSON.stringify(t)); else localStorage.removeItem('sa_notif'); } catch (e) { } },
+  ekor: function (s) { return s.endpoint.slice(-24); },
+  tercatat: function (s) { return !!Sesi.boot && !!Sesi.boot.hp && Sesi.boot.hp.daftar.indexOf(this.ekor(s)) > -1; },
+  milikku: function () { var t = this.tanda(); return !!t && !!Sesi.me && t.u === Sesi.me.id; },
+  /** alamat yang dibuat dengan kunci server lama tidak bisa dikirimi server yang sekarang */
+  cocok: function (s) { var k = s.options && s.options.applicationServerKey; return !k || btoa(String.fromCharCode.apply(null, new Uint8Array(k))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') === Sesi.boot.hp.kunci; },
+  langganan: function () { return navigator.serviceWorker.getRegistration().then(function (r) { return r && r.pushManager ? r.pushManager.getSubscription() : null; }); },
+  buat: function () {
+    var kunci = Sesi.boot.hp.kunci.replace(/-/g, '+').replace(/_/g, '/'), siap = Promise.race([navigator.serviceWorker.ready, jeda(15000).then(function () { throw new ApiError('SW', 'Aplikasi belum selesai disiapkan. Muat ulang halaman, lalu coba lagi.'); })]);
+    while (kunci.length % 4) kunci += '=';
+    return siap.then(function (r) {
+      return r.pushManager.getSubscription().then(function (s) { return s && s.unsubscribe(); }).then(function () { return r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: Uint8Array.from(atob(kunci), function (c) { return c.charCodeAt(0); }) }); });
+    }).catch(function (e) {
+      if (e instanceof ApiError) throw e;
+      throw new ApiError('PUSH', e && e.name === 'NotAllowedError' ? 'Izin notifikasi belum diberikan.' : 'Layanan notifikasi di ' + NotifHP.alat() + ' ini tidak bisa dihubungi. Periksa internetnya, lalu coba lagi. HP tanpa layanan Google memang belum bisa menerimanya.');
+    });
+  },
+  /** s: alamat yang dipakai lagi, atau kosong untuk membuat yang baru */
+  sambung: function (s, diam) {
+    var self = this, me = Sesi.me.id, lama = this.tanda();
+    return Promise.resolve(s || this.buat()).then(function (s) {
+      var j = s.toJSON().keys || {}; if (!Sesi.me || Sesi.me.id !== me) return;
+      return T('hp.daftar', { endpoint: s.endpoint, p256dh: j.p256dh, auth: j.auth, perangkat: Perangkat.id(), nama: Perangkat.model(), diam: !!diam }, { diam: !!diam, tanpaSegar: true }).then(function () {
+        var e = self.ekor(s); self.tandai({ u: me, e: e, n: diam && lama && lama.e === e ? (lama.n || 0) + 1 : 0 });
+        if (Sesi.boot && Sesi.boot.hp && !self.tercatat(s)) Sesi.boot.hp.daftar.push(e);
+      });
+    });
+  },
+  /** harus dipanggil langsung dari ketukan: peramban menolak permintaan izin yang muncul sendiri */
+  nyalakan: function () {
+    var self = this, izin; if (Shell.putus()) return Promise.reject(new ApiError('JARINGAN', 'Perlu internet untuk menyalakannya.'));
+    try { izin = Notification.requestPermission(); } catch (e) { izin = null; }
+    return Promise.resolve(izin).then(function (h) {
+      h = h || Notification.permission; if (h !== 'granted') throw new ApiError('IZIN', h === 'denied' ? 'Notifikasi diblokir di ' + self.alat() + ' ini. Lihat cara membukanya di Profil.' : 'Izin belum diberikan. Coba lagi, lalu pilih Izinkan.');
+      self._sibuk = true; return self.langganan().then(function (s) { return self.sambung(s && self.cocok(s) && self.tercatat(s) ? s : null); });
+    }).then(function (x) { self._sibuk = false; return x; }, function (e) { self._sibuk = false; throw e; });
+  },
+  matikan: function () {
+    var self = this; if (Shell.putus()) return Promise.reject(new ApiError('JARINGAN', 'Perlu internet untuk mematikannya.'));
+    return this.langganan().then(function (s) {
+      return T('hp.cabut', { endpoint: s ? s.endpoint : '', perangkat: Perangkat.id() }, { tanpaSegar: true }).then(function () { self.tandai(null); self.tunda(); if (s && Sesi.boot && Sesi.boot.hp) Sesi.boot.hp.daftar = Sesi.boot.hp.daftar.filter(function (e) { return e !== self.ekor(s); }); return s && s.unsubscribe(); });
+    });
+  },
+  /** keluar akun: HP ini berhenti menerima saat itu juga, juga tanpa sinyal. Penandanya tetap, jadi menyala lagi bila orang yang sama masuk */
+  lepas: function () {
+    if (!this.dukung() || !this.milikku() || MODE_DEMO) return;
+    API.panggil('hp.cabut', { perangkat: Perangkat.id() }, { diam: true, tanpaSegar: true }).catch(function () { });
+    this.langganan().then(function (s) { return s && s.unsubscribe(); }).catch(function () { });
+  },
+  /** setiap boot dari server: betulkan yang tidak lagi cocok (sandi diganti, alamat diganti peramban, HP dipakai orang lain) */
+  selaras: function () {
+    var self = this; clearTimeout(this._t); if (!this.dukung()) return;
+    this._t = setTimeout(function () {
+      var t = self.tanda(), me = Sesi.me && Sesi.me.id; if (!t || !me || !self.ada() || self._sibuk || Shell.putus()) return;
+      self._sibuk = true;
+      self.langganan().then(function (s) {
+        if (t.u !== me) return (s ? T('hp.cabut', { endpoint: s.endpoint }, { diam: true, tanpaSegar: true }).then(function () { return s.unsubscribe(); }) : Promise.resolve()).then(function () { self.tandai(null); });
+        if (Notification.permission !== 'granted') return;
+        if (s && self.cocok(s) && self.tercatat(s)) { if (t.n) self.tandai({ u: t.u, e: t.e, n: 0 }); return; }
+        return self.sambung(s && self.cocok(s) && !(t.e === self.ekor(s) && t.n) ? s : null, true);     // alamat yang sudah pernah didaftarkan ulang lalu hilang lagi berarti memang mati
+      }).catch(function () { }).then(function () { self._sibuk = false; if (Router.kini === 'profil') self.gambarKartu(); });
+    }, 1500);
+  },
+  uji: function () {
+    var self = this; return this.langganan().then(function (s) { return T('hp.uji', { endpoint: s ? s.endpoint : '' }, { tanpaSegar: true }); }).catch(function (e) {
+      if (e.code !== 'HP_LEPAS') throw e;                                       // layanan pesan menyatakan alamatnya mati: buat yang baru, orangnya tidak perlu mematikan dan menyalakan sendiri
+      return self.sambung(null, true).then(function () { throw new ApiError('HP_BARU', 'Alamat notifikasi ' + self.alat() + ' ini baru diperbarui. Kirim uji sekali lagi.'); });
+    });
+  },
+
+  /* ---------- tampilan ---------- */
+  tunda: function () { try { localStorage.setItem('sa_notif_nanti', Date.now()); } catch (e) { } },
+  bisaDitawarkan: function () { return this.ada() && this.dukung() && Notification.permission !== 'denied' && !this.milikku(); },
+  /** ajakan di Beranda: sekali, bisa ditutup, dan muncul lagi paling cepat 30 hari kemudian */
+  ajakan: function () {
+    var t = 0; try { t = +localStorage.getItem('sa_notif_nanti') || 0; } catch (e) { return ''; }
+    if (!this.bisaDitawarkan() || Date.now() - t < 30 * 864e5) return '';
+    return '<div class="info-kotak kotak-luring" id="ajak-notif">' + ikon('bell-ring') + '<div><b>Mau diingatkan untuk absen?</b> Pengingat dan kabar pengajuan muncul di layar ' + this.alat() + ' ini, juga saat aplikasi ditutup.<div class="aksi-kotak"><button type="button" class="btn btn-garis btn-kecil" data-aksi="notif-nyala" data-sibuk="Menyalakan…">Nyalakan</button><button type="button" class="btn btn-hantu btn-kecil" data-aksi="notif-nanti">Nanti saja</button></div></div></div>';
+  },
+  /** → [keadaan, keterangan (html), lencana] */
+  keadaan: function () {
+    var self = this, a = PWA.alat(), ini = this.alat();
+    if (!this.dukung()) return Promise.resolve(a.tempelan ? ['takada', 'Halaman ini dibuka di dalam aplikasi lain, jadi notifikasi tidak bisa dinyalakan. Buka lewat ' + (a.ios ? 'Safari' : 'Chrome') + '.'] : a.ios && !PWA.mandiri() ? ['pasang', 'Di iPhone, notifikasi hanya bisa dinyalakan dari aplikasi yang sudah terpasang di layar utama. Instal dulu, buka dari layar utama, lalu kembali ke halaman ini.']
+      : a.ios ? ['takada', 'Perlu iOS 16.4 atau lebih baru. Perbarui iPhone Anda lewat Pengaturan, Umum, Pembaruan Perangkat Lunak.'] : ['takada', 'Peramban ini belum mendukung notifikasi. Coba buka lewat Chrome.']);
+    if (Notification.permission === 'denied') return Promise.resolve(['blokir', a.ios ? 'Buka <b>Pengaturan</b> iPhone, pilih <b>Notifikasi</b>, cari <b>Smart Absen</b>, lalu nyalakan <b>Izinkan Notifikasi</b>.' : PWA.mandiri() && a.hp ? 'Tekan lama ikon <b>Smart Absen</b> di layar utama, pilih <b>Info aplikasi</b>, lalu <b>Notifikasi</b>, dan izinkan.' : 'Ketuk ikon di sebelah kiri alamat situs, pilih <b>Izin</b> atau <b>Setelan situs</b>, lalu izinkan <b>Notifikasi</b>.', 'Diblokir']);
+    return this.langganan().catch(function () { return null; }).then(function (s) {
+      return s && Notification.permission === 'granted' && self.milikku() && self.tercatat(s) ? ['nyala', 'Pengingat absen dan kabar pengajuan muncul di layar ' + ini + ' ini, juga saat aplikasi ditutup.', 'Menyala'] : ['mati', 'Terima pengingat absen dan kabar pengajuan langsung di layar ' + ini + ' ini, juga saat aplikasi ditutup.'];
+    });
+  },
+  kartu: function () { return !this.ada() ? '' : '<section class="kartu" id="kartu-notif" style="margin-top:16px"><div class="kartu-kepala"><h2>Notifikasi di ' + this.alat() + ' ini</h2><div id="st-notif"></div></div><div class="kartu-isi"><p class="redup kecil" id="ket-notif">Memeriksa…</p><div class="aksi-kotak" id="aksi-notif"></div></div></section>'; },
+  gambarKartu: function (akar) {
+    var e = $('#ket-notif', akar || document), t = $('#st-notif', akar || document), b = $('#aksi-notif', akar || document); if (!e) return;
+    this.keadaan().then(function (k) {
+      var tombol = function (aksi, ik, teks, sibuk, kelas) { return '<button type="button" class="btn ' + (kelas || 'btn-garis') + ' btn-kecil" data-aksi="' + aksi + '"' + (sibuk ? ' data-sibuk="' + sibuk + '"' : '') + '>' + (ik ? ikon(ik) : '') + teks + '</button>'; };
+      e.innerHTML = k[1]; t.innerHTML = k[2] ? lencana(k[0] === 'nyala' ? 'aktif' : 'nonaktif', k[2]) : '';
+      b.innerHTML = k[0] === 'nyala' ? tombol('notif-uji', 'send', 'Kirim uji', 'Mengirim…') + tombol('notif-mati', '', 'Matikan', 'Mematikan…', 'btn-hantu') : k[0] === 'mati' ? tombol('notif-nyala', 'bell-ring', 'Nyalakan', 'Menyalakan…', 'btn-primer') : k[0] === 'blokir' ? tombol('notif-cek', 'rotate-ccw', 'Periksa lagi') : k[0] === 'pasang' ? '<button type="button" class="btn btn-garis btn-kecil" data-instal="notif">' + ikon('download') + 'Cara instal</button>' : '';
+      b.hidden = !b.innerHTML;
+    });
+  },
+  /** dipakai Profil dan Beranda */
+  aksi: function (lain) {
+    var self = this, uji = function (b) { sibuk(b, self.uji()).then(function (r) { Toast.sukses(r.pesan); }, function (e) { Toast[e.code === 'HP_BARU' ? 'info' : 'galat'](pesanGalat(e)); }); };
+    return Object.assign({
+      'notif-nyala': function (b) { sibuk(b, self.nyalakan()).then(function () { var a = $('#ajak-notif'); if (a) a.remove(); self.gambarKartu(); Toast.sukses('Notifikasi menyala di ' + self.alat() + ' ini.', { aksi: 'Kirim uji', klik: function () { uji(null); }, lama: 8000 }); }, function (e) { self.gambarKartu(); Toast[e.code === 'IZIN' ? 'peringatan' : 'galat'](pesanGalat(e), { lama: 6000 }); }); },
+      'notif-nanti': function (b) { self.tunda(); b.closest('.kotak-luring').remove(); },
+      'notif-mati': function (b) { sibuk(b, self.matikan()).then(function () { Toast.info('Notifikasi di ' + self.alat() + ' ini dimatikan.'); }, function (e) { Toast.galat(pesanGalat(e)); }).then(function () { self.gambarKartu(); }); },
+      'notif-uji': uji, 'notif-cek': function () { self.gambarKartu(); if (Notification.permission === 'denied') Toast.peringatan('Masih diblokir.'); }
+    }, lain || {});
+  },
+  dengar: function () {
+    if (!('serviceWorker' in navigator)) return;
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      var d = e.data || {}; if (MODE_DEMO) return;
+      if (d.jenis === 'buka' && /^#\/[\w-]/.test(d.u)) Router.ke(d.u); else if (d.jenis === 'notif-masuk') Polling.tarik(true);
+    });
+  }
+};
+NotifHP.dengar();
 
 /* ============================================================
    MULAI

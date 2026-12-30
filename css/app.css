@@ -641,6 +641,7 @@ button.thumb:hover { border-color: var(--garis-hover); }
   /* kejadian notifikasi: nama selebar kartu, pilihannya sebaris di bawahnya */
   .tbl-kejadian thead { display: none; } .tbl-kejadian, .tbl-kejadian tbody { display: block; } .tbl-kejadian tr { display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: 4px 20px; padding: 14px var(--isi) 6px; border-bottom: 1px solid var(--garis-2); } .tbl-kejadian tr:last-child { border-bottom: 0; }
   .tbl-kejadian td { padding: 0; border: 0; text-align: left; } .tbl-kejadian td:first-child { grid-column: 1 / -1; } .tbl-kejadian td:last-child { justify-self: end; } .tbl-kejadian td:last-child:empty { display: none; } .tbl-kejadian td:last-child .btn { margin-right: -12px; } .tbl-kejadian .kotak-sentuh { gap: 8px; min-width: 0; margin: 0; font-size: 13px; }
+  .tbl-kejadian.kanal-tiga tr { grid-template-columns: auto auto auto minmax(0, 1fr); gap: 4px 16px; } .tbl-kejadian.kanal-tiga td:first-child { grid-row: 1; padding-right: 84px; } .tbl-kejadian.kanal-tiga td:last-child { grid-area: 1 / 1 / auto / -1; } .tbl-kejadian.kanal-tiga .kanal-baca { min-height: 44px; }
 }
 .kanal-baca { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
 .kalender { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; } .kalender .h { text-align: center; font-size: 12px; color: var(--teks-2); font-weight: 600; }
@@ -718,4 +719,4 @@ label.btn:focus-within { outline: 2px solid var(--fokus); outline-offset: 2px; }
 .cetak-hanya { display: none; }
 @media print { :root { color-scheme: light; } body { background: #fff; color: #000; } .sidebar, .topbar, .bilah-demo, .bawahnav, .no-cetak, .toast-wadah, .kaki-app { display: none !important; } .utama { margin: 0 !important; } .cetak-hanya { display: block; } .kartu { box-shadow: none; } }
 /* ---------- absen tanpa sinyal ---------- */
-.kotak-luring { margin-bottom: 16px; } .aksi-kotak { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.kotak-luring { margin-bottom: 16px; } .aksi-kotak { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; } .panel-kaki { margin-top: 16px; }
