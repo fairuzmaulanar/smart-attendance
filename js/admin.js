@@ -142,7 +142,7 @@ function tindakKasus(ids, aksi, selesai) {
    DASHBOARD
    ============================================================ */
 /* Persiapan sebelum dipakai karyawan: hanya untuk Super Admin, hanya menampilkan yang belum beres, dan hilang sendiri setelah semuanya selesai */
-var NAMA_BAWAAN = 'PT Contoh Sejahtera', SERVER_BARU = '1.8.0';
+var NAMA_BAWAAN = 'PT Contoh Sejahtera', SERVER_BARU = '1.8.1';
 var Persiapan = {
   sembunyi: function (ya) { try { if (ya === undefined) return localStorage.getItem('sa_siap') === '1'; if (ya) localStorage.setItem('sa_siap', '1'); else localStorage.removeItem('sa_siap'); } catch (e) { } return false; },
   bawaan: function (c) { return Math.abs(c.lat + 6.175392) < 1e-5 && Math.abs(c.lng - 106.827153) < 1e-5; },   // titik kantor dari setup: Monas
@@ -244,7 +244,7 @@ Router.daftar('dashboard', {
             ep.innerHTML = ajuan.slice(0, maksAju).map(function (x) {
               // yang melanggar batas atau kurang lampiran tidak diberi tombol Setujui langsung: harus dibuka dulu
               var awas = [x.langgar && 'Melebihi batas lembur', x.butuhLampiran && !x.lampiran && 'Lampiran belum ada'].filter(Boolean).join(' · ');
-              return '<div class="ajuan"><button type="button" class="ajuan-isi" data-aksi="buka-aju" data-id="' + x.id + '">' + avatar(x.nama) + '<span class="isi"><b>' + esc(x.nama) + '</b><small>' + esc(judulPengajuan(x)) + (x.jenis === 'koreksi' ? '' : ', ' + esc(durasiPengajuan(x))) + '</small><small>' + esc(x.periode) + '</small>' + (awas ? '<small class="teks-bahaya">' + awas + '</small>' : '') + '</span></button>' +
+              return '<div class="ajuan"><button type="button" class="ajuan-isi" data-aksi="buka-aju" data-id="' + x.id + '">' + avatar(x.nama) + '<span class="isi"><b>' + esc(x.nama) + '</b><small>' + esc(judulPengajuan(x)) + (x.jenis === 'koreksi' ? '' : ', ' + esc(durasiPengajuan(x))) + '</small><small>' + esc(x.periode) + '</small>' + (awas ? '<small class="teks-bahaya">' + awas + '</small>' : '') + (x.tunggu && x.tunggu.lama ? '<small>' + lamaTunggu(x) + '</small>' : '') + '</span></button>' +
                 (!bolehPutus ? '' : '<span class="ajuan-aksi">' + (awas ? '<button class="btn btn-kecil btn-garis" data-aksi="buka-aju" data-id="' + x.id + '">Periksa</button>' : '<button class="btn btn-kecil btn-primer" data-aksi="putus" data-k="setujui" data-id="' + x.id + '" aria-label="Setujui pengajuan ' + esc(x.nama) + '">Setujui</button><button class="btn btn-kecil btn-garis" data-aksi="putus" data-k="tolak" data-id="' + x.id + '" aria-label="Tolak pengajuan ' + esc(x.nama) + '">Tolak</button>') + '</span>') + '</div>'; }).join('') +
               (ajuan.length && d.menunggu <= maksAju ? '' : kaki('#/persetujuan', 'Lihat semua ' + d.menunggu + ' pengajuan'));
           }
@@ -401,13 +401,13 @@ Router.daftar('persetujuan', {
         ringkas: function (x) {
           var awas = [x.langgar && 'Melebihi batas lembur', x.butuhLampiran && !x.lampiran && 'Lampiran belum ada'].filter(Boolean).join(' · ');
           return ringkasHp({ orang: x.nama, judul: esc(x.nama), kanan: lencana(x.status, x.status === 'menunggu' ? (x.tahap === 2 ? 'Menunggu Owner' : 'Tahap 1') : null), baris: ['<b>' + esc(judulPengajuan(x)) + '</b> · ' + esc(durasiPengajuan(x)), esc(x.periode),
-            '<span class="rk-pesan">' + (x.lampiran ? ikon('paperclip', 'ik-k') + ' ' : '') + esc(x.alasan) + '</span>', awas ? '<span class="teks-bahaya">' + awas + '</span>' : ''] });
+            '<span class="rk-pesan">' + (x.lampiran ? ikon('paperclip', 'ik-k') + ' ' : '') + esc(x.alasan) + '</span>', awas ? '<span class="teks-bahaya">' + awas + '</span>' : '', lamaTunggu(x)] });
         },
         kolom: [{ k: 'nama', label: 'Karyawan', render: function (x) { return selOrang(x.nama, x.departemen || x.nik); } }, { k: 'jenis', label: 'Jenis', render: function (x) { return '<b>' + esc({ izin: 'Izin', jam: 'Izin per jam', cuti: 'Cuti', lembur: 'Lembur', koreksi: 'Koreksi absen' }[x.jenis]) + '</b>' + (x.jenis === 'lembur' ? '' : '<div class="redup-2 kecil">' + esc(x.kategori) + '</div>'); } },
           { k: 'mulai', label: 'Periode', render: function (x) { return esc(x.periode) + (x.jenis === 'koreksi' ? '' : '<div class="redup-2 kecil">' + esc(durasiPengajuan(x)) + '</div>') + (x.langgar ? '<div class="kecil teks-bahaya">Melebihi batas lembur</div>' : ''); } },
           { k: 'alasan', label: 'Alasan', render: function (x) { return '<div class="kecil" style="max-width:280px">' + esc(x.alasan) + '</div>' + (x.lampiran ? '<span class="redup-2 kecil">' + ikon('paperclip', 'ik-k') + ' lampiran</span>' : x.butuhLampiran ? '<span class="kecil teks-bahaya">Lampiran belum ada</span>' : ''); } },
           { k: 'status', label: 'Status', render: function (x) { return lencana(x.status, x.status === 'menunggu' ? (x.tahap === 2 ? 'Menunggu Owner' : 'Tahap 1') : null) + (x.perluOwner && x.tahap === 1 && x.status === 'menunggu' ? '<div class="redup-2 kecil">+ Owner</div>' : ''); } },
-          { k: 'dibuat', label: 'Diajukan', render: function (x) { return '<span class="kecil redup">' + esc(waktuIndo(x.dibuat)) + '</span>'; } }] });
+          { k: 'dibuat', label: 'Diajukan', render: function (x) { return '<span class="kecil redup">' + esc(waktuIndo(x.dibuat)) + '</span>' + (lamaTunggu(x) ? '<div class="kecil">' + lamaTunggu(x) + '</div>' : ''); } }] });
       $('#w-aju', ctx.el).appendChild(tb.el);
       ctx.aksi({ mode: function (b) { Router.ke('#/persetujuan?mode=' + b.dataset.v + '&jenis=' + jenis); }, jenis: function (b) { Router.ke('#/persetujuan?mode=' + mode + '&jenis=' + b.dataset.v); },
         massal: function (b) { putuskan(tb.terpilih().filter(function (x) { return x.bisa; }).map(function (x) { return x.id; }), b.dataset.t, function () { tb.kosongkanPilihan(); }); } });
@@ -426,7 +426,7 @@ function putuskan(ids, keputusan, selesai, apa) {
 }
 function detailPersetujuan(x, boleh) {
   var langkah = x.riwayat.map(function (r) { return '<div class="' + (r.keputusan === 'ditolak' ? 'tolak' : 'ok') + '"><b>' + (r.tahap === 0 ? 'Diajukan' : (r.keputusan === 'disetujui' ? 'Disetujui' : r.keputusan === 'dibatalkan' ? 'Dibatalkan' : 'Ditolak') + ' · Tahap ' + r.tahap) + '</b><div class="redup kecil">' + esc(r.oleh) + ' · ' + esc(waktuIndo(r.waktu)) + '</div>' + (r.catatan ? '<div class="kecil">"' + esc(r.catatan) + '"</div>' : '') + '</div>'; }).join('') +
-    (x.status === 'menunggu' ? '<div class="tunggu"><b>Menunggu ' + (x.tahap === 2 ? 'Owner' : 'atasan / HRD') + '</b></div>' : '');
+    (x.status === 'menunggu' ? '<div class="tunggu"><b>Menunggu ' + (x.tahap === 2 ? 'Owner' : 'atasan / HRD') + '</b>' + (lamaTunggu(x) ? '<div class="kecil">' + lamaTunggu(x) + '</div>' : '') + '</div>' : '');
   // hal yang perlu diketahui penyetuju sebelum memutuskan
   var info = [];
   if (x.langgar) info.push(['alert-triangle', x.langgar]);
@@ -1165,8 +1165,8 @@ var LABEL_SET = { NAMA_PERUSAHAAN: 'Nama perusahaan', MULAI_PAKAI: 'Mulai dipaka
   DENDA_TERLAMBAT: 'Denda tiap kali terlambat', GAJI_SETUJU_OWNER: 'Slip gaji perlu persetujuan Owner', LEMBUR_DASAR_75: 'Dasar lembur paling sedikit 75% upah', HARIAN_BAYAR_SAKIT_CUTI: 'Pekerja harian dibayar saat sakit dan cuti',
   PPH21_AKTIF: 'Hitung PPh 21 otomatis', BPJS_KES_PERSEN: 'BPJS Kesehatan, bagian karyawan (%)', BPJS_KES_PERUSAHAAN: 'BPJS Kesehatan, bagian perusahaan (%)', BPJS_KES_BATAS: 'Batas upah BPJS Kesehatan', BPJS_JHT_PERSEN: 'Jaminan Hari Tua, bagian karyawan (%)', BPJS_JHT_PERUSAHAAN: 'Jaminan Hari Tua, bagian perusahaan (%)',
   BPJS_JP_PERSEN: 'Jaminan Pensiun, bagian karyawan (%)', BPJS_JP_PERUSAHAAN: 'Jaminan Pensiun, bagian perusahaan (%)', BPJS_JP_BATAS: 'Batas upah Jaminan Pensiun', BPJS_JKK_PERSEN: 'Jaminan Kecelakaan Kerja (%)', BPJS_JKM_PERSEN: 'Jaminan Kematian (%)',
-  JAM_PENGINGAT: 'Pengingat absen masuk (jam)', PENGINGAT_PULANG_MENIT: 'Pengingat absen pulang (menit setelah jam pulang)', LUPA_SANDI: 'Karyawan bisa membuat sandi baru sendiri', APP_URL: 'Alamat aplikasi (untuk tautan pesan)', KEEP_WARM: 'Hangatkan cache tiap menit' };
-var GRUP_SET = [['Umum', ['NAMA_PERUSAHAAN', 'MULAI_PAKAI', 'APP_URL']], ['Lokasi & waktu', ['GPS_AKURASI_MAKS', 'ABSEN_SEMUA_CABANG', 'JAM_SELISIH_MAKS', 'BUKA_SEBELUM_MENIT']], ['Pengingat & lupa sandi', ['JAM_PENGINGAT', 'PENGINGAT_PULANG_MENIT', 'LUPA_SANDI']], ['Absen tanpa sinyal', ['ABSEN_OFFLINE', 'OFFLINE_TINJAU', 'OFFLINE_MAKS_JAM']], ['Verifikasi wajah & risiko', ['WAJAH_AMBANG', 'WAJAH_AMBANG_TANDAI', 'SKOR_TANDAI', 'PERANGKAT_WAJIB_SETUJU']],
+  JAM_PENGINGAT: 'Pengingat absen masuk (jam)', PENGINGAT_MASUK_MENIT: 'Pengingat absen masuk (menit setelah jam masuk)', SETUJU_INGAT_HARI: 'Ingatkan atasan yang belum memutuskan (hari kerja)', SETUJU_HRD_HARI: 'Beri tahu HRD bila tetap tertahan (hari kerja)', PENGINGAT_PULANG_MENIT: 'Pengingat absen pulang (menit setelah jam pulang)', LUPA_SANDI: 'Karyawan bisa membuat sandi baru sendiri', APP_URL: 'Alamat aplikasi (untuk tautan pesan)', KEEP_WARM: 'Hangatkan cache tiap menit' };
+var GRUP_SET = [['Umum', ['NAMA_PERUSAHAAN', 'MULAI_PAKAI', 'APP_URL']], ['Lokasi & waktu', ['GPS_AKURASI_MAKS', 'ABSEN_SEMUA_CABANG', 'JAM_SELISIH_MAKS', 'BUKA_SEBELUM_MENIT']], ['Pengingat & lupa sandi', ['JAM_PENGINGAT', 'PENGINGAT_MASUK_MENIT', 'PENGINGAT_PULANG_MENIT', 'SETUJU_INGAT_HARI', 'SETUJU_HRD_HARI', 'LUPA_SANDI']]     /* JAM_PENGINGAT hanya ada di server sebelum 1.8.1 */, ['Absen tanpa sinyal', ['ABSEN_OFFLINE', 'OFFLINE_TINJAU', 'OFFLINE_MAKS_JAM']], ['Verifikasi wajah & risiko', ['WAJAH_AMBANG', 'WAJAH_AMBANG_TANDAI', 'SKOR_TANDAI', 'PERANGKAT_WAJIB_SETUJU']],
   ['Cuti tahunan & izin', ['JATAH_CUTI_TAHUNAN', 'CUTI_BAWA_MAKS', 'CUTI_BAWA_SAMPAI', 'SAKIT_LAMPIRAN_HARI', 'IZIN_JAM_MAKS']], ['Lembur', ['LEMBUR_MAKS_HARI', 'LEMBUR_MAKS_MINGGU', 'LEMBUR_LIBUR_DIBATASI']],
   ['Koreksi absen & kontrak', ['KOREKSI_MAKS_HARI', 'KOREKSI_MAKS_BULAN', 'KONTRAK_INGAT_HARI']], ['Persetujuan Owner', ['OWNER_AMBANG_CUTI_HARI', 'OWNER_AMBANG_LEMBUR_JAM', 'OWNER_AMBANG_KLAIM']],
   ['Kunjungan & klaim biaya', ['MODUL_KUNJUNGAN', 'KUNJUNGAN_FOTO', 'MODUL_KLAIM', 'KLAIM_LEWAT_GAJI', 'KLAIM_MAKS_HARI', 'KLAIM_BUKTI_MULAI']],

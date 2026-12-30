@@ -10,7 +10,7 @@ var ADA_SERVER = !!CFG.GAS_API_URL && !/^demo$/i.test(CFG.GAS_API_URL);
 /* TAB_DEMO: demo yang dibuka lewat tombol di halaman masuk. Hanya berlaku di tab itu (sessionStorage), server tidak dihubungi. */
 var TAB_DEMO = false; try { TAB_DEMO = ADA_SERVER && CFG.TOMBOL_DEMO !== false && sessionStorage.getItem('sa_demo') === '1'; } catch (e) { }
 var MODE_DEMO = !ADA_SERVER || TAB_DEMO;
-var VERSI_APP = '1.12.0';
+var VERSI_APP = '1.12.1';
 /* Penyimpanan data akun. Selama TAB_DEMO isinya dialihkan ke sessionStorage berawalan demo_, supaya token, antrean scan,
    dan nama perusahaan milik akun asli di perangkat ini tidak tertimpa data contoh. */
 var Gudang = {
@@ -794,6 +794,11 @@ var Polling = {
    ============================================================ */
 /* Isi satu baris di HP: judul + status, lalu 1-3 baris keterangan. Semua nilai berupa HTML yang sudah di-esc oleh pemanggil.
    o = { orang: nama untuk avatar (opsional), judul, kanan, baris: [..], aksi } */
+/* Lama pengajuan atau klaim menunggu keputusan. Server sebelum 1.8.1 tidak mengirimnya, dan yang baru masuk hari ini tidak perlu disebut. */
+function lamaTunggu(x) {
+  var w = x.status === 'menunggu' && x.tunggu; if (!w || w.hari < 1) return '';
+  return '<span class="' + (w.lama ? 'teks-bahaya' : 'redup') + '">' + (w.lama ? w.hari + ' hari kerja menunggu ' + (Sesi.me && w.siapa === Sesi.me.nama ? 'Anda' : esc(w.siapa)) : 'Menunggu ' + w.hari + ' hari kerja') + '</span>';
+}
 function ringkasHp(o) {
   return '<div class="rk">' + (o.orang ? avatar(o.orang) : '') +
     '<div class="rk-isi"><div class="rk-atas"><b>' + o.judul + '</b>' + (o.kanan ? '<span class="rk-kanan">' + o.kanan + '</span>' : '') + '</div>' +

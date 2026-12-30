@@ -665,7 +665,7 @@ button.thumb:hover { border-color: var(--garis-hover); }
 .tab-garis a { text-decoration: none; }
 @media (max-width: 1023px) { .btn-kecil, .urut-btn { min-width: 44px; } }
 #lap-kisi > .tumpuk, #lap-kisi > .tumpuk > * { min-width: 0; }
-.teks-bahaya { color: var(--bahaya); font-weight: 600; }
+.teks-bahaya { color: var(--tolak-t); font-weight: 600; }
 label.btn:focus-within { outline: 2px solid var(--fokus); outline-offset: 2px; }
 @media (min-width: 900px) { .daftar-kolom { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); } }
 /* bilah simpan: diam di ujung form, menempel di bawah layar begitu ada perubahan */

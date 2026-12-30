@@ -233,3 +233,12 @@ Semua halaman diperiksa di lebar 280–430 px (tegak), HP mendatar, dan tablet. 
 - **Sebut alatnya dengan benar:** "HP ini" di HP, "komputer ini" di laptop.
 - **Yang bisa dibetulkan sendiri tidak dibebankan ke orang.** Alamat notifikasi yang kedaluwarsa, ganti sandi, atau masuk ulang diperbarui diam-diam.
 - **Server lama tidak menampilkan apa pun** tentang notifikasi HP, daripada tombol yang tidak berfungsi.
+
+## Tambahan 1.12.1: pengingat per shift dan lama menunggu
+
+- **Lama menunggu ditulis sebagai kalimat, bukan lencana baru.** "Menunggu 1 hari kerja" redup di baris terakhir. Setelah melewati batas HRD menjadi merah dan menyebut orangnya: "3 hari kerja menunggu Rina Marlina". Lencana status tetap satu.
+- **Yang masuk hari ini tidak diberi keterangan.** Kalau semua baris punya tanda, tidak ada yang menonjol.
+- **"Menunggu Anda" bila memang giliran pembacanya,** nama orang bila giliran orang lain. HRD langsung tahu siapa yang perlu ditanya.
+- **Dashboard hanya menandai yang sudah melewati batas,** karena daftarnya pendek dan tujuannya memutuskan, bukan memantau.
+- **Satuannya hari kerja,** sama dengan yang dipakai server untuk mengingatkan. Akhir pekan tidak membuat orang terlihat lalai.
+- **Pengingat menyebut jam masuk orang itu sendiri,** bukan jam kantor pada umumnya.

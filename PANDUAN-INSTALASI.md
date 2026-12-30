@@ -330,10 +330,11 @@ Catatan:
 | Mencoba data contoh | Jalankan `isiDataContoh`, lalu hapus dengan `hapusDataContoh` sebelum dipakai sungguhan. Lihat bagian F |
 | Naik dari versi 1.0.x ke 1.1.0 | Lihat bagian **G2** di bawah tabel ini |
 | Naik dari versi 1.1.0 ke 1.2.0 | Lihat bagian **G3** |
-| Naik dari versi 1.2.0 ke 1.8.0 | Lihat bagian **G4** |
+| Naik dari versi 1.2.0 ke 1.8.1 | Lihat bagian **G4** |
 | Menghitung dan menerbitkan gaji | Lihat bagian **G5** |
 | Absen saat HP tidak ada sinyal | Lihat bagian **G7** |
 | Notifikasi langsung ke HP | Lihat bagian **G9** |
+| Atasan lama memutuskan pengajuan | Lihat bagian **G10** |
 
 ### G2. Naik dari versi 1.0.x ke 1.1.0
 
@@ -361,9 +362,9 @@ Tidak ada tab atau kolom baru, dan data lama tidak berubah. Yang berubah adalah 
 - Karyawan tanpa jadwal (fleksibel) tidak pernah dihitung alpa atau terlambat.
 - Saat server ramai, absen yang dikirim ulang otomatis langsung tercatat tanpa pindai wajah ulang.
 
-### G4. Naik dari versi 1.2.0 ke 1.8.0
+### G4. Naik dari versi 1.2.0 ke 1.8.1
 
-Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, tanggal terakhir bekerja, upah minimum per cabang, uang kompensasi kontrak, absen tanpa sinyal, lupa sandi mandiri, pengingat absen pulang, dan notifikasi langsung ke HP.
+Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, tanggal terakhir bekerja, upah minimum per cabang, uang kompensasi kontrak, absen tanpa sinyal, lupa sandi mandiri, pengingat absen masuk dan pulang menurut shift tiap orang, pengingat untuk atasan yang belum memutuskan pengajuan, dan notifikasi langsung ke HP.
 
 1. Di aplikasi, buka **Pengaturan** → **Sistem & backup** → **Backup sekarang**.
 2. Di Apps Script, klik **+** → **Skrip**, beri nama `17_NotifikasiHP`, lalu tempel isinya. Ulangi untuk `16_Operasional`. Bila berkasnya sudah ada, ganti isinya.
@@ -372,7 +373,9 @@ Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan perse
 5. **Deploy** → **Kelola deployment** → ikon pensil → **Versi: Versi baru** → **Deploy**.
 6. Buka aplikasi dan muat ulang. Lima tab baru (`Kunjungan`, `Klaim`, `Komponen_Gaji`, `Slip_Gaji`, `LanggananHP`) dibuat otomatis, dan kolom baru ditambahkan di ujung tab `Karyawan` dan `Cabang`. Data lama tidak berubah.
 
-Naik dari 1.3.0 sampai 1.7.0 memakai langkah yang sama.
+Naik dari 1.3.0 sampai 1.7.0 memakai langkah yang sama. Dari 1.8.0 cukup ganti isi 7 berkas: `08_Pengajuan`, `09_Admin`, `12_Notifikasi`, `14_Setup`, `16_Operasional`, `17_NotifikasiHP`, dan terakhir `00_Config`, lalu lanjut ke langkah 5.
+
+**Yang berubah sendiri di 1.8.1:** pengingat absen masuk menyala dan mengikuti shift tiap orang (lihat **G8**), dan atasan diingatkan bila pengajuan belum diputuskan (lihat **G10**). Isian lama **Pengingat absen masuk (jam)** tidak dipakai lagi. Bila WhatsApp Anda aktif, kedua pengingat ini ikut memakai kuota Fonnte. Centangnya bisa dilepas per baris di **Pengaturan** → **Notifikasi**.
 
 Fitur yang tidak dipakai bisa dimatikan di **Pengaturan**, bagian **Kunjungan & klaim biaya** dan **Penggajian**. Menunya langsung hilang untuk semua orang.
 
@@ -441,14 +444,14 @@ Setelah itu absen tanpa sinyal caranya sama: tekan **Absen masuk**, ikuti geraka
 
 **Batasnya:** absen yang belum terkirim hilang bila data peramban dihapus, aplikasinya dicopot, atau HP-nya rusak. Keluar dari akun tidak menghapusnya. Di iPhone, pasang aplikasi ke layar utama, karena Safari menghapus data situs yang tidak dibuka selama 7 hari. Izin, kunjungan, dan klaim tetap memerlukan sinyal.
 
-### G8. Lupa sandi dan pengingat absen pulang
+### G8. Lupa sandi dan pengingat absen
 
-Keduanya butuh server 1.7.0 dan aplikasi 1.11.0.
+Lupa sandi dan pengingat absen pulang butuh server 1.7.0 dan aplikasi 1.11.0. Pengingat absen masuk menurut shift butuh server 1.8.1 dan aplikasi 1.12.1.
 
 **Sebelum dipakai, periksa dua hal ini:**
 
 1. **Nomor HP dan email di menu Karyawan sudah benar.** Kode dan pengingat dikirim ke sana. Karyawan yang keduanya kosong tetap harus direset oleh HRD.
-2. **WhatsApp aktif** di **Pengaturan** → **Notifikasi** (token Fonnte). Tanpa WhatsApp, kode sandi tetap dikirim lewat email, tetapi pengingat absen pulang belum berjalan sampai Anda mencentang WhatsApp atau email pada baris **Pengingat belum absen pulang**.
+2. **WhatsApp aktif** di **Pengaturan** → **Notifikasi** (token Fonnte). Tanpa WhatsApp, kode sandi tetap dikirim lewat email, tetapi pengingat absen hanya sampai ke karyawan yang menyalakan notifikasi di HP-nya (lihat **G9**), atau bila Anda mencentang email pada baris pengingatnya.
 
 **Lupa sandi.** Di halaman masuk, tekan **Lupa sandi?**, isi email atau NIK, masukkan kode 6 angka yang diterima, lalu buat sandi baru. Karyawan langsung masuk.
 
@@ -456,6 +459,10 @@ Keduanya butuh server 1.7.0 dan aplikasi 1.11.0.
 - Sesudah sandi diganti, akun itu keluar dari semua HP lain.
 - Layar selalu menulis "bila terdaftar", juga untuk NIK yang salah. Ini disengaja supaya orang luar tidak bisa menebak siapa saja karyawan Anda.
 - Bisa dimatikan di **Pengaturan** → **Pengingat & lupa sandi**.
+
+**Pengingat absen masuk.** Karyawan yang belum absen masuk mendapat satu pesan 5 menit setelah jam masuknya sendiri. Shift siang yang mulai 14.00 diingatkan 14.05, shift malam 22.00 diingatkan 22.05, menurut zona waktu cabangnya. Bila ada izin per jam di awal hari, pengingatnya menunggu izin itu berakhir. Yang libur, cuti, izin, sakit, atau tanpa jadwal tidak diingatkan. Menitnya bisa diubah di **Pengaturan** → **Pengingat & lupa sandi** (0 berarti mati).
+
+Bila karyawan sudah absen saat HP-nya tidak ada sinyal, server belum mengetahuinya, jadi pengingat bisa tetap datang. Pesannya sudah menyebutkan boleh diabaikan.
 
 **Pengingat absen pulang.** Karyawan yang sudah absen masuk tetapi belum absen pulang mendapat satu pesan 15 menit setelah jam pulangnya. Shift malam mengikuti jam pulang shiftnya, dan lembur yang sudah disetujui ditunggu sampai selesai. Menitnya bisa diubah di **Pengaturan** → **Pengingat & lupa sandi** (0 berarti mati).
 
@@ -465,7 +472,7 @@ Bila pesan itu terlewat, Beranda karyawan menampilkan hari yang belum ada absen 
 
 Butuh server 1.8.0 dan aplikasi 1.12.0. Notifikasi muncul di layar HP seperti pesan biasa, juga saat aplikasi ditutup. Gratis, tanpa Firebase, dan tidak memakai kuota Fonnte.
 
-**Yang dikirim:** pengingat absen masuk dan pulang, keputusan pengajuan dan klaim, pengajuan baru untuk penyetuju, slip gaji terbit, permintaan absen ulang, kabar untuk HRD dan Owner, serta pengumuman. Mengetuk notifikasi langsung membuka halamannya. Sandi akun baru tidak pernah dikirim lewat jalur ini.
+**Yang dikirim:** pengingat absen masuk dan pulang, keputusan pengajuan dan klaim, pengajuan baru untuk penyetuju, pengajuan yang belum diputuskan, slip gaji terbit, permintaan absen ulang, kabar untuk HRD dan Owner, serta pengumuman. Mengetuk notifikasi langsung membuka halamannya. Sandi akun baru tidak pernah dikirim lewat jalur ini.
 
 **Setiap orang menyalakannya sendiri**, sekali untuk tiap HP:
 
@@ -491,6 +498,25 @@ Butuh server 1.8.0 dan aplikasi 1.12.0. Notifikasi muncul di layar HP seperti pe
 - HP tanpa layanan Google belum bisa menerimanya lewat Chrome.
 - Keluar akun, ganti sandi, atau reset sandi menghentikan notifikasi ke HP itu. Saat orang yang sama masuk lagi, notifikasinya menyala kembali sendiri.
 - Jadi, untuk kabar yang benar-benar penting, tetap nyalakan juga WhatsApp atau email.
+
+### G10. Pengajuan yang belum diputuskan
+
+Butuh server 1.8.1 dan aplikasi 1.12.1. Berlaku untuk izin, cuti, lembur, koreksi absen, dan klaim biaya.
+
+| Sudah menunggu | Yang diberi tahu |
+|---|---|
+| Saat diajukan | Atasan, sekali |
+| 1 hari kerja | Atasan (Owner untuk tahap 2) diingatkan pukul 09.00 WIB, lalu setiap hari kerja sampai diputuskan |
+| 3 hari kerja | HRD ikut diberi tahu, lengkap dengan nama yang ditunggu |
+
+HRD diberi tahu lebih cepat, mulai hari kerja pertama, bila atasannya sedang cuti atau bila izin yang diajukan mulai hari ini atau besok.
+
+- Setiap orang mendapat paling banyak satu pesan per hari, berisi ringkasan semua yang menunggu. Bukan satu pesan untuk tiap pengajuan.
+- Hari dihitung menurut hari kerja penyetujunya. Hari libur, akhir pekan, dan hari liburnya sendiri tidak dihitung, dan pada hari itu ia tidak diganggu.
+- Karyawan yang belum punya atasan: pengingatnya langsung ke HRD. Isi atasannya di menu **Karyawan** supaya sampai ke orang yang tepat.
+- Aplikasi tidak pernah menyetujui atau menolak sendiri. Keputusan tetap di tangan atasan, HRD, atau Owner.
+- Halaman **Persetujuan** dan **Klaim tim** menampilkan sudah berapa hari kerja menunggu. Yang melewati batas HRD ditulis merah dengan nama yang ditunggu.
+- Jumlah harinya diubah di **Pengaturan** → **Pengingat & lupa sandi** (0 berarti mati). Kanalnya di **Pengaturan** → **Notifikasi**, baris **Pengajuan belum diputuskan**.
 
 ---
 
@@ -553,6 +579,7 @@ Kuota bergantung pada jenis akun pemilik:
 | "Perangkat belum disetujui" | Karyawan memakai HP lain atau data situs terhapus. HRD menyetujui di **Perangkat & Wajah** |
 | Wajah sering tidak cocok | Karyawan menekan **Ajukan daftar ulang wajah** di Profil, lalu HRD menekan **Izinkan daftar ulang wajah** (menu **Perangkat & Wajah** atau detail karyawan). Daftar ulang di tempat terang. Bila perlu, longgarkan sedikit **Ambang kecocokan wajah** di **Pengaturan** (misal 0.50 → 0.53) |
 | Notifikasi WA tidak terkirim | Cek saklar WhatsApp dan token Fonnte di **Pengaturan → Notifikasi**, perangkat Fonnte harus tersambung, lalu coba **Kirim uji**. Bagian **Antrean terakhir** di tab yang sama menampilkan pesan yang antre, terkirim, dan gagal |
+| Pengingat absen masuk tidak datang | Periksa jadwal orang itu di menu **Jadwal Kerja**: yang libur, cuti, atau tanpa jadwal memang tidak diingatkan. Lalu periksa kolom WA, Email, dan HP pada baris **Pengingat belum absen** di **Pengaturan → Notifikasi**. Antrean dikirim bertahap, jadi pesannya bisa datang sedikit lebih lambat dari menit yang diatur |
 | Notifikasi HP tidak muncul | Buka **Profil** → **Notifikasi di HP ini**. Bila tertulis **Diblokir**, izinkan notifikasi di setelan situs. Bila **Menyala**, tekan **Kirim uji**. Bila uji pun tidak muncul, periksa mode Jangan Ganggu dan penghemat baterai di HP. Bila semua HP tidak menerima, jalankan `cekNotifikasiHP` dari editor |
 | Mengubah kode backend tapi tidak berubah | Buat **Versi baru** pada deployment (lihat Bagian G) |
 | Tampilan masih versi lama | Tekan **Ctrl+Shift+R** di laptop. Di HP, tutup aplikasi lalu buka lagi. Bila Anda mengubah berkas frontend, naikkan `VERSI` di `sw.js` |
