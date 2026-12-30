@@ -202,3 +202,14 @@ Semua halaman diperiksa di lebar 280–430 px (tegak), HP mendatar, dan tablet. 
 - **Memperpanjang kontrak mengisi tanggal mulai sendiri** (sehari setelah kontrak lama berakhir), dan kembali seperti semula bila pilihannya dibatalkan. "Kontrak sebelumnya mulai" hanya muncul bila tanggal itu memang belum tercatat.
 - **Sakit dipisahkan dari izin** di bagian Kehadiran pada slip, karena akibatnya terhadap upah berbeda.
 - **Tautan di dalam kotak info dan peringatan bergaris bawah,** supaya terlihat bisa ditekan.
+
+## Tambahan 1.10.0: absen tanpa sinyal
+
+- **Tombolnya tetap satu.** Karyawan tidak memilih "mode offline". Tekan Absen seperti biasa, aplikasi yang memutuskan dikirim langsung atau disimpan di HP. Halaman kamera hanya menambah tanda kecil "Tanpa sinyal".
+- **Bilah kuning di atas menjawab pertanyaan pertama orang:** "Tidak ada sinyal. Anda tetap bisa absen." Kalimat itu hanya muncul bila HP benar-benar siap (bekal dan pengenal wajah ada). Bila tidak, kalimatnya kembali ke "Data yang tampil adalah salinan terakhir."
+- **"Tersimpan di HP" tidak boleh terlihat seperti "berhasil".** Hasilnya kuning dengan ikon sinyal dicoret, bukan centang hijau, dan menyebut hari serta jam terakhir untuk mengirim. Di kartu shift lencananya jam pasir kuning.
+- **Jangan menjanjikan yang tidak bisa dilakukan peramban.** Pengiriman terjadi saat ada sinyal *dan aplikasi terbuka*, dan teksnya memang berkata begitu.
+- **Absen yang tidak diterima tetap di Beranda** sampai ditutup sendiri oleh karyawan, lengkap dengan alasan dan tombol Ajukan koreksi. Toast saja tidak cukup untuk kabar yang memengaruhi gaji.
+- **Bagi karyawan statusnya "Ditinjau HRD", bukan "Ditandai".** Ia tidak berbuat salah, sinyalnya yang tidak ada. Di sisi HRD tetap "Ditandai" karena memang perlu keputusan.
+- **Keluar akun menanyakan dulu** bila ada absen yang belum terkirim atau sedang tidak ada sinyal, karena sesudahnya karyawan tidak bisa masuk lagi.
+- **Sinyal lemah diperlakukan seperti tanpa sinyal.** Aplikasi menunggu 4 detik, lalu tampil dari salinan terakhir dan menyegarkan diri begitu server menjawab.

@@ -328,8 +328,9 @@ Catatan:
 | Mencoba data contoh | Jalankan `isiDataContoh`, lalu hapus dengan `hapusDataContoh` sebelum dipakai sungguhan. Lihat bagian F |
 | Naik dari versi 1.0.x ke 1.1.0 | Lihat bagian **G2** di bawah tabel ini |
 | Naik dari versi 1.1.0 ke 1.2.0 | Lihat bagian **G3** |
-| Naik dari versi 1.2.0 ke 1.5.0 | Lihat bagian **G4** |
+| Naik dari versi 1.2.0 ke 1.6.0 | Lihat bagian **G4** |
 | Menghitung dan menerbitkan gaji | Lihat bagian **G5** |
+| Absen saat HP tidak ada sinyal | Lihat bagian **G7** |
 
 ### G2. Naik dari versi 1.0.x ke 1.1.0
 
@@ -357,9 +358,9 @@ Tidak ada tab atau kolom baru, dan data lama tidak berubah. Yang berubah adalah 
 - Karyawan tanpa jadwal (fleksibel) tidak pernah dihitung alpa atau terlambat.
 - Saat server ramai, absen yang dikirim ulang otomatis langsung tercatat tanpa pindai wajah ulang.
 
-### G4. Naik dari versi 1.2.0 ke 1.5.0
+### G4. Naik dari versi 1.2.0 ke 1.6.0
 
-Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, tanggal terakhir bekerja, upah minimum per cabang, dan uang kompensasi kontrak.
+Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, tanggal terakhir bekerja, upah minimum per cabang, uang kompensasi kontrak, dan absen tanpa sinyal.
 
 1. Di aplikasi, buka **Pengaturan** → **Sistem & backup** → **Backup sekarang**.
 2. Di Apps Script, klik **+** → **Skrip**, beri nama `16_Operasional`, lalu tempel isinya. Bila berkas itu sudah ada, ganti isinya.
@@ -367,7 +368,7 @@ Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan perse
 4. **Deploy** → **Kelola deployment** → ikon pensil → **Versi: Versi baru** → **Deploy**.
 5. Buka aplikasi dan muat ulang. Empat tab baru (`Kunjungan`, `Klaim`, `Komponen_Gaji`, `Slip_Gaji`) dibuat otomatis, dan kolom baru ditambahkan di ujung tab `Karyawan` dan `Cabang`. Data lama tidak berubah.
 
-Naik dari 1.3.0 atau 1.4.0 memakai langkah yang sama.
+Naik dari 1.3.0, 1.4.0, atau 1.5.0 memakai langkah yang sama.
 
 Fitur yang tidak dipakai bisa dimatikan di **Pengaturan**, bagian **Kunjungan & klaim biaya** dan **Penggajian**. Menunya langsung hilang untuk semua orang.
 
@@ -413,6 +414,29 @@ Yang perlu Anda ketahui:
 3. Pastikan ada yang mencoba: jam masuk yang ramai, di dalam gedung (GPS lemah), izin atau cuti, lupa absen pulang (koreksi), dan ganti HP.
 4. Di hari terakhir, buka **Laporan** dan cocokkan jumlah hadir, terlambat, dan alpa dengan catatan lama.
 
+### G7. Absen saat HP tidak ada sinyal
+
+Fitur ini langsung aktif setelah server 1.6.0 dan aplikasi 1.10.0 terpasang.
+
+**Yang perlu dilakukan karyawan:**
+
+1. Daftarkan wajah dan lakukan absen pertama seperti biasa, supaya HP terdaftar.
+2. Buka aplikasi saat ada internet, sebaiknya lewat Wi-Fi. HP mengunduh pengenal wajah (sekitar 8 MB, cukup sekali) dan mengambil bekal untuk 7 hari.
+3. Periksa di **Profil** → **Absen tanpa sinyal**. Tulisannya harus **Siap dipakai**. Bila ada tombol **Siapkan**, tekan sekali.
+
+Setelah itu absen tanpa sinyal caranya sama: tekan **Absen masuk**, ikuti gerakan wajah, selesai. Absen tersimpan di HP dan dikirim sendiri begitu ada sinyal **dan aplikasi dibuka**. Peramban tidak mengizinkan pengiriman saat aplikasi tertutup, jadi ingatkan karyawan membuka aplikasi sepulang dari lokasi tanpa sinyal.
+
+**Yang perlu diketahui HRD:**
+
+- Absen tanpa sinyal memakai jam HP, jadi masuk **Pusat Kecurigaan** berstatus **ditandai**. Di sana tertulis jam absen menurut HP, jam server menerimanya, dan kapan HP terakhir terhubung. Pilih beberapa sekaligus untuk menerimanya.
+- Jam HP yang dimundurkan setelah terakhir terhubung akan ketahuan dan diberi skor lebih tinggi. Yang tidak bisa dibuktikan: jam yang diubah, dipakai absen, lalu dikembalikan sebelum HP terhubung, bila GPS juga tidak memberi jam.
+- Wajah, lokasi, perangkat, dan jadwal tetap diperiksa server saat absen itu tiba. Bila ditolak, alasannya tampil di Beranda karyawan beserta tombol **Ajukan koreksi**.
+- Sinyal yang hanya terputus sebentar (kiriman tiba kurang dari 3 menit setelah absen) tidak perlu ditinjau.
+
+**Setelan** di **Pengaturan** → **Absen tanpa sinyal**: boleh atau tidak, perlu ditinjau HRD atau tidak, dan batas waktu mengirim (bawaan 48 jam).
+
+**Batasnya:** absen yang belum terkirim hilang bila data peramban dihapus, aplikasinya dicopot, atau HP-nya rusak. Keluar dari akun tidak menghapusnya. Di iPhone, pasang aplikasi ke layar utama, karena Safari menghapus data situs yang tidak dibuka selama 7 hari. Izin, kunjungan, dan klaim tetap memerlukan sinyal.
+
 ---
 
 ## H. Kuota Google Apps Script (penting)
@@ -437,7 +461,7 @@ Kuota bergantung pada jenis akun pemilik:
 
 **Yang dijaga sistem (diperiksa di server):**
 - Sesi login bertanda tangan HMAC, kedaluwarsa, dan bisa dicabut. Sandi disimpan sebagai hash bergaram iteratif. Login dikunci 15 menit setelah 5 kali gagal.
-- Absensi diterima hanya bila: perangkat terdaftar, waktu memakai jam server, berada di dalam radius kantor, wajah cocok dengan deskriptor terenkripsi, tantangan liveness acak sekali pakai berhasil, dan belum ada absen ganda.
+- Absensi diterima hanya bila: perangkat terdaftar, waktu memakai jam server (kecuali absen tanpa sinyal, lihat **G7**), berada di dalam radius kantor, wajah cocok dengan deskriptor terenkripsi, tantangan liveness acak sekali pakai berhasil, dan belum ada absen ganda.
 - **Skor risiko** dari sinyal tidak langsung:
   - selisih jam HP dengan server;
   - akurasi GPS yang janggal atau data GPS basi;

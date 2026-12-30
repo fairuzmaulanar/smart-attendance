@@ -239,7 +239,7 @@ window.DEMO = (function () {
  *  di tingkat atas berkas mana pun.
  * ============================================================
  */
-var APP_VERSION = '1.5.0';
+var APP_VERSION = '1.6.0';
 var SKEMA_VERSI = '5';                                            // naik bila ada tab/kolom baru → skema ditambah otomatis (lihat pastikanSkema_)
 var APP_NAMA = 'Smart Attendance';
 var ZONA_DEFAULT = 'Asia/Jakarta';
@@ -309,6 +309,9 @@ var PENGATURAN_DEFAULT = {
   WAJAH_AMBANG_TANDAI: ['0.43', 'Jarak di atas nilai ini (tetapi masih di bawah ambang) ditandai untuk ditinjau'],
   GPS_AKURASI_MAKS: ['100', 'Akurasi GPS terburuk yang masih diterima (meter)'],
   JAM_SELISIH_MAKS: ['120', 'Selisih jam HP dan jam server (detik) sebelum dianggap mencurigakan'],
+  ABSEN_OFFLINE: ['ya', 'ya = karyawan tetap bisa absen saat HP tidak ada sinyal. Absen disimpan di HP, lalu dikirim saat ada sinyal'],
+  OFFLINE_TINJAU: ['ya', 'ya = setiap absen tanpa sinyal ditinjau HRD, karena jamnya memakai jam HP. tidak = hanya yang mencurigakan'],
+  OFFLINE_MAKS_JAM: ['48', 'Absen tanpa sinyal harus sampai ke server paling lama sekian jam setelah dilakukan'],
   BUKA_SEBELUM_MENIT: ['120', 'Absen masuk dibuka sekian menit sebelum jam masuk'],
   PERANGKAT_WAJIB_SETUJU: ['tidak', 'ya = perangkat pertama karyawan juga harus disetujui HRD'],
   ABSEN_SEMUA_CABANG: ['tidak', 'ya = karyawan boleh absen di cabang mana pun'],
@@ -364,8 +367,8 @@ var PENGATURAN_DEFAULT = {
   NOTIF_TEMPLATE: ['', 'JSON template pesan khusus per kejadian'],
   KEEP_WARM: ['on', 'on = pemicu tiap menit memanaskan cache agar respons cepat (pukul 05.00–21.00)']
 };
-var SETTING_PUBLIK = ['NAMA_PERUSAHAAN', 'GPS_AKURASI_MAKS', 'BUKA_SEBELUM_MENIT', 'OWNER_AMBANG_CUTI_HARI'];
-var SETTING_ANGKA = { WAJAH_AMBANG: [0.3, 0.7], WAJAH_AMBANG_TANDAI: [0.2, 0.7], GPS_AKURASI_MAKS: [5, 1000], JAM_SELISIH_MAKS: [15, 3600],
+var SETTING_PUBLIK = ['NAMA_PERUSAHAAN', 'GPS_AKURASI_MAKS', 'BUKA_SEBELUM_MENIT', 'OWNER_AMBANG_CUTI_HARI', 'ABSEN_OFFLINE'];
+var SETTING_ANGKA = { WAJAH_AMBANG: [0.3, 0.7], WAJAH_AMBANG_TANDAI: [0.2, 0.7], GPS_AKURASI_MAKS: [5, 1000], JAM_SELISIH_MAKS: [15, 3600], OFFLINE_MAKS_JAM: [1, 168],
   BUKA_SEBELUM_MENIT: [0, 600], SKOR_TANDAI: [10, 100], OWNER_AMBANG_CUTI_HARI: [0, 60], OWNER_AMBANG_LEMBUR_JAM: [0, 24],
   JATAH_CUTI_TAHUNAN: [12, 60], CUTI_BAWA_MAKS: [0, 60], SAKIT_LAMPIRAN_HARI: [1, 30], LEMBUR_MAKS_HARI: [1, 4], LEMBUR_MAKS_MINGGU: [1, 18],
   KOREKSI_MAKS_HARI: [0, 62], KOREKSI_MAKS_BULAN: [0, 31], RETENSI_FOTO_BULAN: [1, 120], BACKUP_SIMPAN: [1, 60],
@@ -1493,8 +1496,8 @@ function pesanPerangkat_(st) {
 }
 
 /* ---------- Skor risiko (sinyal tidak langsung — bukan deteksi root/Fake GPS) ---------- */
-function hitungRisiko_(k, p, now, cab, jarak, distWajah, infoDev) {
-  var s = [], tambah = function (kode, bobot, label) { s.push({ k: kode, b: bobot, l: label }); };
+function hitungRisiko_(k, p, now, cab, jarak, distWajah, infoDev, tambahan) {
+  var s = (tambahan || []).slice(), tambah = function (kode, bobot, label) { s.push({ k: kode, b: bobot, l: label }); };
   var gps = p.gps || {}, akurasi = num_(gps.akurasi, 999);
   var selisih = Math.abs(now - num_(p.waktu_klien, now));
   if (selisih > settingAngka_('JAM_SELISIH_MAKS') * 1000) tambah('selisih_jam', 30, 'Jam HP berbeda ' + Math.round(selisih / 60000) + ' menit dari server');
@@ -1508,7 +1511,7 @@ function hitungRisiko_(k, p, now, cab, jarak, distWajah, infoDev) {
   if (p.integritas && p.integritas.lolos === false) tambah('integritas', 60, 'Pemeriksaan integritas perangkat gagal: ' + teks_(p.integritas.alasan, 80));
   // lompatan lokasi & koordinat identik dibanding rekaman terakhir
   var tz = zonaKaryawan_(k), hari = tanggal_(tz, new Date(now));
-  var lalu = absensiRentang_(tambahHari_(hari, -40), hari, function (r) { return r.id_karyawan === k.id && r.lat !== '' && r.metode === 'WAJAH'; })
+  var lalu = absensiRentang_(tambahHari_(hari, -40), hari, function (r) { return r.id_karyawan === k.id && r.lat !== '' && r.metode === 'WAJAH' && num_(r.ts) <= now; })
     .sort(function (a, b) { return num_(b.ts) - num_(a.ts); })[0];
   if (lalu && gps.lat !== undefined) {
     if (String(Number(lalu.lat).toFixed(7)) === String(Number(gps.lat).toFixed(7)) && String(Number(lalu.lng).toFixed(7)) === String(Number(gps.lng).toFixed(7)))
@@ -1544,7 +1547,163 @@ function ringkasBulan_(k, bulan, now) {
 function ringkasRekaman_(r) {
   if (!r) return null;
   return { id: r.id, jam: String(r.waktu_server).slice(11, 16), status: r.status, telat: num_(r.telat_menit), jarak: r.jarak_ke_kantor === '' ? null : Math.round(num_(r.jarak_ke_kantor)),
-    skor: r.skor_wajah === '' ? null : num_(r.skor_wajah), metode: r.metode, foto: r.link_foto ? 1 : 0, tgl: r.tanggal };
+    skor: r.skor_wajah === '' ? null : num_(r.skor_wajah), metode: r.metode, foto: r.link_foto ? 1 : 0, tgl: r.tanggal, luring: tanpaSinyal_(r) ? 1 : 0 };
+}
+/** jadwal satu hari dalam bentuk yang dipakai Beranda, juga dibekalkan ke HP untuk absen tanpa sinyal */
+function jadwalHari_(j) {
+  return { ada: j.ada, kerja: j.kerja, nama: j.nama, jam_masuk: j.jam_masuk, jam_pulang: j.jam_pulang, toleransi: j.toleransi, libur: j.libur,
+    buka: j.ada ? j.tMasuk - settingAngka_('BUKA_SEBELUM_MENIT') * 60000 : null, tMasuk: j.tMasuk || null, tPulang: j.tPulang || null };
+}
+function cabangAbsen_(k) {
+  return (settingYa_('ABSEN_SEMUA_CABANG') ? DB.all('Cabang') : [cabangKaryawan_(k)].filter(Boolean)).map(function (c) { return { nama: c.nama, lat: num_(c.lat), lng: num_(c.lng), radius: num_(c.radius_meter, 100) }; });
+}
+/** 2–3 gerakan acak; kedip selalu ada */
+function tantanganAcak_() {
+  var pilih = ['kedip'], sisa = ['kiri', 'kanan', 'senyum'], b = bytesAcak_(8);
+  pilih.push(sisa[(b[0] & 0xff) % 3]);
+  if ((b[1] & 0xff) % 2) { var s2 = sisa.filter(function (x) { return pilih.indexOf(x) === -1; }); pilih.push(s2[(b[2] & 0xff) % s2.length]); }
+  for (var i = pilih.length - 1; i > 0; i--) { var j = (b[3 + i] & 0xff) % (i + 1), t = pilih[i]; pilih[i] = pilih[j]; pilih[j] = t; }
+  return pilih;
+}
+
+/* ---------- Absen tanpa sinyal ----------
+ * Selagi ada sinyal, HP mengambil BEKAL: tiket bertanda tangan server yang berisi pemilik, perangkat, waktu dibuat, selisih jam HP, dan tantangan liveness acak.
+ * Saat sinyal hilang, absen direkam di HP memakai satu nomor dari tiket itu, lalu dikirim lewat absen.susulan.
+ * Jam HP bisa diubah orang, jadi jamnya tidak pernah dipercaya begitu saja: kejadian harus berada di antara waktu tiket dibuat dan waktu kiriman diterima,
+ * jam HP dibandingkan dua kali (saat mengambil bekal dan saat mengirim), dan bawaannya setiap absen seperti ini ditinjau HRD. */
+var BEKAL_HARI = 7, BEKAL_JUMLAH = 16;   // cukup untuk masuk dan pulang selama 7 hari
+function tiketAbsen_(p) { var body = Utilities.base64EncodeWebSafe(JSON.stringify(p)).replace(/=+$/, ''); return body + '.' + hmac_('bekal|' + body); }   // awalan 'bekal|': tiket tidak bisa dipakai sebagai token masuk
+function bacaTiketAbsen_(t) {
+  try {
+    var x = String(t || '').split('.'); if (x.length !== 2 || !samaAman_(hmac_('bekal|' + x[0]), x[1])) return null;
+    var b = x[0]; while (b.length % 4) b += '=';
+    return JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(b)).getDataAsString());
+  } catch (e) { return null; }
+}
+/** isi tiket; tantangan = daftar tantangan, satu untuk tiap nomor */
+function buatTiketAbsen_(k, p, hashPerangkat, tantangan) {
+  var now = Date.now(), wk = num_(p.waktu_klien, 0), n = acak_(12);
+  return { tiket: tiketAbsen_({ u: k.id, d: hashPerangkat.slice(0, 32), i: now, o: wk ? now - wk : null, n: n, c: tantangan }), nomor: n, dibuat: now };
+}
+function tanpaSinyal_(r) { return String(r.sinyal || '').indexOf('"offline"') > -1; }
+/** kiriman dengan nomor yang sama sudah tercatat? (jawaban server hilang di jalan, lalu HP mengirim ulang) */
+function kirimanLama_(k, nomor, sejak) {
+  return absensiRentang_(tambahHari_(tanggal_(null, new Date(sejak)), -1), tambahHari_(tanggal_(), 1), function (r) { return r.id_karyawan === k.id && r.client_id === nomor; })[0] || null;
+}
+function hasilKirimanLama_(r) {
+  return { status: r.status === 'diganti' ? 'valid' : r.status, pesan: r.status === 'ditolak' ? String(r.catatan || 'Absen ini ditolak.') : 'Absen ' + r.jenis + ' sudah tercatat.', jenis: r.jenis, waktu: String(r.waktu_server).slice(11, 19), tgl: r.tanggal,
+    jarak: num_(r.jarak_ke_kantor), cabang: namaRef_('Cabang', r.id_cabang), skor_wajah: num_(r.skor_wajah), telat: num_(r.telat_menit), id: r.id, risiko: [], ulang: true };
+}
+/** jam kejadian menurut server + tanda bila jam HP tidak dapat dipercaya. b = isi tiket, p = kiriman HP */
+function jamKejadian_(b, p, jenis, now) {
+  var wk = num_(p.waktu_klien, 0), mundur = Math.max(0, num_(p.mundur, 0)) * 1000, sinyal = [];
+  wajib_(wk > 0, 'Jam absen tidak terbaca.');
+  var batas = Math.max(settingAngka_('JAM_SELISIH_MAKS'), 120) * 1000 + 60000;   // longgar 1 menit: kiriman lewat sinyal lemah bisa lama di jalan
+  var kirim = now - num_(p.kirim_klien, now), ambil = b.o === null || b.o === undefined ? kirim : b.o, beda = Math.abs(kirim - ambil), gps = num_((p.gps || {}).ts, 0), majuGps = num_((p.gps || {}).beda, 0), calon = [wk + ambil, wk + kirim];
+  if (beda > batas) sinyal.push({ k: 'jam_berubah', b: 45, l: 'Jam HP bergeser ' + Math.round(beda / 60000) + ' menit antara absen dan pengiriman' });
+  if (mundur > 60000) { sinyal.push({ k: 'jam_mundur', b: 45, l: 'Jam HP sempat dimundurkan ' + Math.round(mundur / 60000) + ' menit' }); calon.push(wk + ambil + mundur); }
+  if (majuGps > batas && gps && majuGps < 864e5) { sinyal.push({ k: 'jam_gps', b: 45, l: 'Jam satelit GPS lebih maju ' + Math.round(majuGps / 60000) + ' menit dari jam HP' }); calon.push(gps); }
+  var geser = Math.min(ambil, kirim); if (Math.abs(geser) < 15000) geser = 0;   // selisih sekecil ini hanya waktu kiriman di jalan, jangan dibebankan ke karyawan
+  // jam HP wajar: pakai selisih terkecil (sisanya waktu di jalan). Jam HP janggal: pakai perkiraan yang paling tidak menguntungkan, HRD yang memutuskan
+  var ts = !sinyal.length ? wk + geser : jenis === 'masuk' ? Math.max.apply(null, calon) : Math.min.apply(null, calon);
+  if (ts < b.i - batas) throw galat_('JAM_TIDAK_WAJAR', 'Jam HP saat absen lebih awal dari terakhir kali HP ini terhubung ke server. Atur jam HP ke otomatis, lalu ajukan koreksi absen.');
+  return { ts: Math.round(Math.min(now, Math.max(b.i, ts))), sinyal: sinyal, geser: geser };
+}
+
+/** Inti pencatatan absen wajah, dipakai absen langsung (absen.kirim) dan absen tanpa sinyal (absen.susulan).
+ *  o = { ts: jam kejadian, tantangan, foto: id foto yang sudah tersimpan, simpanFoto(id), cek(): dijalankan di dalam kunci sebelum menulis, selesai(),
+ *        luring: null | { jamHp, tinjau, catatan, sinyal } } */
+function catatAbsenWajah_(k, p, o) {
+  var now = o.ts, luring = o.luring || null, jenis = p.jenis === 'pulang' ? 'pulang' : 'masuk', tz = zonaKaryawan_(k), libur = setLibur_();
+  var tgl = tanggalShift_(k, now), j = jadwalPada_(k, tgl, libur), padaHari = luring ? 'pada ' + tglIndo_(tgl) : 'hari ini';
+
+  // 1) perangkat
+  var infoDev = statusPerangkat_(k, p.device || {});
+  if (infoDev.status === 'perlu_setuju') {
+    kunci_(function () { daftarPerangkat_(k, p.device, infoDev, 'menunggu'); });
+    throw galat_('PERANGKAT_MENUNGGU', 'Perangkat baru terdeteksi. Permintaan persetujuan sudah dikirim ke HRD; Anda bisa absen setelah disetujui.');
+  }
+  if (infoDev.status !== 'aktif' && infoDev.status !== 'baru_otomatis') throw pesanPerangkat_(infoDev.status);
+
+  // 2) jadwal & duplikat
+  var rekHariIni = rekamanHari_(DB.all(tabAbsensi_(tgl)).filter(function (r) { return r.id_karyawan === k.id && r.tanggal === tgl; }))[k.id + '|' + tgl] || {};
+  if (jenis === 'masuk') {
+    if (rekHariIni.masuk) throw galat_('DUPLIKAT', 'Anda sudah absen masuk pukul ' + String(rekHariIni.masuk.waktu_server).slice(11, 16) + '.');
+    if (j.ada && j.kerja && now < j.tMasuk - settingAngka_('BUKA_SEBELUM_MENIT') * 60000) throw galat_('BELUM_WAKTUNYA', 'Absen masuk dibuka pukul ' + fmt_(new Date(j.tMasuk - settingAngka_('BUKA_SEBELUM_MENIT') * 60000), tz, 'HH:mm') + '.');
+    if (j.ada && j.kerja && now > j.tPulang) throw galat_('LEWAT_JADWAL', 'Jadwal kerja ' + padaHari + ' sudah berakhir. Ajukan verifikasi manual atau izin bila perlu.');
+  } else {
+    if (!rekHariIni.masuk) throw galat_('BELUM_MASUK', 'Anda belum absen masuk ' + padaHari + '.');
+    if (rekHariIni.pulang) throw galat_('DUPLIKAT', 'Anda sudah absen pulang pukul ' + String(rekHariIni.pulang.waktu_server).slice(11, 16) + '.');
+  }
+
+  // 3) GPS
+  var gps = p.gps || {}, lat = num_(gps.lat, NaN), lng = num_(gps.lng, NaN), akurasi = num_(gps.akurasi, 9999);
+  wajib_(isFinite(lat) && isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180, 'Lokasi GPS wajib aktif untuk absensi.');
+  if (akurasi > settingAngka_('GPS_AKURASI_MAKS')) throw galat_('GPS_LEMAH', 'Sinyal GPS lemah (akurasi ' + Math.round(akurasi) + ' m). Pindah ke area terbuka lalu coba lagi.');
+  var dekat = cabangTerdekat_(k, lat, lng);
+  if (!dekat) throw galat_('CABANG_BELUM', 'Lokasi kantor Anda belum diatur. Hubungi HRD.');
+  var radius = num_(dekat.cab.radius_meter, 100), jarak = dekat.jarak, lapangan = punyaPenanda_(k, 'LAPANGAN'), jauh = lapangan && jarak > radius + Math.min(akurasi, radius);
+
+  // 4) wajah & liveness
+  var bio = DB.get('Biometrik', k.id);
+  if (!bio || !bio.emb || bio.status !== 'aktif') throw galat_('BELUM_DAFTAR_WAJAH', 'Daftarkan wajah Anda terlebih dahulu.');
+  wajib_(validDeskriptor_(p.descriptor), 'Data wajah tidak lengkap. Ulangi pemindaian wajah.');
+  var embs = bukaEmb_(bio.emb); wajib_(embs, 'Data wajah tersimpan tidak dapat dibaca. Hubungi HRD untuk pendaftaran ulang.');
+  var dist = jarakTerdekat_(embs, p.descriptor), skorWajah = Math.max(0, Math.min(100, Math.round((1 - dist / 1.2) * 100)));
+  var tantanganOk = p.liveness && p.liveness.lolos === true && Array.isArray(p.liveness.langkah) &&
+    o.tantangan.every(function (x) { return p.liveness.langkah.indexOf(x) > -1; });
+
+  // 5) keputusan
+  var alasanTolak = '';
+  if (!tantanganOk) alasanTolak = 'Verifikasi liveness tidak lolos. Ikuti instruksi di layar lalu coba lagi.';
+  else if (dist > settingAngka_('WAJAH_AMBANG')) alasanTolak = 'Wajah tidak cocok dengan data terdaftar. Pastikan wajah terlihat jelas tanpa masker, lalu coba lagi.';
+  else if (!lapangan && jarak > radius + Math.min(akurasi, radius)) alasanTolak = 'Anda berada ' + Math.round(jarak) + ' m dari ' + dekat.cab.nama + ' (batas radius ' + radius + ' m). Dekati lokasi lalu coba lagi.';
+  var risiko = hitungRisiko_(k, p, now, dekat.cab, jarak, dist, infoDev, luring && luring.sinyal);
+  var nilai = nilaiAbsen_(k, tgl, jenis, now), statusDasar = nilai.status, telat = nilai.telat;
+  var status = alasanTolak ? 'ditolak' : risiko.skor >= settingAngka_('SKOR_TANDAI') || (luring && luring.tinjau) ? 'ditandai' : statusDasar;
+  var c = CacheService.getScriptCache(), gagalKey = 'gagalw_' + k.id + '_' + tgl, gagalN = 0;
+  if (alasanTolak && dist > settingAngka_('WAJAH_AMBANG')) { gagalN = Number(c.get(gagalKey) || 0) + 1; c.put(gagalKey, String(gagalN), 21600); }
+
+  // 6) foto bukti (di luar kunci)
+  var catatan = (!j.kerja && j.ada ? 'Di luar jadwal kerja' + (j.libur ? ' (' + j.libur + ')' : '') : '') + (alasanTolak ? (j.kerja ? '' : '; ') + alasanTolak : '');
+  if (jauh) catatan = [catatan, 'Di luar kantor (karyawan lapangan)'].filter(String).join('; ');
+  if (luring) catatan = [catatan, luring.catatan].filter(String).join('; ');
+  var fotoId = o.foto || '';
+  if (!fotoId) try { fotoId = simpanGambar_(p.foto, k.nik + '_' + jenis + '_' + fmt_(new Date(now), tz, 'yyyyMMdd_HHmmss') + '.jpg', folderTanggal_(tgl)); }
+  catch (e) { if (e.code) throw e; console.warn('Gagal simpan foto: ' + e.message); }
+  if (fotoId && !o.foto && o.simpanFoto) o.simpanFoto(fotoId);
+
+  // 7) tulis di dalam kunci pendek
+  var row = kunci_(function () {
+    o.cek();
+    if (status !== 'ditolak') {
+      var cek = rekamanHari_(DB.all(tabAbsensi_(tgl)).filter(function (r) { return r.id_karyawan === k.id && r.tanggal === tgl; }))[k.id + '|' + tgl] || {};
+      if (cek[jenis]) throw galat_('DUPLIKAT', 'Absensi ' + jenis + ' Anda sudah tercatat pukul ' + String(cek[jenis].waktu_server).slice(11, 16) + '.');
+    }
+    var devRow = infoDev.row;
+    if (infoDev.status === 'baru_otomatis') devRow = daftarPerangkat_(k, p.device, infoDev, 'aktif');
+    var r = { id: uuid_(), id_karyawan: k.id, tanggal: tgl, jenis: jenis, waktu_server: luring ? fmt_(new Date(now), tz, 'yyyy-MM-dd HH:mm:ss') : waktu_(tz), ts: now, waktu_klien: num_(luring ? luring.jamHp : p.waktu_klien) ? fmt_(new Date(num_(luring ? luring.jamHp : p.waktu_klien)), tz, 'yyyy-MM-dd HH:mm:ss') : '',
+      lat: lat, lng: lng, akurasi_gps: Math.round(akurasi * 10) / 10, jarak_ke_kantor: Math.round(jarak), id_cabang: dekat.cab.id, skor_wajah: skorWajah,
+      status_liveness: tantanganOk ? 'lolos' : 'gagal', id_perangkat: devRow ? devRow.id : '', link_foto: fotoId, status: status, status_dasar: statusDasar,
+      telat_menit: telat, skor_risiko: risiko.skor, sinyal: risiko.sinyal.length ? JSON.stringify(risiko.sinyal) : '', metode: 'WAJAH', id_petugas: '',
+      client_id: teks_(p.clientId, 60), catatan: catatan, ditinjau_oleh: '' };
+    DB.insert(tabAbsensi_(tgl), [r]);
+    if (status === 'ditandai') {
+      DB.insert('Log_Kecurigaan', [{ id_absensi: r.id, bulan: bulanKey_(tgl), id_karyawan: k.id, tanggal: tgl, jenis_sinyal: risiko.sinyal.map(function (x) { return x.k; }).join(','),
+        detail: risiko.sinyal.map(function (x) { return x.l; }).join('; '), skor: risiko.skor, tingkat: risiko.tingkat, status_tindak_lanjut: 'baru' }]);
+      // absen tanpa sinyal yang wajar cukup muncul di Pusat Kecurigaan: di lokasi tanpa sinyal jumlahnya bisa puluhan sehari, jangan jadi banjir pesan WA
+      if (!luring || risiko.skor >= settingAngka_('SKOR_TANDAI')) kirimKeAdmin_('ABSEN_DITANDAI', k, { nama_karyawan: k.nama, jenis: jenis, waktu: String(r.waktu_server).slice(11, 16), sinyal: risiko.sinyal.map(function (x) { return x.l; }).join(', ') }, r.id);
+    }
+    if (o.selesai) o.selesai();
+    return r;
+  });
+  var pesan = status === 'ditolak' ? alasanTolak
+    : status === 'ditandai' ? 'Absensi tercatat dan akan ditinjau HRD.'
+    : status === 'terlambat' ? 'Absen masuk tercatat. Anda terlambat ' + telat + ' menit.'
+    : status === 'pulang_cepat' ? 'Absen pulang tercatat sebelum jam pulang (' + j.jam_pulang + ').'
+    : 'Absen ' + jenis + ' berhasil.' + (jauh ? ' Dicatat di luar kantor.' : '');
+  return { status: status, pesan: pesan, jenis: jenis, lapangan: lapangan, waktu: String(row.waktu_server).slice(11, 19), tgl: tgl, jarak: Math.round(jarak), radius: radius, cabang: dekat.cab.nama,
+    skor_wajah: skorWajah, telat: telat, id: row.id, bolehManual: gagalN >= 2, risiko: status === 'ditandai' ? risiko.sinyal.map(function (x) { return x.l; }) : [] };
 }
 
 function aksiAbsensi_() {
@@ -1559,8 +1718,7 @@ function aksiAbsensi_() {
       var saldo = saldoCuti_(k, tgl.slice(0, 4));
       var berikut = !r.masuk ? 'masuk' : !r.pulang ? 'pulang' : 'selesai';
       return {
-        tgl: tgl, zona: tz, server: now, jadwal: { ada: j.ada, kerja: j.kerja, nama: j.nama, jam_masuk: j.jam_masuk, jam_pulang: j.jam_pulang, toleransi: j.toleransi,
-          libur: j.libur, buka: j.ada ? j.tMasuk - settingAngka_('BUKA_SEBELUM_MENIT') * 60000 : null, tMasuk: j.tMasuk || null, tPulang: j.tPulang || null },
+        tgl: tgl, zona: tz, server: now, jadwal: jadwalHari_(j),
         status: st.kode, label: LABEL_STATUS_HARI[st.kode], kategori: st.kategori || '', masuk: ringkasRekaman_(r.masuk), pulang: ringkasRekaman_(r.pulang), berikut: berikut,
         cabang: cab ? { nama: cab.nama, lat: num_(cab.lat), lng: num_(cab.lng), radius: num_(cab.radius_meter, 100) } : null,
         bulan: rb.hit, saldo: saldo, wajah: bio && bio.emb ? bio.status : 'belum',
@@ -1573,19 +1731,30 @@ function aksiAbsensi_() {
     'absen.mulai': { fn: function (ctx, p) {
       var k = DB.get('Karyawan', ctx.me.id), bio = DB.get('Biometrik', k.id);
       if (!bio || !bio.emb || bio.status !== 'aktif') throw galat_('BELUM_DAFTAR_WAJAH', 'Daftarkan wajah Anda terlebih dahulu.');
-      var semua = ['kedip', 'kiri', 'kanan', 'senyum'], pilih = [];
-      var acakB = bytesAcak_(8);
-      pilih.push('kedip');
-      var sisa = semua.slice(1); pilih.push(sisa[(acakB[0] & 0xff) % 3]);
-      if ((acakB[1] & 0xff) % 2) { var s2 = sisa.filter(function (x) { return pilih.indexOf(x) === -1; }); pilih.push(s2[(acakB[2] & 0xff) % s2.length]); }
-      for (var i = pilih.length - 1; i > 0; i--) { var jx = (acakB[3 + i] & 0xff) % (i + 1), tmp = pilih[i]; pilih[i] = pilih[jx]; pilih[jx] = tmp; }
+      var pilih = tantanganAcak_();
       var nonce = acak_(24);
       CacheService.getScriptCache().put('nonce_' + nonce, JSON.stringify({ u: k.id, t: Date.now(), c: pilih }), 300);
       var now = Date.now(), tgl = tanggalShift_(k, now), libur = setLibur_(), j = jadwalPada_(k, tgl, libur);
-      var cab = settingYa_('ABSEN_SEMUA_CABANG') ? DB.all('Cabang') : [cabangKaryawan_(k)].filter(Boolean);
-      return { nonce: nonce, tantangan: pilih, server: now, tgl: tgl,
-        cabang: cab.map(function (c) { return { nama: c.nama, lat: num_(c.lat), lng: num_(c.lng), radius: num_(c.radius_meter, 100) }; }),
-        akurasiMaks: settingAngka_('GPS_AKURASI_MAKS'), jadwal: { jam_masuk: j.jam_masuk, jam_pulang: j.jam_pulang, kerja: j.kerja } };
+      // cadangan: bila sinyal hilang di tengah absen, rekaman ini masih bisa dikirim nanti lewat absen.susulan
+      var dev = p.device && String(p.device.id || '').length >= 16 ? sha256Hex_('dev|' + p.device.id) : '';
+      return { nonce: nonce, tantangan: pilih, server: now, tgl: tgl, cabang: cabangAbsen_(k), akurasiMaks: settingAngka_('GPS_AKURASI_MAKS'), jadwal: { jam_masuk: j.jam_masuk, jam_pulang: j.jam_pulang, kerja: j.kerja },
+        cadangan: dev && settingYa_('ABSEN_OFFLINE') ? buatTiketAbsen_(k, p, dev, [pilih]) : null };
+    } },
+
+    /* Bekal absen tanpa sinyal: diambil HP selagi terhubung, berlaku BEKAL_HARI hari */
+    'absen.bekal': { fn: function (ctx, p) {
+      var k = DB.get('Karyawan', ctx.me.id), bio = DB.get('Biometrik', k.id), now = Date.now(), tz = zonaKaryawan_(k);
+      if (!settingYa_('ABSEN_OFFLINE')) return { aktif: false, alasan: 'MATI' };
+      if (!bio || !bio.emb || bio.status !== 'aktif') return { aktif: false, alasan: 'WAJAH' };
+      var dev = statusPerangkat_(k, p.device || {});
+      if (dev.status !== 'aktif' && dev.status !== 'baru_otomatis') return { aktif: false, alasan: 'PERANGKAT' };
+      var c = []; while (c.length < BEKAL_JUMLAH) c.push(tantanganAcak_());
+      var t = buatTiketAbsen_(k, p, dev.hash, c), hari = tanggal_(tz, new Date(now)), dari = tambahHari_(hari, -1), sampai = tambahHari_(hari, BEKAL_HARI), libur = setLibur_(), cuti = petaCuti_(dari, sampai)[k.id] || [];
+      return { aktif: true, tiket: t.tiket, nomor: t.nomor, tantangan: c, dibuat: t.dibuat, sampai: t.dibuat + BEKAL_HARI * 864e5, maksJam: settingAngka_('OFFLINE_MAKS_JAM'), tinjau: settingYa_('OFFLINE_TINJAU'), zona: tz,
+        cabang: cabangAbsen_(k), akurasiMaks: settingAngka_('GPS_AKURASI_MAKS'), hari: rentangTanggal_(dari, sampai).map(function (x) {
+          var q = cuti.filter(function (y) { return y.mulai <= x && y.selesai >= x; })[0];
+          return Object.assign({ tgl: x, izin: q ? { status: q.jenis, label: LABEL_STATUS_HARI[q.jenis], kategori: q.kategori || '' } : null }, jadwalHari_(jadwalPada_(k, x, libur)));
+        }) };
     } },
 
     /* Kirim absensi — validasi final di server */
@@ -1593,97 +1762,32 @@ function aksiAbsensi_() {
       var c = CacheService.getScriptCache(), now = Date.now(), tiket = 'nonce_' + teks_(p.nonce, 40);
       var n = c.get(tiket), basi = 'Sesi absensi kedaluwarsa. Silakan ulangi dari awal.';
       wajib_(n, basi);
-      var nn = JSON.parse(n);                                      // sekali pakai: dibuang di langkah 7, setelah dapat giliran menulis
+      var nn = JSON.parse(n);                                      // sekali pakai: dibuang setelah dapat giliran menulis
       var k = DB.get('Karyawan', ctx.me.id);
       wajib_(nn.u === k.id && now - nn.t < 300000, 'Sesi absensi tidak sah. Silakan ulangi.');
-      var jenis = p.jenis === 'pulang' ? 'pulang' : 'masuk', tz = zonaKaryawan_(k), libur = setLibur_();
-      var tgl = tanggalShift_(k, now), j = jadwalPada_(k, tgl, libur);
+      return catatAbsenWajah_(k, p, { ts: now, tantangan: nn.c, foto: nn.f || '',
+        simpanFoto: function (id) { nn.f = id; c.put(tiket, JSON.stringify(nn), Math.max(1, Math.ceil((nn.t + 300000 - Date.now()) / 1000))); },   // permintaan diulang karena server ramai: foto yang sudah tersimpan dipakai lagi
+        cek: function () { wajib_(c.get(tiket), basi); },          // sudah dipakai permintaan lain yang sampai lebih dulu
+        selesai: function () { c.remove(tiket); } });
+    } },
 
-      // 1) perangkat
-      var infoDev = statusPerangkat_(k, p.device || {});
-      if (infoDev.status === 'perlu_setuju') {
-        kunci_(function () { daftarPerangkat_(k, p.device, infoDev, 'menunggu'); });
-        throw galat_('PERANGKAT_MENUNGGU', 'Perangkat baru terdeteksi. Permintaan persetujuan sudah dikirim ke HRD; Anda bisa absen setelah disetujui.');
-      }
-      if (infoDev.status !== 'aktif' && infoDev.status !== 'baru_otomatis') throw pesanPerangkat_(infoDev.status);
-
-      // 2) jadwal & duplikat
-      var rekHariIni = rekamanHari_(DB.all(tabAbsensi_(tgl)).filter(function (r) { return r.id_karyawan === k.id && r.tanggal === tgl; }))[k.id + '|' + tgl] || {};
-      if (jenis === 'masuk') {
-        if (rekHariIni.masuk) throw galat_('DUPLIKAT', 'Anda sudah absen masuk pukul ' + String(rekHariIni.masuk.waktu_server).slice(11, 16) + '.');
-        if (j.ada && j.kerja && now < j.tMasuk - settingAngka_('BUKA_SEBELUM_MENIT') * 60000) throw galat_('BELUM_WAKTUNYA', 'Absen masuk dibuka pukul ' + fmt_(new Date(j.tMasuk - settingAngka_('BUKA_SEBELUM_MENIT') * 60000), tz, 'HH:mm') + '.');
-        if (j.ada && j.kerja && now > j.tPulang) throw galat_('LEWAT_JADWAL', 'Jadwal kerja hari ini sudah berakhir. Ajukan verifikasi manual atau izin bila perlu.');
-      } else {
-        if (!rekHariIni.masuk) throw galat_('BELUM_MASUK', 'Anda belum absen masuk hari ini.');
-        if (rekHariIni.pulang) throw galat_('DUPLIKAT', 'Anda sudah absen pulang pukul ' + String(rekHariIni.pulang.waktu_server).slice(11, 16) + '.');
-      }
-
-      // 3) GPS
-      var gps = p.gps || {}, lat = num_(gps.lat, NaN), lng = num_(gps.lng, NaN), akurasi = num_(gps.akurasi, 9999);
-      wajib_(isFinite(lat) && isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180, 'Lokasi GPS wajib aktif untuk absensi.');
-      if (akurasi > settingAngka_('GPS_AKURASI_MAKS')) throw galat_('GPS_LEMAH', 'Sinyal GPS lemah (akurasi ' + Math.round(akurasi) + ' m). Pindah ke area terbuka lalu coba lagi.');
-      var dekat = cabangTerdekat_(k, lat, lng);
-      if (!dekat) throw galat_('CABANG_BELUM', 'Lokasi kantor Anda belum diatur. Hubungi HRD.');
-      var radius = num_(dekat.cab.radius_meter, 100), jarak = dekat.jarak, lapangan = punyaPenanda_(k, 'LAPANGAN'), jauh = lapangan && jarak > radius + Math.min(akurasi, radius);
-
-      // 4) wajah & liveness
-      var bio = DB.get('Biometrik', k.id);
-      if (!bio || !bio.emb || bio.status !== 'aktif') throw galat_('BELUM_DAFTAR_WAJAH', 'Daftarkan wajah Anda terlebih dahulu.');
-      wajib_(validDeskriptor_(p.descriptor), 'Data wajah tidak lengkap. Ulangi pemindaian wajah.');
-      var embs = bukaEmb_(bio.emb); wajib_(embs, 'Data wajah tersimpan tidak dapat dibaca. Hubungi HRD untuk pendaftaran ulang.');
-      var dist = jarakTerdekat_(embs, p.descriptor), skorWajah = Math.max(0, Math.min(100, Math.round((1 - dist / 1.2) * 100)));
-      var tantanganOk = p.liveness && p.liveness.lolos === true && Array.isArray(p.liveness.langkah) &&
-        nn.c.every(function (x) { return p.liveness.langkah.indexOf(x) > -1; });
-
-      // 5) keputusan
-      var alasanTolak = '';
-      if (!tantanganOk) alasanTolak = 'Verifikasi liveness tidak lolos. Ikuti instruksi di layar lalu coba lagi.';
-      else if (dist > settingAngka_('WAJAH_AMBANG')) alasanTolak = 'Wajah tidak cocok dengan data terdaftar. Pastikan wajah terlihat jelas tanpa masker, lalu coba lagi.';
-      else if (!lapangan && jarak > radius + Math.min(akurasi, radius)) alasanTolak = 'Anda berada ' + Math.round(jarak) + ' m dari ' + dekat.cab.nama + ' (batas radius ' + radius + ' m). Dekati lokasi lalu coba lagi.';
-      var risiko = hitungRisiko_(k, p, now, dekat.cab, jarak, dist, infoDev);
-      var nilai = nilaiAbsen_(k, tgl, jenis, now), statusDasar = nilai.status, telat = nilai.telat;
-      var status = alasanTolak ? 'ditolak' : risiko.skor >= settingAngka_('SKOR_TANDAI') ? 'ditandai' : statusDasar;
-      var gagalKey = 'gagalw_' + k.id + '_' + tgl, gagalN = 0;
-      if (alasanTolak && dist > settingAngka_('WAJAH_AMBANG')) { gagalN = Number(c.get(gagalKey) || 0) + 1; c.put(gagalKey, String(gagalN), 21600); }
-
-      // 6) foto bukti (di luar kunci)
-      var catatan = (!j.kerja && j.ada ? 'Di luar jadwal kerja' + (j.libur ? ' (' + j.libur + ')' : '') : '') + (alasanTolak ? (j.kerja ? '' : '; ') + alasanTolak : '');
-      if (jauh) catatan = [catatan, 'Di luar kantor (karyawan lapangan)'].filter(String).join('; ');
-      var fotoId = nn.f || '';                                     // permintaan diulang karena server ramai: foto yang sudah tersimpan dipakai lagi
-      if (!fotoId) try { fotoId = simpanGambar_(p.foto, k.nik + '_' + jenis + '_' + fmt_(new Date(now), tz, 'yyyyMMdd_HHmmss') + '.jpg', folderTanggal_(tgl)); }
-      catch (e) { if (e.code) throw e; console.warn('Gagal simpan foto: ' + e.message); }
-      if (fotoId && !nn.f) { nn.f = fotoId; c.put(tiket, JSON.stringify(nn), Math.max(1, Math.ceil((nn.t + 300000 - Date.now()) / 1000))); }
-
-      // 7) tulis di dalam kunci pendek
-      var row = kunci_(function () {
-        wajib_(c.get(tiket), basi);                                // sudah dipakai permintaan lain yang sampai lebih dulu
-        if (status !== 'ditolak') {
-          var cek = rekamanHari_(DB.all(tabAbsensi_(tgl)).filter(function (r) { return r.id_karyawan === k.id && r.tanggal === tgl; }))[k.id + '|' + tgl] || {};
-          if (cek[jenis]) throw galat_('DUPLIKAT', 'Absensi ' + jenis + ' Anda sudah tercatat pukul ' + String(cek[jenis].waktu_server).slice(11, 16) + '.');
-        }
-        var devRow = infoDev.row;
-        if (infoDev.status === 'baru_otomatis') devRow = daftarPerangkat_(k, p.device, infoDev, 'aktif');
-        var r = { id: uuid_(), id_karyawan: k.id, tanggal: tgl, jenis: jenis, waktu_server: waktu_(tz), ts: now, waktu_klien: num_(p.waktu_klien) ? fmt_(new Date(num_(p.waktu_klien)), tz, 'yyyy-MM-dd HH:mm:ss') : '',
-          lat: lat, lng: lng, akurasi_gps: Math.round(akurasi * 10) / 10, jarak_ke_kantor: Math.round(jarak), id_cabang: dekat.cab.id, skor_wajah: skorWajah,
-          status_liveness: tantanganOk ? 'lolos' : 'gagal', id_perangkat: devRow ? devRow.id : '', link_foto: fotoId, status: status, status_dasar: statusDasar,
-          telat_menit: telat, skor_risiko: risiko.skor, sinyal: risiko.sinyal.length ? JSON.stringify(risiko.sinyal) : '', metode: 'WAJAH', id_petugas: '',
-          client_id: teks_(p.clientId, 60), catatan: catatan, ditinjau_oleh: '' };
-        DB.insert(tabAbsensi_(tgl), [r]);
-        if (status === 'ditandai') {
-          DB.insert('Log_Kecurigaan', [{ id_absensi: r.id, bulan: bulanKey_(tgl), id_karyawan: k.id, tanggal: tgl, jenis_sinyal: risiko.sinyal.map(function (x) { return x.k; }).join(','),
-            detail: risiko.sinyal.map(function (x) { return x.l; }).join('; '), skor: risiko.skor, tingkat: risiko.tingkat, status_tindak_lanjut: 'baru' }]);
-          kirimKeAdmin_('ABSEN_DITANDAI', k, { nama_karyawan: k.nama, jenis: jenis, waktu: String(r.waktu_server).slice(11, 16), sinyal: risiko.sinyal.map(function (x) { return x.l; }).join(', ') }, r.id);
-        }
-        c.remove(tiket);
-        return r;
-      });
-      var pesan = status === 'ditolak' ? alasanTolak
-        : status === 'ditandai' ? 'Absensi tercatat dan akan ditinjau HRD.'
-        : status === 'terlambat' ? 'Absen masuk tercatat. Anda terlambat ' + telat + ' menit.'
-        : status === 'pulang_cepat' ? 'Absen pulang tercatat sebelum jam pulang (' + j.jam_pulang + ').'
-        : 'Absen ' + jenis + ' berhasil.' + (jauh ? ' Dicatat di luar kantor.' : '');
-      return { status: status, pesan: pesan, jenis: jenis, lapangan: lapangan, waktu: String(row.waktu_server).slice(11, 19), tgl: tgl, jarak: Math.round(jarak), radius: radius, cabang: dekat.cab.nama,
-        skor_wajah: skorWajah, telat: telat, id: row.id, bolehManual: gagalN >= 2, risiko: status === 'ditandai' ? risiko.sinyal.map(function (x) { return x.l; }) : [] };
+    /* Absen yang direkam HP saat tidak ada sinyal. Pemeriksaannya sama dengan absen biasa, memakai jam kejadian */
+    'absen.susulan': { tulis: true, lockSendiri: true, fn: function (ctx, p) {
+      var k = DB.get('Karyawan', ctx.me.id), now = Date.now(), tz = zonaKaryawan_(k), b = bacaTiketAbsen_(p.tiket), ke = num_(p.ke, -1), jenis = p.jenis === 'pulang' ? 'pulang' : 'masuk', koreksi = ' Ajukan koreksi absen.';
+      if (!b || b.u !== k.id || !b.c || !b.c[ke]) throw galat_('BEKAL_TIDAK_SAH', 'Absen tanpa sinyal ini tidak dapat dikenali server.' + koreksi);
+      var nomor = b.n + '-' + ke, ada = kirimanLama_(k, nomor, b.i); if (ada) return hasilKirimanLama_(ada);
+      if (!settingYa_('ABSEN_OFFLINE')) throw galat_('OFFLINE_MATI', 'Absen tanpa sinyal tidak dipakai di perusahaan Anda.' + koreksi);
+      if (sha256Hex_('dev|' + ((p.device || {}).id || '')).slice(0, 32) !== b.d) throw galat_('BEKAL_TIDAK_SAH', 'Absen tanpa sinyal ini berasal dari HP lain.' + koreksi);
+      var j = jamKejadian_(b, p, jenis, now), maks = settingAngka_('OFFLINE_MAKS_JAM'), hari = tanggal_(tz, new Date(j.ts)), hariKirim = tanggal_(tz, new Date(now)), jam = function (t) { return fmt_(new Date(t), tz, 'HH:mm'); };
+      if (j.ts > b.i + BEKAL_HARI * 864e5) throw galat_('BEKAL_HABIS', 'HP ini sudah lebih dari ' + BEKAL_HARI + ' hari tidak terhubung ke server saat absen.' + koreksi);
+      if (now - j.ts > maks * 3600e3) throw galat_('LEWAT_BATAS_KIRIM', 'Absen tanpa sinyal harus terkirim paling lama ' + maks + ' jam. Absen ini baru sampai setelah ' + Math.floor((now - j.ts) / 3600e3) + ' jam.' + koreksi);
+      var terima = (hariKirim === hari ? '' : tglIndo_(hariKirim).slice(0, -5) + ' ') + jam(now), kontak = (tanggal_(tz, new Date(b.i)) === hari ? '' : tglIndo_(tanggal_(tz, new Date(b.i))).slice(0, -5) + ' ') + jam(b.i);
+      // sampai kurang dari 3 menit setelah absen: jamnya masih dibuktikan server, tidak perlu ditinjau orang
+      var detik = Math.round((now - j.ts) / 1000), singkat = detik <= 180 && !j.sinyal.length;
+      var gps = p.gps || {}, isi = Object.assign({}, p, { waktu_klien: j.ts, clientId: nomor, gps: Object.assign({}, gps, { ts: num_(gps.ts) ? num_(gps.ts) + (num_(gps.beda, 0) > 60000 ? 0 : j.geser) : 0 }) });
+      return catatAbsenWajah_(k, isi, { ts: j.ts, tantangan: b.c[ke], foto: '', luring: { jamHp: num_(p.waktu_klien), tinjau: settingYa_('OFFLINE_TINJAU') && !singkat, catatan: singkat ? 'Sinyal terputus saat absen' : 'Tanpa sinyal, diterima server ' + terima,
+          sinyal: [singkat ? { k: 'offline', b: 10, l: 'Sinyal terputus saat absen, sampai ke server ' + detik + ' detik kemudian' } : { k: 'offline', b: 20, l: 'Absen tanpa sinyal: jam HP ' + jam(j.ts) + ', diterima server ' + terima + ', terakhir terhubung ' + kontak }].concat(j.sinyal) },
+        cek: function () { if (kirimanLama_(k, nomor, b.i)) throw galat_('SERVER_BUSY', 'Kiriman yang sama sedang diproses.'); } });   // HP mencoba lagi, lalu mendapat hasil yang sudah tercatat
     } },
 
     /* Permintaan verifikasi manual (wajah gagal berulang) — ditinjau HRD, tidak di-bypass otomatis */
@@ -2531,7 +2635,7 @@ function aksiAdmin_() {
           var dev = DB.get('Perangkat', r.id_perangkat), pt = DB.get('Karyawan', r.id_petugas), rv = DB.get('Karyawan', r.ditinjau_oleh);
           return { id: r.id, jenis: r.jenis, waktu: r.waktu_server, waktu_klien: r.waktu_klien, status: r.status, status_dasar: r.status_dasar, telat: num_(r.telat_menit),
             lat: num_(r.lat, null), lng: num_(r.lng, null), akurasi: num_(r.akurasi_gps, null), jarak: r.jarak_ke_kantor === '' ? null : num_(r.jarak_ke_kantor), skor_wajah: r.skor_wajah === '' ? null : num_(r.skor_wajah),
-            liveness: r.status_liveness, risiko: num_(r.skor_risiko), sinyal: sinyalDari_(r), metode: r.metode, petugas: pt ? pt.nama : '', foto: r.link_foto ? 1 : 0,
+            liveness: r.status_liveness, risiko: num_(r.skor_risiko), sinyal: sinyalDari_(r), metode: r.metode, luring: tanpaSinyal_(r) ? 1 : 0, petugas: pt ? pt.nama : '', foto: r.link_foto ? 1 : 0,
             perangkat: dev ? dev.model + ' (' + dev.status + ')' : '', catatan: r.catatan, ditinjau: rv ? rv.nama : '' };
         }),
         kecurigaan: logs.map(function (l) { return { id: l.id, id_absensi: l.id_absensi, detail: l.detail, tingkat: l.tingkat, skor: num_(l.skor), status: l.status_tindak_lanjut, catatan: l.catatan_tinjau }; }) };
@@ -4080,6 +4184,15 @@ function isiDataContoh() {
             id_perangkat: '', link_foto: '', status: tk < j.tPulang ? 'pulang_cepat' : 'valid', status_dasar: tk < j.tPulang ? 'pulang_cepat' : 'valid', telat_menit: 0, skor_risiko: 0, sinyal: '', metode: 'KOREKSI', id_petugas: kor.oleh, client_id: '', catatan: 'Koreksi: ' + kor.alasan, ditinjau_oleh: kor.oleh }); }
         } else if (tsP <= now) buatAbsen('pulang', tsP, tsP < j.tPulang ? 'pulang_cepat' : 'valid');
       });
+    }
+    // satu absen tanpa sinyal milik akun coba karyawan pada hari kerja terakhirnya: contoh yang harus ditinjau HRD
+    var cobaK = (semua.filter(function (s) { return s.o[8] === 'karyawan'; })[0] || {}).k, luring = null;
+    if (cobaK) Object.keys(perTab).forEach(function (t) { perTab[t].forEach(function (r) { if (r.id_karyawan === cobaK.id && r.jenis === 'masuk' && r.metode === 'WAJAH' && !r.sinyal && r.ts < now - 4 * 3600e3 && (!luring || r.ts > luring.ts)) luring = r; }); });
+    if (luring) {
+      var jamT = function (t) { return fmt_(new Date(t), ZONA_DEFAULT, 'HH:mm'); }, terima = luring.ts + 157 * 60000;
+      var sg = { k: 'offline', b: 20, l: 'Absen tanpa sinyal: jam HP ' + jamT(luring.ts) + ', diterima server ' + jamT(terima) + ', terakhir terhubung ' + jamT(luring.ts - 48 * 60000) };
+      kasus.push({ r: luring, k: cobaK, sinyal: [sg], skor: 20, status: luring.status });
+      luring.status = 'ditandai'; luring.skor_risiko = 20; luring.sinyal = JSON.stringify([sg]); luring.catatan = 'Tanpa sinyal, diterima server ' + jamT(terima);
     }
     // 5 kasus terbaru menunggu tinjauan HRD; yang lebih lama sudah diputuskan (sebagian besar diterima)
     kasus.sort(function (a, b) { return b.r.ts - a.r.ts; }).forEach(function (x, urut) {

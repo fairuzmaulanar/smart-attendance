@@ -25,13 +25,13 @@ function kartuShift(b, now, jarak) {
   var ada = b.wajah === 'aktif', rentang = j.jam_masuk + ' – ' + j.jam_pulang, isi, ket = '', tombol;
   var chip = function (warna, ik, teks) { return '<span class="ks-chip' + (warna ? ' ' + warna : '') + '">' + ikon(ik) + '<span>' + esc(teks) + '</span></span>'; };
   var tbl = function (aksi, ik, teks, garis) { return '<button type="button" class="tombol-absen' + (garis ? ' garis' : '') + '"' + (aksi ? ' data-aksi="' + aksi + '"' : ' disabled') + '>' + ikon(ik, 'ik-b') + teks + '</button>'; };
-  var tanda = p ? chip('hijau', 'check-circle-2', 'Selesai') : m ? chip(m.status === 'terlambat' ? 'kuning' : 'hijau', m.status === 'terlambat' ? 'clock' : 'check-circle-2', 'Masuk ' + m.jam)
+  var tanda = p ? (p.tunggu || m && m.tunggu ? chip('kuning', 'hourglass', 'Belum terkirim') : chip('hijau', 'check-circle-2', 'Selesai')) : m && m.tunggu ? chip('kuning', 'hourglass', 'Masuk ' + m.jam) : m ? chip(m.status === 'terlambat' ? 'kuning' : 'hijau', m.status === 'terlambat' ? 'clock' : 'check-circle-2', 'Masuk ' + m.jam)
     : jarak === null ? chip('', 'map-pin', b.cabang ? b.cabang.nama : 'Lokasi belum diatur')
     : !jauh ? chip('hijau', 'map-pin', 'Di area kantor') : chip(orangLapangan() ? '' : 'kuning', 'map-pin', jarakTeks(jarak) + ' dari kantor');
   if (m && p) {
     var total = jamMenitSelisih(m.jam, p.jam); if (total < 0) total += 1440;          // shift malam: pulang di hari berikutnya
     isi = '<p class="ks-label">Total kerja hari ini</p><p class="ks-lama">' + lamaTeks(total) + '</p><dl class="ks-dua"><div><dt>Masuk</dt><dd>' + m.jam + '</dd></div><div><dt>Pulang</dt><dd>' + p.jam + '</dd></div>' + (kerja ? '<div><dt>Jadwal</dt><dd>' + rentang + '</dd></div>' : '') + '</dl>';
-    ket = 'Absensi hari ini selesai.';
+    ket = p.tunggu || m.tunggu ? 'Tersimpan di HP ini, menunggu sinyal.' : 'Absensi hari ini selesai.';
   } else if (m) {
     var awal = new Date(b.tgl + 'T' + m.jam + ':00' + offsetZona(z)).getTime(); if (j.tMasuk && awal < j.tMasuk - 432e5) awal += 864e5;
     var sisa = kerja ? (j.tPulang - now) / 60000 : 0, pas = !kerja || sisa <= 0, maju = kerja ? Math.max(0, Math.min(100, Math.round((now - j.tMasuk) / (j.tPulang - j.tMasuk) * 100))) : 0;
@@ -60,16 +60,16 @@ function kartuShift(b, now, jarak) {
 function catatanHari(b) {
   var baris = [['Masuk', b.masuk], ['Pulang', b.pulang]].filter(function (x) { return x[1]; }); if (!baris.length) return '';
   return '<section class="kartu"><h2 class="sr">Catatan absen hari ini</h2><div class="daftar daftar-catat">' + baris.map(function (x) {
-    var r = x[1], cara = { WAJAH: r.skor !== null ? 'Wajah cocok ' + r.skor + '%' : 'Wajah cocok', QR: 'Scan QR di pos', MANUAL: 'Dicatat petugas pos', VERIFIKASI: 'Menunggu verifikasi HRD', KOREKSI: 'Hasil koreksi', IMPOR: 'Data impor' }[r.metode] || '';
-    var warna = r.status === 'terlambat' ? 'w-kuning' : r.status === 'ditandai' ? 'w-jingga' : 'w-hijau';
-    return '<div><span class="avatar ' + warna + '">' + ikon(x[0] === 'Masuk' ? 'check' : 'log-out') + '</span><div class="isi"><b>Absen ' + x[0].toLowerCase() + '</b><small>' + esc([cara, r.jarak !== null ? angka(r.jarak, 0) + '\u00a0m dari kantor' : ''].filter(Boolean).join(', ')) + '</small></div>' +
-      '<div class="ujung"><b class="num">' + r.jam + '</b>' + (r.status === 'terlambat' ? lencana('terlambat', 'Telat ' + r.telat + ' mnt') : r.status !== 'valid' ? lencana(r.status) : '') + '</div></div>'; }).join('') + '</div></section>';
+    var r = x[1], cara = r.tunggu ? 'Tersimpan di HP ini' : (r.luring ? 'Tanpa sinyal, ' : '') + { WAJAH: (r.luring ? 'wajah' : 'Wajah') + (r.skor !== null ? ' cocok ' + r.skor + '%' : ' cocok'), QR: 'Scan QR di pos', MANUAL: 'Dicatat petugas pos', VERIFIKASI: 'Menunggu verifikasi HRD', KOREKSI: 'Hasil koreksi', IMPOR: 'Data impor' }[r.metode];
+    var warna = r.status === 'terlambat' || r.tunggu ? 'w-kuning' : r.status === 'ditandai' ? 'w-jingga' : 'w-hijau';
+    return '<div><span class="avatar ' + warna + '">' + ikon(r.tunggu ? 'hourglass' : x[0] === 'Masuk' ? 'check' : 'log-out') + '</span><div class="isi"><b>Absen ' + x[0].toLowerCase() + '</b><small>' + esc([cara, r.jarak !== null ? angka(r.jarak, 0) + '\u00a0m dari kantor' : ''].filter(Boolean).join(', ')) + '</small></div>' +
+      '<div class="ujung"><b class="num">' + r.jam + '</b>' + (r.status === 'terlambat' ? lencana('terlambat', 'Telat ' + r.telat + ' mnt') : r.status !== 'valid' ? lencana(r.status, r.tunggu ? 'Belum terkirim' : r.luring && r.status === 'ditandai' ? 'Ditinjau HRD' : null) : '') + '</div></div>'; }).join('') + '</div></section>';
 }
 /* Senin sampai Minggu: yang sudah lewat dari riwayat, yang akan datang dari jadwal. riw & jad boleh null (gagal dimuat) */
 function mingguIni(b, riw, jad) {
   var senin = tambahHari(b.tgl, -((new Date(b.tgl + 'T12:00:00Z').getUTCDay() + 6) % 7)), catat = {}, rencana = {};
   riw.forEach(function (r) { (r ? r.hari : []).forEach(function (h) { catat[h.tgl] = h; }); }); (jad ? jad.hari : []).forEach(function (h) { rencana[h.tgl] = h; });
-  var rupa = { hadir: ['hadir', 'check'], terlambat: ['telat', 'clock'], ditandai: ['tandai', 'flag'], izin: ['izin', 'file-text'], cuti: ['izin', 'palmtree'], alpa: ['alpa', 'x'], libur: ['libur', ''] };
+  var rupa = { menunggu: ['telat', 'hourglass'], hadir: ['hadir', 'check'], terlambat: ['telat', 'clock'], ditandai: ['tandai', 'flag'], izin: ['izin', 'file-text'], cuti: ['izin', 'palmtree'], alpa: ['alpa', 'x'], libur: ['libur', ''] };
   return '<ul class="minggu">' + [0, 1, 2, 3, 4, 5, 6].map(function (n) {
     var t = tambahHari(senin, n), kini = t === b.tgl, h = catat[t], x = rencana[t], kode = kini ? b.status : h ? h.kode : '', r = rupa[kode], ket = r ? (kini ? b.label : h.label) : kini ? 'hari ini, belum absen' : '';
     if (!r && !kini && t > b.tgl && x) { if (x.cuti) { r = rupa.cuti; ket = x.cuti; } else if (!x.kerja) { r = rupa.libur; ket = x.libur || 'Libur'; } else ket = 'jadwal ' + x.jam; }
@@ -88,7 +88,7 @@ Router.daftar('beranda', {
   render: function (ctx) {
     return ctx.data().then(function (h) {
       if (ctx.basi()) return;
-      var b = h[0], me = Sesi.me, z = b.zona || Jam.zona, jenis = b.berikut, bl = b.bulan;
+      var b = Luring.timpa(h[0]), me = Sesi.me, z = b.zona || Jam.zona, jenis = b.berikut, bl = b.bulan;
       if (ctx.st.jarakUntuk !== (b.cabang && b.cabang.nama)) { ctx.st.jarak = null; ctx.st.jarakUntuk = b.cabang && b.cabang.nama; }
       var jarak = function () { return ctx.st.jarak === undefined ? null : ctx.st.jarak; };
       var punya = (Sesi.boot && Sesi.boot.menu) || [], baru = [['Kunjungan', 'route', 'jingga', 'kunjungan'], ['Klaim', 'receipt', 'hijau', 'klaim'], ['Slip gaji', 'wallet', 'kuning', 'slip']].filter(function (x) { return punya.indexOf(x[3]) > -1; });
@@ -98,13 +98,14 @@ Router.daftar('beranda', {
       if (baru.length) { var ubin = function (n) { return menu.filter(function (x) { return x[0] === n; })[0]; }, lama = ['Jadwal', 'Kartu QR', 'Koreksi', 'Riwayat', 'Profil'].map(ubin); menu = ['Izin', 'Cuti', 'Lembur'].map(ubin).concat(baru, lama).slice(0, 8); }
       ctx.el.innerHTML = '<div class="hal-beranda"><header class="sapa-kepala"><a class="sapa-foto" href="#/profil" aria-label="Profil saya">' + avatar(me.nama, 'besar') + '</a><div class="sapa-teks"><h1><span>' + sapaan() + ',</span> ' + esc(me.nama.split(' ')[0]) + '</h1><p>' + esc([me.departemen, b.cabang && b.cabang.nama].filter(Boolean).join(' · ') || 'NIK ' + me.nik) + '</p></div>' +
         '<div class="sapa-aksi hanya-hp">' + tombolInstal() + '<button type="button" class="btn btn-ikon lonceng" data-aksi="notif" aria-label="Notifikasi">' + ikon('bell') + '<span class="bdg"' + ($('#bdg-lonceng').hidden ? ' hidden' : '') + '></span></button></div></header>' +
-        (b.perangkat === 'menunggu' ? '<div class="info-kotak" style="margin-bottom:16px">' + ikon('smartphone') + '<div><b>HP ini menunggu persetujuan HRD.</b> Anda bisa absen setelah disetujui.</div></div>' : '') +
+        Luring.kotak() + (b.perangkat === 'menunggu' ? '<div class="info-kotak" style="margin-bottom:16px">' + ikon('smartphone') + '<div><b>HP ini menunggu persetujuan HRD.</b> Anda bisa absen setelah disetujui.</div></div>' : '') +
         '<div class="kisi-beranda"><div class="kol"><section class="kartu-shift" id="kartu-shift" aria-label="Absensi hari ini">' + kartuShift(b, Jam.sekarang(), jarak()) + '</section>' +
         '<nav class="ubin-menu" aria-label="Menu cepat">' + menu.map(function (x) { return '<a href="#/' + x[3] + '"><span class="w-' + x[2] + '">' + ikon(x[1]) + '</span>' + x[0] + '</a>'; }).join('') + '</nav>' + catatanHari(b) + '</div>' +
         '<div class="kol"><section class="kartu"><div class="kartu-kepala"><h2>Minggu ini</h2><a href="#/riwayat" class="kecil tebal tautan-sentuh">Riwayat</a></div><div class="kartu-isi"><div id="minggu-ini"><div class="skel" style="height:62px;border-radius:12px"></div></div>' +
         '<p class="ringkas-bulan"><span class="rb-bulan">' + BULAN[+b.tgl.slice(5, 7) - 1] + ':</span> ' + [[bl.hadir + bl.terlambat + bl.ditandai, 'hadir'], [bl.terlambat, 'terlambat'], [bl.izin + bl.cuti, 'izin atau cuti']].map(function (x) { return '<span><b>' + x[0] + '</b> ' + x[1] + '</span>'; }).join('') + '</p></div></section>' +
         '<a class="kartu kartu-cuti" href="#/pengajuan?baru=cuti"><span class="avatar w-hijau">' + ikon('palmtree') + '</span><span class="isi"><small>Sisa cuti ' + esc(b.saldo.tahun) + '</small><b>' + b.saldo.sisa + ' <i>dari ' + b.saldo.jatah + ' hari</i></b><small>' + (b.menunggu ? b.menunggu + ' pengajuan menunggu persetujuan' : 'Tidak ada pengajuan yang menunggu') + '</small></span>' + ikon('chevron-right') + '</a></div></div></div>';
-      ctx.aksi({ absen: function () { Router.ke('#/absen?jenis=' + jenis); }, 'daftar-wajah': function () { Router.ke('#/daftar-wajah'); }, notif: function () { Shell.panelNotif(); } });
+      ctx.aksi({ absen: function () { Router.ke('#/absen?jenis=' + jenis); }, 'daftar-wajah': function () { Router.ke('#/daftar-wajah'); }, notif: function () { Shell.panelNotif(); },
+        'kirim-luring': function (b) { sibuk(b, Luring.kirim(true)); }, 'tutup-luring': function (b) { Luring.ubah(b.dataset.id, null); b.closest('.kotak-luring').remove(); } });
       ctx.nanti(function () {
         // digambar ulang hanya bila isinya berubah (tiap menit); fokus tombol dikembalikan
         var gambar = function () {
@@ -134,7 +135,7 @@ Router.daftar('absen', {
   render: function (ctx) {
     var def = this, s = def._s = { aktif: true }, lap = document.createElement('div');
     lap.className = 'kamera'; lap.innerHTML = '<h1 class="sr">Absensi dengan verifikasi wajah</h1><video autoplay muted playsinline></video><div class="oval"></div>' +
-      '<div class="atas"><button class="tutup" data-k="tutup" aria-label="Tutup">' + ikon('x') + '</button><span class="chip-k" id="k-gps">' + ikon('map-pin', 'ik-k') + 'Mencari GPS…</span><span class="chip-k" id="k-jam">' + ikon('clock', 'ik-k') + jamLokal(Jam.sekarang(), Jam.zona, true) + '</span></div>' +
+      '<div class="atas"><button class="tutup" data-k="tutup" aria-label="Tutup">' + ikon('x') + '</button><span class="chip-k" id="k-gps">' + ikon('map-pin', 'ik-k') + 'Mencari GPS…</span><span class="chip-k warn" id="k-putus" hidden>' + ikon('wifi-off', 'ik-k') + 'Tanpa sinyal</span><span class="chip-k" id="k-jam">' + ikon('clock', 'ik-k') + jamLokal(Jam.sekarang(), Jam.zona, true) + '</span></div>' +
       '<div class="bawah"><div class="kartu-instruksi"><div class="cincin"><svg viewBox="0 0 56 56"><circle class="jalur" cx="28" cy="28" r="24" fill="none" stroke-width="5"/><circle class="ring" id="k-ring" cx="28" cy="28" r="24" fill="none" stroke-width="5" stroke-linecap="round" stroke-dasharray="150.8" stroke-dashoffset="150.8" style="transition:stroke-dashoffset .3s"/></svg><span id="k-ikon">' + ikon('scan-face') + '</span></div>' +
       '<div style="flex:1;min-width:0"><div class="redup kecil tebal" id="k-langkah">Menyiapkan…</div><h2 id="k-judul">Menyiapkan kamera</h2><div class="redup kecil" id="k-sub">Mohon tunggu sebentar</div><div class="titik-langkah" id="k-titik"></div></div></div></div>';
     document.body.appendChild(lap); kunciGulir(true);
@@ -176,7 +177,7 @@ Router.daftar('absen', {
     };
     // langkah 0: status hari ini
     Q('beranda.data').then(function (b) {
-      if (!s.aktif) return;
+      if (!s.aktif) return; b = Luring.timpa(b);
       if (b.wajah !== 'aktif') throw Object.assign(new Error('Daftarkan wajah Anda terlebih dahulu sebelum absen.'), { kode: 'BELUM_DAFTAR_WAJAH' });
       s.jenis = ctx.q.jenis === 'pulang' || b.berikut === 'pulang' ? 'pulang' : 'masuk';
       if (b.berikut === 'selesai') { hasilLayar({ warna: 'u-hijau', ikon: 'check-circle-2', judul: 'Absensi hari ini selesai', pesan: 'Anda sudah absen masuk dan pulang hari ini.', tombol: '<button class="btn btn-primer btn-besar" data-h="beranda">Ke Beranda</button>' }); return; }
@@ -186,12 +187,12 @@ Router.daftar('absen', {
       var gagalModel = function (e) { throw Object.assign(e, { kode: 'MODEL' }); };
       var modul = muatSkrip('js/wajah.js').then(function () { if (s.aktif) GPS.mulai(function (g, err) { if (!s.aktif) return; perbaruiGps(g, err); }); }, gagalModel);
       return Promise.all([
-        API.panggil('absen.mulai', {}, { diam: true }),
+        mintaMulai(),
         modul.then(function () { return Wajah.siapkan(function (t, p) { if (s.aktif && !s.kamSiap) setInstr('Persiapan', 'Memuat pengenal wajah', t, 'loader', p / 100 * .6); }).catch(gagalModel); }),
         modul.then(function () { if (s.aktif) return Wajah.kameraMulai(video); })
       ]).then(function (r) {
         if (!s.aktif) return;
-        s.mulai = r[0]; s.mulaiTs = Date.now(); s.kamSiap = true; s.live = new Liveness(s.mulai.tantangan); s.fase = 'posisi'; s.pas = 0;
+        s.mulai = r[0]; s.mulaiTs = Date.now(); if (s.mulai.luring) $('#k-putus', lap).hidden = false; s.kamSiap = true; s.live = new Liveness(s.mulai.tantangan); s.fase = 'posisi'; s.pas = 0;
         s.cabang = s.mulai.cabang; perbaruiGps(GPS.terbaik());
         $('#k-titik', lap).innerHTML = s.mulai.tantangan.map(function () { return '<i></i>'; }).join('');
         setInstr('Langkah 1 dari ' + (s.mulai.tantangan.length + 1), 'Posisikan wajah di oval', 'Pastikan wajah terlihat jelas, tanpa masker', 'scan-face', 0);
@@ -199,6 +200,12 @@ Router.daftar('absen', {
       });
     }).catch(function (e) { if (s.aktif) { lap.style.display = 'none'; galatLayar(e); } });
 
+    // tanpa sinyal, atau server terlalu lama menjawab padahal HP ini punya bekal: absen direkam di HP dulu
+    function mintaMulai() {
+      if (Luring.bisa() && navigator.onLine === false) return Promise.resolve().then(function () { return Luring.mulai(s.jenis); });
+      var bisa = Luring.bisa();
+      return API.panggil('absen.mulai', { waktu_klien: Date.now(), device: Perangkat.info() }, { diam: true, sekali: bisa, batasMs: !bisa ? 0 : API.putus ? 7000 : 15000 }).catch(function (e) { if (e.code !== 'JARINGAN' || MODE_DEMO || !Luring.aktif()) throw e; return Luring.mulai(s.jenis); });
+    }
     function perbaruiGps(g, err) {
       var chip = $('#k-gps', lap); if (!chip) return;
       if (err && !g) { chip.className = 'chip-k bad'; chip.innerHTML = ikon('map-pin-off', 'ik-k') + err.pesan; if (err.kode === 'IZIN_GPS' && s.aktif) { s.galatGps = err; } return; }
@@ -240,7 +247,7 @@ Router.daftar('absen', {
       Wajah.deskriptor(video).then(function (desc) {
         if (!s.aktif) return;
         if (!desc) { s.fase = 'akhir'; setInstr('Ulangi', 'Wajah kurang jelas', 'Hadap ke depan dan diam sejenak', 'scan-face'); s.loopT = setTimeout(loop, 200); return; }
-        s.payload = { nonce: s.mulai.nonce, jenis: s.jenis, descriptor: desc, liveness: s.live.hasil(), foto: Wajah.foto(video, 480, .72), waktu_klien: Date.now(), device: Perangkat.info(), clientId: uid(16) };
+        s.payload = { nonce: s.mulai.nonce, jenis: s.jenis, descriptor: desc, liveness: s.live.hasil(), foto: Wajah.foto(video, 480, .72), waktu_klien: Date.now(), device: Perangkat.info(), clientId: s.mulai.cadangan ? s.mulai.cadangan.nomor + '-0' : uid(16) };   // nomor cadangan: bila jawabannya hilang lalu dikirim lagi sebagai absen tanpa sinyal, server tahu ini absen yang sama
         s.fotoLokal = s.payload.foto; s.reqId = uid(14);
         tungguGps();
       });
@@ -252,15 +259,18 @@ Router.daftar('absen', {
       s.tungguMulai = s.tungguMulai || Date.now();
       var lama = Date.now() - s.tungguMulai;
       setInstr('Lokasi', g ? 'Menunggu sinyal GPS lebih akurat' : 'Mencari lokasi GPS', g ? 'Akurasi saat ini ' + Math.round(g.akurasi) + ' m (maks. ' + maks + ' m). Pindah ke area terbuka.' : 'Pastikan GPS/lokasi aktif', 'map-pin', 1);
-      if (lama > 25000 && g) return kirim(g);
-      if (lama > 45000) { lap.style.display = 'none'; return galatLayar({ code: 'GPS_LEMAH', message: 'Lokasi GPS tidak didapat. Aktifkan GPS dan pindah ke area terbuka, lalu coba lagi.' }); }
+      if (lama > 25000 && g && !s.mulai.luring) return kirim(g);
+      if (lama > (s.mulai.luring ? 120000 : 45000)) {   // tanpa bantuan internet, GPS butuh waktu lebih lama untuk mengunci satelit
+        lap.style.display = 'none'; return galatLayar({ code: 'GPS_LEMAH', message: 'Lokasi GPS tidak didapat. Aktifkan GPS dan pindah ke area terbuka, lalu coba lagi.' }); }
       setTimeout(tungguGps, 1000);
     }
     function kirim(g) {
-      s.payload.gps = { lat: g.lat, lng: g.lng, akurasi: g.akurasi, ts: g.ts, alt: g.alt, speed: g.speed };
+      s.payload.gps = { lat: g.lat, lng: g.lng, akurasi: g.akurasi, ts: g.ts, beda: g.ts - g.diterima, alt: g.alt, speed: g.speed };   // beda: jam satelit dibanding jam HP
       s.payload.waktu_klien = Date.now();   // dikirim ulang setelah koneksi putus: jam lama akan disangka jam HP yang salah
+      if (s.mulai.luring) return simpanLuring(s.mulai, g, true);
       setInstr('Mengirim', 'Memverifikasi wajah dan lokasi…', 'Server memeriksa wajah, lokasi, dan waktu', 'loader', 1);
-      API.panggil('absen.kirim', s.payload, { reqId: s.reqId, diam: true }).then(function (h) { tampilHasil(h); }, function (e) {
+      API.panggil('absen.kirim', s.payload, { reqId: s.reqId, diam: true, batasMs: s.mulai.cadangan ? 30000 : 0 }).then(function (h) { tampilHasil(h); }, function (e) {
+        if (e.code === 'JARINGAN' && s.aktif && s.mulai.cadangan) return simpanLuring(Object.assign({ ke: 0, tgl: s.mulai.tgl }, s.mulai.cadangan), g);
         if (e.code === 'JARINGAN' && Date.now() - s.mulaiTs < 270000) {              // tahan & kirim ulang otomatis (reqId sama, idempoten)
           setInstr('Terputus', 'Tidak ada koneksi', 'Absensi akan dikirim otomatis saat koneksi kembali…', 'wifi-off', 1);
           s.online = function () { if (s.aktif) kirim(g); }; window.addEventListener('online', s.online, { once: true });
@@ -269,9 +279,26 @@ Router.daftar('absen', {
         lap.style.display = 'none'; galatLayar(e);
       });
     }
+    /* simpan di HP. coba: sinyal mungkin sudah kembali selama merekam, jadi kirim sekali dulu sebelum menampilkan "belum terkirim" */
+    function simpanLuring(m, g, coba) {
+      var d = s.cabang.map(function (c) { return { c: c, d: haversine(g.lat, g.lng, c.lat, c.lng) }; }).sort(function (a, b) { return a.d - b.d; })[0], x;
+      if (d && !orangLapangan() && d.d > d.c.radius + Math.min(g.akurasi, d.c.radius)) { lap.style.display = 'none'; return galatLayar({ code: 'JAUH', message: 'Anda berada ' + jarakTeks(d.d) + ' dari ' + d.c.nama + ' (batas ' + d.c.radius + ' m). Dekati lokasi lalu coba lagi.' }); }
+      try { x = Luring.simpan(m, s.payload, d); } catch (e) { lap.style.display = 'none'; return galatLayar(e); }
+      var tersimpan = function () {
+        if (!s.aktif) return; lap.style.display = 'none'; if (navigator.vibrate) navigator.vibrate(60);
+        var tgl = tglLokal(x.batas, Jam.zona);
+        hasilLayar({ warna: 'u-kuning', ikon: 'wifi-off', judul: 'Absen ' + x.jenis + ' tersimpan di HP', pesan: 'Belum ada sinyal. Absen dikirim sendiri saat ada sinyal dan aplikasi ini terbuka, paling lambat ' + hariIndo(tgl) + ' pukul ' + jamLokal(x.batas, Jam.zona) + '.',
+          ringkas: '<div class="baris" style="margin-bottom:8px"><img class="foto-hasil" src="' + s.fotoLokal + '" width="84" height="84" alt="Foto bukti absensi"><div><b style="font-size:24px" class="num">' + x.jam + '</b><div class="redup kecil">' + tglIndo(x.tgl, true) + '</div></div></div>' +
+            (d ? '<div class="baris-antara"><span class="redup">Lokasi</span><b style="text-align:right">' + jarakTeks(d.d) + ' dari ' + esc(d.c.nama) + '</b></div>' : '') + '<div class="baris-antara"><span class="redup">Status</span>' + lencana('menunggu', 'Belum terkirim') + '</div>',
+          tombol: '<button class="btn btn-primer btn-besar" data-h="beranda">Ke Beranda</button>' });
+      };
+      if (!coba || navigator.onLine === false) return tersimpan();
+      setInstr('Mengirim', 'Mencoba mengirim absen…', 'Sudah tersimpan di HP, jadi tidak akan hilang', 'loader', 1);
+      Luring._satu(x, 20000).then(function (r) { if (!s.aktif) return; if (r[0] === 'terkirim' && !r[1].ganda) return tampilHasil(r[1]); if (r[0] === 'gagal') { Luring.ubah(x.id, null); lap.style.display = 'none'; return r[1].status === 'ditolak' ? tampilHasil(r[1]) : galatLayar(r[1]); } if (r[0] === 'terkirim') return galatLayar({ code: 'DUPLIKAT', message: r[1].pesan }); tersimpan(); });
+    }
     function tampilHasil(h) {
       if (!s.aktif) return; lap.style.display = 'none';
-      Data.setelahTulis(); if (navigator.vibrate) navigator.vibrate(h.status === 'ditolak' ? [80, 60, 80] : 60);
+      Luring.hasil(h); Data.setelahTulis(); Luring.siapkan(); if (navigator.vibrate) navigator.vibrate(h.status === 'ditolak' ? [80, 60, 80] : 60);
       var cfg = { valid: ['u-hijau', 'check', h.jenis === 'pulang' ? 'Absen pulang berhasil' : 'Absen masuk berhasil'], terlambat: ['u-kuning', 'clock', 'Absen masuk tercatat'], pulang_cepat: ['u-biru', 'log-out', 'Absen pulang tercatat'],
         ditandai: ['u-oranye', 'shield-alert', 'Absensi perlu ditinjau HRD'], ditolak: ['u-merah', 'x', 'Absensi ditolak'] }[h.status];
       var ringkas = h.status === 'ditolak' ? '' : '<div class="baris" style="margin-bottom:8px"><img class="foto-hasil" src="' + s.fotoLokal + '" width="84" height="84" alt="Foto bukti absensi"><div><b style="font-size:24px" class="num">' + esc(h.waktu) + '</b><div class="redup kecil">' + tglIndo(h.tgl, true) + '</div></div></div>' +
@@ -417,7 +444,7 @@ Router.daftar('riwayat', {
         var det = el.parentElement.querySelector('.detail-riw'), x = r.hari.filter(function (z) { return z.tgl === el.dataset.tgl; })[0]; if (!x) return;
         if (!det.hidden) { det.hidden = true; el.setAttribute('aria-expanded', 'false'); return; } det.hidden = false; el.setAttribute('aria-expanded', 'true');
         var blok = function (rk, label) { return rk ? '<div style="flex:1"><div class="foto-banding" style="grid-template-columns:1fr"><figure><div class="bingkai" style="aspect-ratio:1" data-foto="' + rk.id + '">' + (rk.foto ? ikon('image') : ikon('image-off')) + '</div><figcaption>' + label + ' ' + rk.jam + '</figcaption></figure></div>' +
-          '<div class="kecil redup" style="text-align:center">' + (rk.jarak !== null ? angka(rk.jarak, 0) + '\u00a0m' : '') + (rk.skor !== null ? ' · wajah ' + rk.skor + '%' : '') + (rk.metode && rk.metode !== 'WAJAH' ? ' · ' + (rk.metode === 'KOREKSI' ? 'hasil koreksi' : rk.metode) : '') + '</div></div>' : ''; };
+          '<div class="kecil redup" style="text-align:center">' + (rk.jarak !== null ? angka(rk.jarak, 0) + '\u00a0m' : '') + (rk.skor !== null ? ' · wajah ' + rk.skor + '%' : '') + (rk.metode && rk.metode !== 'WAJAH' ? ' · ' + (rk.metode === 'KOREKSI' ? 'hasil koreksi' : rk.metode) : '') + (rk.luring ? ' · tanpa sinyal' : '') + '</div></div>' : ''; };
         det.innerHTML = '<div class="baris" style="align-items:flex-start">' + blok(x.masuk, 'Masuk') + blok(x.pulang, 'Pulang') + (!x.masuk && !x.pulang ? '<span class="redup kecil">Tidak ada rekaman absen.</span>' : '') + '</div>' +
           (r.koreksiDari && x.tgl >= r.koreksiDari && x.kode !== 'izin' && x.kode !== 'cuti' ? '<div style="padding-top:10px"><a class="btn btn-kecil btn-garis" href="#/pengajuan?baru=koreksi&tgl=' + x.tgl + '">' + ikon('history') + 'Ajukan koreksi absen</a></div>' : '');
         $$('[data-foto]', det).forEach(function (f) { var rk = x.masuk && x.masuk.id === f.dataset.foto ? x.masuk : x.pulang; if (!rk || !rk.foto) return; Foto.ambil({ id: rk.id, tgl: x.tgl }).then(function (u) { if (u) f.innerHTML = '<img src="' + u + '" width="300" height="300" alt="Foto bukti absensi">'; }).catch(function () { }); });
@@ -612,10 +639,12 @@ Router.daftar('profil', {
         (w.status === 'aktif' ? '<p class="redup kecil">Terdaftar ' + tglIndo(w.tanggal) + '. Persetujuan biometrik diberikan ' + tglIndo(w.consent) + '.</p><button class="btn btn-garis btn-kecil" style="margin-top:12px" data-aksi="minta-ulang">' + ikon('rotate-ccw') + 'Ajukan daftar ulang wajah</button>'
           : w.status === 'minta_ulang' ? '<p class="redup">Permintaan daftar ulang menunggu persetujuan HRD.</p>' : '<p class="redup">Wajah belum terdaftar.</p><a class="btn btn-primer btn-kecil" style="margin-top:12px" href="#/daftar-wajah">' + ikon('scan-face') + 'Daftarkan wajah</a>') +
         '<hr class="pemisah"><label class="baris-antara"><span><b>Terima pengumuman</b><br><span class="redup kecil">Pengumuman massal via WA/Email dari HRD</span></span><span class="saklar"><input type="checkbox" data-aksi="optout" ' + (p.optout ? '' : 'checked') + '><span></span></span></label></div></section></div>' +
+        (MODE_DEMO ? '' : '<section class="kartu" style="margin-top:16px"><div class="kartu-kepala"><h2>Absen tanpa sinyal</h2><div id="st-luring"></div></div><div class="kartu-isi"><p class="redup kecil" id="ket-luring">Memeriksa…</p></div></section>') +
         '<section class="kartu" style="margin-top:16px" data-wadah-instal' + (PWA.bisa() ? '' : ' hidden') + '><div class="kartu-isi baris-antara"><div><h2>Instal aplikasi</h2><p class="redup kecil">Buka absen langsung dari layar utama, tanpa mengetik alamat.</p></div><button type="button" class="btn btn-garis" data-instal="tetap" aria-label="Instal aplikasi">' + ikon('download') + 'Instal</button></div></section>' +
         '<section class="kartu" style="margin-top:16px"><div class="kartu-isi">' + pilihTemaHtml() + '<p class="redup kecil" style="margin-top:8px">Pilihan tampilan tersimpan di peramban ini.</p></div></section>' +
         '<section class="kartu" style="margin-top:16px"><div class="kartu-kepala"><h2>Keamanan akun</h2></div><div class="kartu-isi grup-btn tombol-tumpuk"><a class="btn btn-garis" href="#/ganti-sandi">' + ikon('key-round') + 'Ganti kata sandi</a>' +
         '<button class="btn btn-garis" data-aksi="keluar-semua">' + ikon('log-out') + 'Keluar dari semua perangkat</button><button class="btn btn-bahaya" data-aksi="keluar">' + ikon('log-out') + 'Keluar</button></div></section></div>';
+      Luring.gambarKartu(ctx.el);
       if (ctx.q.lihat === 'qr') ctx.nanti(function () { var e = $('#qr-saya'); if (e) e.closest('section').scrollIntoView({ block: 'center' }); history.replaceState(null, '', '#/profil'); Router.q = {}; });
       ctx.nanti(function () { muatSkrip('vendor/qrcode-generator.js').then(function () { var q = qr = qrcode(0, 'M'); q.addData('SA:' + p.token_qr); q.make(); var e = $('#qr-saya'); if (e) e.innerHTML = q.createImgTag(8, 0, 'QR ' + esc(p.nama)); }).catch(function () { }); });
       ctx.aksi({
@@ -625,7 +654,8 @@ Router.daftar('profil', {
         optout: function (el) { T('profil.optout', { optout: !el.checked }).then(function () { Toast.sukses(el.checked ? 'Pengumuman diaktifkan.' : 'Anda tidak akan menerima pengumuman massal.'); }, function (e) { el.checked = !el.checked; Toast.galat(pesanGalat(e)); }); },
         'keluar-semua': function () { konfirmasi('Keluar dari semua perangkat?', 'Semua sesi aktif, termasuk di perangkat ini, akan diakhiri.', { bahaya: true, label: 'Keluar semua' }).then(function (y) { if (y) T('auth.keluarSemua').then(function () { Sesi.keluar(); }); }); },
         tema: function (b) { pilihTema(b); },
-        keluar: function () { Sesi.keluar(); }
+        'siapkan-luring': function (b) { if (Shell.putus()) return Toast.peringatan('Perlu internet untuk menyiapkannya.'); sibuk(b, Luring.ambil(true).then(function () { return Luring.bekal() ? Luring.unduhMesin().then(function () { Luring.catat({ mesin: true }); }) : null; })).catch(function () { Toast.galat('Unduhan terputus. Coba lagi saat sinyalnya lebih baik.'); }).then(function () { Luring.gambarKartu(); }); },
+        keluar: function () { Sesi.mintaKeluar(); }
       });
     });
   }

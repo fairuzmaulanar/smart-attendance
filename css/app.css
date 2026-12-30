@@ -711,3 +711,5 @@ label.btn:focus-within { outline: 2px solid var(--fokus); outline-offset: 2px; }
 .pilih-tema { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
 .cetak-hanya { display: none; }
 @media print { :root { color-scheme: light; } body { background: #fff; color: #000; } .sidebar, .topbar, .bilah-demo, .bawahnav, .no-cetak, .toast-wadah, .kaki-app { display: none !important; } .utama { margin: 0 !important; } .cetak-hanya { display: block; } .kartu { box-shadow: none; } }
+/* ---------- absen tanpa sinyal ---------- */
+.kotak-luring { margin-bottom: 16px; } .aksi-kotak { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }

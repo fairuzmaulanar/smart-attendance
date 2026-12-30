@@ -10,7 +10,7 @@ var ADA_SERVER = !!CFG.GAS_API_URL && !/^demo$/i.test(CFG.GAS_API_URL);
 /* TAB_DEMO: demo yang dibuka lewat tombol di halaman masuk. Hanya berlaku di tab itu (sessionStorage), server tidak dihubungi. */
 var TAB_DEMO = false; try { TAB_DEMO = ADA_SERVER && CFG.TOMBOL_DEMO !== false && sessionStorage.getItem('sa_demo') === '1'; } catch (e) { }
 var MODE_DEMO = !ADA_SERVER || TAB_DEMO;
-var VERSI_APP = '1.9.0';
+var VERSI_APP = '1.10.0';
 /* Penyimpanan data akun. Selama TAB_DEMO isinya dialihkan ke sessionStorage berawalan demo_, supaya token, antrean scan,
    dan nama perusahaan milik akun asli di perangkat ini tidak tertimpa data contoh. */
 var Gudang = {
@@ -111,7 +111,11 @@ var STATUS_UI = {
 function lencana(st, teks) { var u = STATUS_UI[st] || ['l-netral', st || '-', 'circle']; return '<span class="lencana ' + u[0] + '">' + ikon(u[2]) + esc(teks || u[1]) + '</span>'; }
 
 /* ---------- Jam server ---------- */
-var Jam = { off: 0, zona: 'Asia/Jakarta', setel: function (ms) { if (ms) this.off = ms - Date.now(); }, sekarang: function () { return Date.now() + this.off; } };
+var Jam = { off: 0, zona: 'Asia/Jakarta', _off: null,   // _off: selisih yang sudah tersimpan di HP; null = belum tahu, jadi jawaban pertama selalu disimpan
+  setel: function (ms) { if (!ms) return; this.off = ms - Date.now(); if (this._off === null || Math.abs(this.off - this._off) > 2000) { this._off = this.off; try { Gudang.setItem('sa_off', Math.round(this.off)); } catch (e) { } } },
+  /** selisih terakhir yang diketahui, dipakai sampai server menjawab lagi */
+  pulih: function () { try { this.off = this._off = +Gudang.getItem('sa_off') || 0; } catch (e) { } },
+  sekarang: function () { return Date.now() + this.off; } };
 
 /* ---------- Bilah progres ---------- */
 var Muat = { n: 0, el: null, mulai: function () { this.n++; var e = this.el || (this.el = $('#bilah-muat')); if (!e) return; e.classList.add('jalan'); e.style.width = '30%'; clearTimeout(this.t); this.t = setTimeout(function () { e.style.width = '70%'; }, 400); },
@@ -323,7 +327,7 @@ var API = {
     return janji;
   },
   _kirim: function (req, o, coba) {
-    var self = this, bolehUlang = BACA[req.action] || req.action === 'batch' || !!req.payload._reqId, body = JSON.stringify(req);
+    var self = this, bolehUlang = !o.sekali && (BACA[req.action] || req.action === 'batch' || !!req.payload._reqId), body = JSON.stringify(req);
     var p;
     if (MODE_DEMO) p = DEMO.post(body);
     else {
@@ -336,6 +340,7 @@ var API = {
     return p.then(function (res) {
       if (self.putus) { self.putus = false; Shell.statusJaringan(); }
       if (res.v) self.versiServer = res.v;
+      Luring.tersambung();
       lengkapi(req.action, res);
       if (req.action === 'batch' && res.ok) (res.data || []).forEach(function (r, n) { lengkapi((req.payload.calls[n] || {}).action, r); });
       (res.sesudah || []).forEach(function (r, n) { lengkapi((req.payload._sesudah && req.payload._sesudah[n] || [])[0], r); });
@@ -362,8 +367,9 @@ var Data = {
   ambil: function (a, p, o) {
     o = o || {}; var k = this.kunci(a, p), e = this.c[k], segar = o.ttl == null ? this.SEGAR : o.ttl;
     this.dipakai[k] = 1;
-    if (e && !o.paksa && !e.tulis) { if (e.basi || Date.now() - e.t > segar) this._jaringan(a, p, k, true); return Promise.resolve(e.d); }
-    return this._jaringan(a, p, k, false, o.paksa);
+    if (e && !o.paksa && (!e.tulis || (Shell.putus() && Luring.LEWAT.test(k)))) { if (e.basi || Date.now() - e.t > segar) this._jaringan(a, p, k, true); return Promise.resolve(e.d); }
+    var self = this, j = this._jaringan(a, p, k, false, o.paksa);
+    return e && Luring.LEWAT.test(k) ? j.catch(function (er) { if (er.code !== 'JARINGAN' || self.c[k] !== e) throw er; return e.d; }) : j;   // sinyal hilang sesudah menyimpan sesuatu: salinan lama lebih berguna daripada layar galat
   },
   _jaringan: function (a, p, k, latar, segarServer) {
     var self = this, ep = this.epoch, sesi = Sesi.ke;
@@ -417,7 +423,7 @@ var Data = {
   },
   segarkan: function (daftar) { var self = this; daftar.forEach(function (x) { var k = self.kunci(x[0], x[1]); if (!self.inflight[k]) self._jaringan(x[0], x[1] || {}, k, true); }); },
   TAK_DISIMPAN: /^(absen\.foto|pengajuan\.lampiran|kunjungan\.foto|klaim\.bukti|gaji\.|slip\.)/,   // foto terlalu besar; data gaji tidak boleh tertinggal di perangkat
-  simpanSesi: debounce(function () { try { var o = {}; Object.keys(Data.c).sort(function (a, b) { return Data.c[b].t - Data.c[a].t; }).slice(0, 30).forEach(function (k) { if (!Data.TAK_DISIMPAN.test(k)) o[k] = Data.c[k]; }); sessionStorage.setItem('swr_' + Sesi.uid, JSON.stringify(o)); } catch (e) { } }, 1200),
+  simpanSesi: debounce(function () { try { var o = {}; Object.keys(Data.c).sort(function (a, b) { return Data.c[b].t - Data.c[a].t; }).slice(0, 30).forEach(function (k) { if (!Data.TAK_DISIMPAN.test(k)) o[k] = Data.c[k]; }); sessionStorage.setItem('swr_' + Sesi.uid, JSON.stringify(o)); } catch (e) { } Luring.potret(); }, 1200),
   pulihkanSesi: function () { try { var o = JSON.parse(sessionStorage.getItem('swr_' + Sesi.uid) || '{}'); Object.keys(o).forEach(function (k) { o[k].basi = true; lengkapi(k.split('|')[0], { ok: true, data: o[k].d }); Data.c[k] = o[k]; }); } catch (e) { } }
 };
 function Q(a, p, o) { return Data.ambil(a, p || {}, o); }
@@ -447,13 +453,13 @@ var Sesi = {
   simpanToken: function (t) { this.token = t; try { Gudang.setItem('sa_token', t); } catch (e) { } },
   simpan: function (t) { this.ke++; this.simpanToken(t); this.uid = this._uidDari(t); },
   hapus: function () {
-    Data.hapusSemua(); try { Gudang.removeItem('sa_token'); sessionStorage.removeItem('boot_' + this.uid); Object.keys(sessionStorage).forEach(function (k) { if (/^(swr_|boot_|hst)/.test(k)) sessionStorage.removeItem(k); }); } catch (e) { }
+    Luring.lupakan(); Data.hapusSemua(); try { Gudang.removeItem('sa_token'); sessionStorage.removeItem('boot_' + this.uid); Object.keys(sessionStorage).forEach(function (k) { if (/^(swr_|boot_|hst)/.test(k)) sessionStorage.removeItem(k); }); } catch (e) { }
     this.token = ''; this.uid = ''; this.boot = null; this.me = null; this.ke++; HST = {}; Router.seq++;   // halaman yang masih dimuat untuk akun tadi tidak jadi digambar
   },
   berakhir: function (pesan) { if (!this.token) return; if (TAB_DEMO) return Demo.keluar(); this.hapus(); Toast.peringatan(pesan || 'Sesi berakhir. Silakan masuk kembali.'); Router.ke('#/login'); },
   bootTersimpan: function () { try { return JSON.parse(sessionStorage.getItem('boot_' + this.uid) || 'null'); } catch (e) { return null; } },
-  terapkanBoot: function (b) {
-    this.boot = b; this.me = b.me; Jam.setel(b.server.waktu); Jam.zona = b.server.zona || 'Asia/Jakarta'; FotoContoh.dariBoot(b);
+  terapkanBoot: function (b, salinan) {   // salinan: dari simpanan, jadi jam server di dalamnya sudah lewat
+    this.boot = b; this.me = b.me; if (salinan) Jam.pulih(); else { Jam.setel(b.server.waktu); Luring.catat({ boot: b }); } Jam.zona = b.server.zona || 'Asia/Jakarta'; FotoContoh.dariBoot(b);
     try { sessionStorage.setItem('boot_' + this.uid, JSON.stringify(b)); Gudang.setItem('sa_admin', b.me.admin ? '1' : '0'); } catch (e) { }
     if (b.me.admin && !window.HalAdmin) muatSkrip('js/admin.js').catch(function () { });
     siapkanOperasional(b.menu);
@@ -471,10 +477,17 @@ var Sesi = {
       (res.sesudah || []).forEach(function (r, i) { var q = [['auth.boot', {}]].concat(muat)[i]; if (r && r.ok && i > 0) Data.c[Data.kunci(q[0], q[1])] = { d: r.data, t: Date.now(), h: hashData(r.data) }; });
       var boot = res.sesudah && res.sesudah[0];
       if (!boot || !boot.ok) return Sesi.muatBoot();
-      Sesi.terapkanBoot(boot.data); return boot.data;
+      Sesi.terapkanBoot(boot.data); Data.simpanSesi(); return boot.data;
     });
   },
   keluar: function () { if (TAB_DEMO) return Demo.keluar(); this.hapus(); Router.ke('#/login'); },
+  /** tanya dulu bila keluar sekarang merugikan: ada absen yang belum terkirim, atau tidak ada sinyal untuk masuk lagi */
+  mintaKeluar: function (selalu) {
+    if (TAB_DEMO) return Demo.keluar();
+    var n = Luring.menunggu().length, putus = Shell.putus(), p = (n ? '<b>' + n + ' absen belum terkirim.</b> Absen itu tetap tersimpan di HP ini, tetapi baru dikirim setelah Anda masuk lagi. ' : '') + (putus ? 'Sekarang tidak ada sinyal, jadi Anda belum bisa masuk lagi sampai ada internet.' : 'Anda perlu masuk kembali untuk absen berikutnya.');
+    if (!n && !putus && !selalu) return this.keluar();
+    konfirmasi('Keluar dari aplikasi?', p, { label: 'Keluar', bahaya: !!n }).then(function (y) { if (y) Sesi.keluar(); });
+  },
   boleh: function (menu) { return !!(this.boot && this.boot.menu.indexOf(menu) > -1); },
   akses: function (fitur) { var a = this.me && this.me.akses; if (this.me && this.me.role === 'SUPERADMIN') return 'crud'; return a ? (a[fitur] || 'tidak') : null; },
   /** boleh menulis di fitur: pakai akses khusus bila diatur, jika tidak pakai daftar peran bawaan */
@@ -707,7 +720,7 @@ var Shell = {
     });
     html += '<div class="grup">Akun</div><button type="button" class="menu" data-keluar>' + ikon('log-out') + '<span class="teks-menu">Keluar</span></button>';
     $('#nav-samping').innerHTML = html;
-    $('#nav-samping [data-keluar]').onclick = function (e) { e.preventDefault(); if (TAB_DEMO) return Demo.keluar(); konfirmasi('Keluar dari aplikasi?', 'Anda perlu masuk kembali untuk absen berikutnya.', { label: 'Keluar' }).then(function (y) { if (y) Sesi.keluar(); }); };
+    $('#nav-samping [data-keluar]').onclick = function (e) { e.preventDefault(); Sesi.mintaKeluar(true); };
     var adaLain = me.admin;
     $('#bawahnav').innerHTML = [['beranda', 'Beranda', 'home'], ['riwayat', 'Riwayat', 'history'], ['pengajuan', 'Pengajuan', 'file-text'], adaLain ? ['lainnya', 'Menu', 'layout-grid'] : ['profil', 'Profil', 'circle-user-round']].map(function (x) {
       var bdg = x[0] === 'lainnya' && (badge.persetujuan || badge.kecurigaan || badge.perangkat || badge.klaim || badge.gaji) ? '<span class="bdg" aria-hidden="true"></span>' : '', isi = '<span class="pil">' + ikon(x[2]) + bdg + '</span>' + x[1];
@@ -727,12 +740,16 @@ var Shell = {
     $$('#nav-samping a.menu, #bawahnav a').forEach(function (a) { var on = a.dataset.m === id; a.classList.toggle('aktif', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     var j = (def && def.judul) || (MENU_UI[id] || [''])[0]; $('#judul-hal').textContent = j; document.title = j + ' · Smart Attendance';
   },
-  statusJaringan: function () { var b = $('#bar-offline'); if (b) b.hidden = navigator.onLine !== false && !API.putus; },
+  putus: function () { return navigator.onLine === false || API.putus; },
+  statusJaringan: function () {
+    var b = $('#bar-offline'); if (!b) return; b.hidden = !this.putus();
+    if (!b.hidden) $('span', b).textContent = Luring.bisa() ? 'Tidak ada sinyal. Anda tetap bisa absen.' : 'Tidak ada koneksi. Data yang tampil adalah salinan terakhir.';
+  },
   menuPengguna: function () {
     var me = Sesi.me;
     Modal.buka({ judul: me.nama, isi: '<div class="baris" style="margin-bottom:12px">' + avatar(me.nama, 'besar') + '<div><b>' + esc(me.labelPeran) + '</b><div class="redup kecil">' + esc(me.jabatan || '') + (me.departemen ? ' · ' + esc(me.departemen) : '') + '</div><div class="redup kecil">NIK ' + esc(me.nik) + '</div></div></div>' + pilihTemaHtml(),
       kaki: '<button class="btn btn-garis" data-aksi="profil">' + ikon('circle-user-round') + 'Profil</button><button class="btn btn-bahaya" data-aksi="keluar">' + ikon('log-out') + 'Keluar</button>',
-      aksi: { profil: function (b, e, m) { m.tutup(); Router.ke('#/profil'); }, keluar: function (b, e, m) { m.tutup(); Sesi.keluar(); }, tema: function (b) { pilihTema(b); } } });
+      aksi: { profil: function (b, e, m) { m.tutup(); Router.ke('#/profil'); }, keluar: function (b, e, m) { m.tutup(); Sesi.mintaKeluar(); }, tema: function (b) { pilihTema(b); } } });
   },
   panelNotif: function () {
     var b = (Sesi.boot && Sesi.boot.badge) || {}, baris = [];
@@ -947,10 +964,10 @@ var Login = {
     var pt = ''; try { pt = Gudang.getItem('sa_pt') || ''; } catch (e) { } pt = pt || CFG.NAMA_PERUSAHAAN || '';
     // Panel merek: foto kota berlapis navy, logo, lalu nama. Tanpa slogan atau klaim. Bila foto gagal dimuat, bidang navy tetap ada.
     app.innerHTML = '<div class="login"><header class="panel-merek">' +
-      '<img class="foto-login" src="./gambar/login-1014.webp" srcset="./gambar/login-640.webp 640w, ./gambar/login-1014.webp 1014w" sizes="(max-width: 900px) 100vw, 50vw" width="1014" height="1014" alt="" fetchpriority="high" decoding="async">' +
+      '<img class="foto-login" onerror="this.remove()" src="./gambar/login-1014.webp" srcset="./gambar/login-640.webp 640w, ./gambar/login-1014.webp 1014w" sizes="(max-width: 900px) 100vw, 50vw" width="1014" height="1014" alt="" fetchpriority="high" decoding="async">' +
       '<img class="logo-login" src="./icons/icon-192.png" width="56" height="56" alt="">' +
       '<div class="identitas"><p class="nama-app">' + esc(pt || 'Smart Attendance') + '</p><div class="garis-emas" aria-hidden="true"></div><p class="sub">' + (pt ? 'Smart Attendance, absensi karyawan' : 'Absensi dan manajemen karyawan') + '</p></div></header>' +
-      '<main class="panel-form"><form id="f-login" novalidate><h1>Masuk ke akun Anda</h1><p>Gunakan email perusahaan atau NIK terdaftar.</p><div id="info-kunci"></div>' +
+      '<main class="panel-form"><form id="f-login" novalidate><h1>Masuk ke akun Anda</h1><p>Gunakan email perusahaan atau NIK terdaftar.</p><div id="info-kunci"></div>' + (Luring.tertinggal() ? '<div class="info-kotak" style="margin-bottom:16px">' + ikon('hourglass') + '<div><b>' + Luring.tertinggal() + ' absen belum terkirim dari HP ini.</b> Masuk dengan akun yang tadi dipakai absen untuk mengirimnya.</div></div>' : '') +
       '<div class="bidang"><label for="l-id" class="wajib">Email atau NIK</label><div class="input-ikon">' + ikon('user-round') + '<input class="input" id="l-id" name="id" autocomplete="username" required></div></div>' +
       '<div class="bidang"><label for="l-sandi" class="wajib">Kata sandi</label><div class="input-ikon">' + ikon('lock') + '<input class="input" id="l-sandi" name="sandi" type="password" autocomplete="current-password" required style="padding-right:48px"><button type="button" class="btn btn-hantu btn-ikon ujung" id="l-lihat" aria-label="Tampilkan sandi" aria-pressed="false">' + ikon('eye') + '</button></div></div>' +
       '<p class="kecil redup" style="margin:-4px 0 20px">Lupa sandi? Hubungi HRD untuk reset.</p>' +
@@ -972,7 +989,7 @@ var Login = {
       if (Object.keys(g).length) return tampilGalat(f, { message: 'Lengkapi isian.', fields: g });
       bersihGalat(f);
       var janji = sibuk($('#l-masuk'), Sesi.masuk(d.id, d.sandi)); kunciForm(true);
-      janji.then(function (r) { kunciForm(false); return r; }, function (er) { kunciForm(false); throw er; }).then(function () { Toast.sukses('Selamat datang, ' + Sesi.me.nama.split(' ')[0] + '!'); Router.ke('#/' + (Sesi.me.wajib_ganti_sandi ? 'ganti-sandi' : halamanAwal())); }, function (er) {
+      janji.then(function (r) { kunciForm(false); return r; }, function (er) { kunciForm(false); throw er; }).then(function () { Toast.sukses('Selamat datang, ' + Sesi.me.nama.split(' ')[0] + '!'); Router.ke('#/' + (Sesi.me.wajib_ganti_sandi ? 'ganti-sandi' : halamanAwal())); Luring.bangun(); }, function (er) {
         if (er.code === 'TERKUNCI') $('#info-kunci').innerHTML = '<div class="peringatan-kotak">' + ikon('lock') + '<div><b>Akun dikunci sementara</b><br>' + esc(er.message) + '</div></div>';
         tampilGalat(f, er);
       });
@@ -1120,14 +1137,23 @@ function mulaiAplikasi() {
   siap.then(function () {
     var punya = Sesi.muat();
     if (!punya) { Router.tampilkan(); return; }
-    var bootLama = Sesi.bootTersimpan();
+    var bootLama = Sesi.bootTersimpan(), salinan = bootLama ? null : Luring.boot(), tampil = false;
+    var pakai = function (b) { tampil = true; Sesi.terapkanBoot(b, true); if (bootLama) Data.pulihkanSesi(); else Luring.pulihkan(); Router.tampilkan(); Luring.bangun(); };
+    var segar = function (b, lama) { if (hashData(b) !== hashData(lama)) { Shell.gambarMenu(); if (Router.kini && !Router.boleh(Router.kini)) Router.ke('#/' + halamanAwal()); } };
     if (bootLama) {                                           // F5 tanpa menunggu: gambar dari boot tersimpan
-      Sesi.terapkanBoot(bootLama); Data.pulihkanSesi(); Router.tampilkan();
-      API.panggil('auth.boot', {}, { diam: true }).then(function (b) { if (hashData(b) !== hashData(bootLama)) { Sesi.terapkanBoot(b); Shell.gambarMenu(); } }).catch(function () { });
-    } else {
-      $('#app').innerHTML = '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:var(--navy);color:#fff"><img src="icons/icon-192.png" width="64" height="64" style="border-radius:16px" alt=""><span class="putar" style="width:22px;height:22px;border:2px solid #C9A227;border-right-color:transparent;border-radius:50%;animation:putar .7s linear infinite"></span></div>';
-      API.hangatkan('boot');
-      Sesi.muatBoot().then(function () { Router.tampilkan(); }, function (e) { if (e.code !== 'AUTH_REQUIRED') { Toast.galat(pesanGalat(e)); $('#app').innerHTML = kosong('wifi-off', 'Tidak dapat terhubung', pesanGalat(e), '<button class="btn btn-primer" onclick="location.reload()">Coba lagi</button>'); } });
+      pakai(bootLama);
+      API.panggil('auth.boot', {}, { diam: true }).then(function (b) { Sesi.terapkanBoot(b); segar(b, bootLama); }).catch(function () { });
+      return;
     }
+    $('#app').innerHTML = '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:14px;background:var(--navy);color:#fff"><img src="icons/icon-192.png" width="64" height="64" style="border-radius:16px" alt=""><span class="putar" style="width:22px;height:22px;border:2px solid #C9A227;border-right-color:transparent;border-radius:50%;animation:putar .7s linear infinite"></span></div>';
+    // aplikasi pernah dibuka di HP ini: tanpa sinyal langsung tampil dari salinan, sinyal lemah menunggu sebentar saja
+    var tunggu = salinan && navigator.onLine !== false ? setTimeout(function () { if (!tampil) pakai(salinan); }, 4000) : 0;
+    if (salinan && navigator.onLine === false) pakai(salinan);
+    API.hangatkan('boot');
+    Sesi.muatBoot().then(function (b) { clearTimeout(tunggu); if (tampil) return segar(b, salinan); tampil = true; Router.tampilkan(); Luring.bangun(); }, function (e) {
+      clearTimeout(tunggu); if (e.code === 'AUTH_REQUIRED' || tampil) return;
+      if (salinan) return pakai(salinan);
+      Toast.galat(pesanGalat(e)); $('#app').innerHTML = kosong('wifi-off', 'Tidak dapat terhubung', pesanGalat(e), '<button class="btn btn-primer" onclick="location.reload()">Coba lagi</button>');
+    });
   }, function (e) { $('#app').innerHTML = kosong('alert-circle', 'Gagal memulai', pesanGalat(e)); });
 }
