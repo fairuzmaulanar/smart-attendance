@@ -330,12 +330,13 @@ Catatan:
 | Mencoba data contoh | Jalankan `isiDataContoh`, lalu hapus dengan `hapusDataContoh` sebelum dipakai sungguhan. Lihat bagian F |
 | Naik dari versi 1.0.x ke 1.1.0 | Lihat bagian **G2** di bawah tabel ini |
 | Naik dari versi 1.1.0 ke 1.2.0 | Lihat bagian **G3** |
-| Naik dari versi 1.2.0 ke 1.9.0 | Lihat bagian **G4** |
+| Naik dari versi 1.2.0 ke 1.10.0 | Lihat bagian **G4** |
 | Menghitung dan menerbitkan gaji | Lihat bagian **G5** |
 | Absen saat HP tidak ada sinyal | Lihat bagian **G7** |
 | Notifikasi langsung ke HP | Lihat bagian **G9** |
 | Atasan lama memutuskan pengajuan | Lihat bagian **G10** |
 | Mengirim pengumuman dan melihat siapa yang sudah membaca | Lihat bagian **G11** |
+| Karyawan bertukar shift dengan rekan | Lihat bagian **G12** |
 
 ### G2. Naik dari versi 1.0.x ke 1.1.0
 
@@ -363,18 +364,20 @@ Tidak ada tab atau kolom baru, dan data lama tidak berubah. Yang berubah adalah 
 - Karyawan tanpa jadwal (fleksibel) tidak pernah dihitung alpa atau terlambat.
 - Saat server ramai, absen yang dikirim ulang otomatis langsung tercatat tanpa pindai wajah ulang.
 
-### G4. Naik dari versi 1.2.0 ke 1.9.0
+### G4. Naik dari versi 1.2.0 ke 1.10.0
 
-Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, tanggal terakhir bekerja, upah minimum per cabang, uang kompensasi kontrak, absen tanpa sinyal, lupa sandi mandiri, pengingat absen masuk dan pulang menurut shift tiap orang, pengingat untuk atasan yang belum memutuskan pengajuan, notifikasi langsung ke HP, dan pengumuman yang tersimpan di aplikasi.
+Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, tanggal terakhir bekerja, upah minimum per cabang, uang kompensasi kontrak, absen tanpa sinyal, lupa sandi mandiri, pengingat absen masuk dan pulang menurut shift tiap orang, pengingat untuk atasan yang belum memutuskan pengajuan, notifikasi langsung ke HP, pengumuman yang tersimpan di aplikasi, dan tukar shift antar karyawan.
 
 1. Di aplikasi, buka **Pengaturan** → **Sistem & backup** → **Backup sekarang**.
 2. Di Apps Script, klik **+** → **Skrip**, beri nama `17_NotifikasiHP`, lalu tempel isinya. Ulangi untuk `16_Operasional`. Bila berkasnya sudah ada, ganti isinya.
 3. Ganti isi **13 berkas** berikut dengan urutan ini, lalu simpan satu per satu: `01_Inti`, `03_Akses`, `04_Kode`, `05_Auth`, `06_Absensi`, `08_Pengajuan`, `09_Admin`, `10_Laporan`, `11_ScanQR`, `12_Notifikasi`, `13_Migrasi`, `14_Setup`, dan **terakhir** `00_Config`. Kerjakan sekaligus sampai selesai, jangan ditinggal di tengah.
 4. Pilih fungsi **cekNotifikasiHP**, klik **▷ Jalankan**, lalu lihat hasilnya di Log eksekusi (penjelasannya di **G9**).
 5. **Deploy** → **Kelola deployment** → ikon pensil → **Versi: Versi baru** → **Deploy**.
-6. Buka aplikasi dan muat ulang. Enam tab baru (`Kunjungan`, `Klaim`, `Komponen_Gaji`, `Slip_Gaji`, `LanggananHP`, `Baca_Pengumuman`) dibuat otomatis, dan kolom baru ditambahkan di ujung tab `Karyawan`, `Cabang`, `BlastWA`, dan `AntrianNotif`. Data lama tidak berubah.
+6. Buka aplikasi dan muat ulang. Enam tab baru (`Kunjungan`, `Klaim`, `Komponen_Gaji`, `Slip_Gaji`, `LanggananHP`, `Baca_Pengumuman`) dibuat otomatis, dan kolom baru ditambahkan di ujung tab `Karyawan`, `Cabang`, `Pengajuan`, `BlastWA`, dan `AntrianNotif`. Data lama tidak berubah.
 
-Naik dari 1.3.0 sampai 1.8.0 memakai langkah yang sama. Dari 1.8.1 cukup ganti isi 8 berkas dengan urutan ini: `17_NotifikasiHP`, `01_Inti`, `04_Kode`, `05_Auth`, `06_Absensi`, `12_Notifikasi`, `14_Setup`, dan terakhir `00_Config`, lalu lanjut ke langkah 5.
+Naik dari 1.3.0 sampai 1.8.1 memakai langkah yang sama. Dari 1.9.0 cukup ganti isi 8 berkas dengan urutan ini: `08_Pengajuan`, `06_Absensi`, `05_Auth`, `09_Admin`, `12_Notifikasi`, `14_Setup`, `17_NotifikasiHP`, dan terakhir `00_Config`, lalu lanjut ke langkah 5.
+
+**Yang berubah sendiri di 1.10.0:** karyawan yang rekannya punya jam kerja berbeda melihat pilihan **Tukar** di menu Pengajuan (lihat **G12**). Kantor yang semua orangnya bekerja di jam yang sama tidak melihat perubahan apa pun. Bila belum ingin dipakai, pilih **Tidak** di **Pengaturan** → **Tukar shift**.
 
 **Yang berubah sendiri di 1.9.0:** jam tenang menyala, pukul 21.00 sampai 06.00 (lihat **G11**). Pengumuman yang dikirim sebelum naik versi tidak ikut muncul di aplikasi, tetapi riwayat pengirimannya tetap ada.
 
@@ -547,6 +550,41 @@ Karyawan yang mematikan **Terima pesan pengumuman** di Profil tidak dikirimi pes
 
 - Yang tetap dikirim saat itu juga: pengingat absen masuk dan pulang, permintaan absen ulang, sandi akun baru, dan kode lupa sandi. Karyawan shift malam jadi tetap diingatkan.
 - Pengumuman yang dikirim pada jam tenang langsung tampil di aplikasi, tetapi pesannya menunggu. Centang **Mendesak, kirim sekarang juga** bila tidak bisa menunggu, misalnya kantor mendadak tutup besok pagi.
+
+### G12. Tukar shift
+
+Butuh server 1.10.0 dan aplikasi 1.14.0.
+
+**Mengajak rekan** (karyawan):
+
+1. Buka **Pengajuan** → **Ajukan** → **Tukar**, atau tombol **Tukar shift** di **Jadwal Saya**.
+2. Pilih tanggal, paling jauh 31 hari ke depan. Aplikasi hanya menampilkan rekan yang memang bisa bertukar pada tanggal itu. Yang tidak bisa tetap terlihat di bawahnya beserta alasannya.
+3. Bila rekan libur pada tanggal itu, pilih juga tanggal pengganti: Anda libur di hari pertama, lalu masuk menggantikan rekan di hari kedua. Jumlah hari kerja keduanya tidak berubah.
+4. Periksa kotak **Bila disetujui**, isi alasan, lalu tekan **Kirim ajakan**.
+
+**Urutan persetujuan.** Rekan menjawab dulu, lalu atasan atau HRD memutuskan. Jadwal baru berubah setelah keduanya setuju, dan hanya di tanggal itu. Selama belum diputuskan, keduanya boleh mundur.
+
+**Setelah disetujui,** semuanya mengikuti jadwal baru: jam absen, hitungan terlambat, pengingat masuk dan pulang, lembur, laporan, dan gaji. Di **Monitoring** tertulis tukar dengan siapa.
+
+**Yang dijaga aplikasi:**
+
+- Bertukar hanya dengan rekan di cabang yang sama. Super Admin dan Owner tidak ikut bertukar.
+- Jeda istirahat antar-shift paling sedikit 8 jam, dan tetap ada hari libur di setiap minggu.
+- Tidak bisa di hari libur nasional, atau bila salah satu sedang mengajukan atau menjalani izin dan cuti. Rekan hanya melihat bahwa orang itu tidak bisa, bukan alasannya.
+- Ajakan yang tidak dijawab atau tidak diputuskan sampai tanggalnya lewat dibatalkan sendiri.
+- Bila HRD mengubah jadwal salah satunya, atau salah satunya berhenti bekerja, tukar shift yang belum dijalani dibatalkan dan keduanya diberi tahu.
+
+**Membatalkan yang sudah disetujui** (atasan atau HRD): **Persetujuan** → **Riwayat** → tab **Tukar** → buka pengajuannya → **Batalkan tukar shift**. Tanggal yang sudah dijalani tidak diubah.
+
+**Mengatur** (Super Admin, **Pengaturan** → **Tukar shift**):
+
+| Isian | Bawaan | Arti |
+|---|---|---|
+| Karyawan boleh mengajukan tukar shift | Ya | **Tidak** menyembunyikan pilihan Tukar. Yang sudah disetujui tetap berlaku |
+| Boleh bertukar dengan | Satu departemen | Bisa dipersempit ke jabatan yang sama, atau diperluas ke siapa saja di cabang |
+| Hari pengganti di minggu yang sama | Ya | Supaya jam kerja seminggu tidak bertambah. **Tidak** berarti boleh sampai 14 hari sebelum atau sesudahnya |
+| Jeda istirahat antar-shift (jam) | 8 | Paling sedikit antara jam pulang dan jam masuk berikutnya |
+| Tukar shift per bulan (kali) | 4 | Dihitung untuk yang mengajak |
 
 ---
 

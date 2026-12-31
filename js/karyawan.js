@@ -54,6 +54,7 @@ function kartuShift(b, now, jarak) {
     tombol = b.wajah === 'minta_ulang' ? tbl('', 'hourglass', 'Menunggu izin daftar ulang') : tbl('daftar-wajah', 'scan-face', 'Daftarkan wajah dulu');
     ket = b.wajah === 'minta_ulang' ? 'Permintaan daftar ulang wajah sedang ditinjau HRD.' : 'Cukup sekali untuk bisa absen dengan wajah.';
   }
+  if (j.tukar && !(m && p)) ket = 'Tukar shift dengan ' + esc(j.tukar) + '. ' + (ket || '');
   return '<div class="ks-atas"><span>' + hariIndo(b.tgl) + ', ' + (+b.tgl.slice(8)) + ' ' + (jauh ? BLN : BULAN)[+b.tgl.slice(5, 7) - 1] + '</span>' + tanda + '</div>' + isi + (tombol || '') + (ket ? '<p class="ks-ket">' + ket + '</p>' : '');
 }
 /* rekaman masuk & pulang hari ini, dalam kalimat biasa */
@@ -96,7 +97,7 @@ Router.daftar('beranda', {
     return ctx.data().then(function (h) {
       if (ctx.basi()) return;
       var b = Luring.timpa(h[0]), me = Sesi.me, z = b.zona || Jam.zona, jenis = b.berikut, bl = b.bulan;
-      Kabar.selaras(b.kabar);
+      Kabar.selaras(b.kabar); selarasAjakan(b.ajakan);
       if (ctx.st.jarakUntuk !== (b.cabang && b.cabang.nama)) { ctx.st.jarak = null; ctx.st.jarakUntuk = b.cabang && b.cabang.nama; }
       var jarak = function () { return ctx.st.jarak === undefined ? null : ctx.st.jarak; };
       var punya = (Sesi.boot && Sesi.boot.menu) || [], baru = [['Kunjungan', 'route', 'jingga', 'kunjungan'], ['Klaim', 'receipt', 'hijau', 'klaim'], ['Slip gaji', 'wallet', 'kuning', 'slip']].filter(function (x) { return punya.indexOf(x[3]) > -1; });
@@ -104,7 +105,7 @@ Router.daftar('beranda', {
         ['Jadwal', 'calendar-days', 'kuning', 'jadwal'], ['Riwayat', 'file-text', 'biru', 'riwayat'], ['Kartu QR', 'qr-code', 'abu', 'profil?lihat=qr'], ['Profil', 'circle-user-round', 'mawar', 'profil']];
       // selalu delapan ubin. Menu baru menggantikan yang sudah punya jalan lain: Riwayat dan Profil ada di navigasi, Koreksi ada di Riwayat dan Pengajuan
       if (baru.length) { var ubin = function (n) { return menu.filter(function (x) { return x[0] === n; })[0]; }, lama = ['Jadwal', 'Kartu QR', 'Koreksi', 'Riwayat', 'Profil'].map(ubin); menu = ['Izin', 'Cuti', 'Lembur'].map(ubin).concat(baru, lama).slice(0, 8); }
-      var kotak = Luring.kotak() + kotakLupaPulang(b) + kotakKabar(b.kabar), pernah = b.masuk || bl.hadir + bl.terlambat + bl.ditandai > 0;
+      var kotak = Luring.kotak() + kotakAjakan(b.ajakan) + kotakLupaPulang(b) + kotakKabar(b.kabar), pernah = b.masuk || bl.hadir + bl.terlambat + bl.ditandai > 0;
       if (!kotak && pernah && b.wajah === 'aktif' && b.perangkat !== 'menunggu') kotak = NotifHP.ajakan();      // hanya bila tidak ada hal lain yang lebih penting, dan orangnya sudah pernah absen
       ctx.el.innerHTML = '<div class="hal-beranda"><header class="sapa-kepala"><a class="sapa-foto" href="#/profil" aria-label="Profil saya">' + avatar(me.nama, 'besar') + '</a><div class="sapa-teks"><h1><span>' + sapaan() + ',</span> ' + esc(me.nama.split(' ')[0]) + '</h1><p>' + esc([me.departemen, b.cabang && b.cabang.nama].filter(Boolean).join(' · ') || 'NIK ' + me.nik) + '</p></div>' +
         '<div class="sapa-aksi hanya-hp">' + tombolInstal() + '<button type="button" class="btn btn-ikon lonceng" data-aksi="notif" aria-label="Notifikasi">' + ikon('bell') + '<span class="bdg"' + ($('#bdg-lonceng').hidden ? ' hidden' : '') + '></span></button></div></header>' +
@@ -483,19 +484,21 @@ Router.daftar('jadwal', {
           : '<h2 class="judul-sedang" style="margin-top:6px">Fleksibel</h2><p class="redup">Belum ada shift tetap. Hubungi HRD bila perlu.</p>') + '</section>' +
         '<section class="kartu kartu-isi"><div class="baris-antara baris-wrap" style="margin-bottom:12px;gap:4px 12px"><h2>4 minggu ke depan</h2>' + legenda(shift.map(function (n, i) { return [n, warnaShift[i % 4]]; }).concat([['Libur', 'var(--bahaya)'], ['Cuti atau izin', 'var(--tautan)']])) + '</div>' +
         '<div class="kalender">' + ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(function (d) { return '<div class="h">' + d + '</div>'; }).join('') + '<div></div>'.repeat(geser) +
-        r.hari.map(function (x) { return '<div class="t ' + (x.cuti ? 'cuti' : !x.kerja ? 'libur' : '') + (x.tgl === hariIni ? ' hari-ini' : '') + '" title="' + esc(tglIndo(x.tgl) + ' · ' + (x.cuti || x.libur || (x.kerja ? sebut(x) : 'Libur'))) + '">' + (+x.tgl.slice(8)) + (x.cuti ? '<small>Cuti</small>' : x.libur ? '<small>Libur</small>'
-          : x.kerja ? '<small aria-hidden="true"><span class="titik" style="background:' + warnaShift[shift.indexOf(sebut(x)) % 4] + '"></span><span class="jam">' + (/^\d/.test(x.jam) ? x.jam.slice(0, 5) : '') + '</span></small><span class="sr">' + esc(sebut(x)) + '</span>' : '') + '</div>'; }).join('') + '</div></section></div>' +
-        '<div class="kartu" style="margin-top:16px"><div class="kartu-kepala"><h2>Hari libur & cuti mendatang</h2></div><div class="daftar">' + (r.hari.filter(function (x) { return x.libur || x.cuti; }).map(function (x) {
-          return '<div><span class="avatar">' + ikon(x.cuti ? 'palmtree' : 'calendar-x', 'ik-k') + '</span><div class="isi"><b>' + esc(x.cuti || x.libur) + '</b><small>' + hariIndo(x.tgl) + ', ' + tglIndo(x.tgl, true) + '</small></div></div>'; }).join('') || '<div class="redup">Tidak ada dalam 4 minggu ke depan.</div>') + '</div></div></div>';
+        r.hari.map(function (x) { return '<div class="t ' + (x.cuti ? 'cuti' : !x.kerja ? 'libur' : '') + (x.tgl === hariIni ? ' hari-ini' : '') + '" title="' + esc(tglIndo(x.tgl) + ' · ' + (x.cuti || x.libur || (x.kerja ? sebut(x) : 'Libur')) + (x.tukar ? ' · tukar dengan ' + x.tukar : '')) + '">' + (+x.tgl.slice(8)) + (x.cuti ? '<small>Cuti</small>' : x.libur ? '<small>Libur</small>'
+          : x.kerja ? '<small aria-hidden="true"><span class="titik" style="background:' + warnaShift[shift.indexOf(sebut(x)) % 4] + '"></span><span class="jam">' + (/^\d/.test(x.jam) ? x.jam.slice(0, 5) : '') + '</span></small><span class="sr">' + esc(sebut(x)) + '</span>' : '') + (x.tukar ? '<span class="tk-tanda" aria-hidden="true">' + ikon('repeat') + '</span><span class="sr">, tukar dengan ' + esc(x.tukar) + '</span>' : '') + '</div>'; }).join('') + '</div>' +
+        (r.tukar && r.tukar.aktif ? '<div class="ajak-tukar"><p>Perlu masuk di jam atau hari lain? Ajak rekan bertukar.</p><a class="btn btn-garis" href="#/pengajuan?baru=tukar">' + ikon('repeat') + 'Tukar shift</a></div>' : '') + '</section></div>' +
+        '<div class="kartu" style="margin-top:16px"><div class="kartu-kepala"><h2>' + (r.hari.some(function (x) { return x.tukar; }) ? 'Libur, cuti, dan tukar shift' : 'Hari libur & cuti mendatang') + '</h2></div><div class="daftar">' + (r.hari.filter(function (x) { return x.libur || x.cuti || x.tukar; }).map(function (x) {
+          var tk = x.tukar && !x.cuti && !x.libur;
+          return '<div><span class="avatar">' + ikon(tk ? 'repeat' : x.cuti ? 'palmtree' : 'calendar-x', 'ik-k') + '</span><div class="isi"><b>' + esc(tk ? 'Tukar shift dengan ' + x.tukar : x.cuti || x.libur) + '</b><small>' + hariIndo(x.tgl) + ', ' + tglIndo(x.tgl, true) + (tk ? '. ' + (x.kerja ? 'Masuk ' + jamUtuh(esc(sebut(x))) : 'Libur') : '') + '</small></div></div>'; }).join('') || '<div class="redup">Tidak ada dalam 4 minggu ke depan.</div>') + '</div></div></div>';
     });
   }
 });
 
 /* ---------- PENGAJUAN ---------- */
 /* sebutan pengajuan yang dipakai halaman karyawan & persetujuan */
-function judulPengajuan(x) { return x.jenis === 'lembur' ? 'Lembur' : x.jenis === 'koreksi' ? 'Koreksi absen' : (x.jenis === 'izin' || x.jenis === 'jam' ? 'Izin ' : 'Cuti ') + String(x.kategori).toLowerCase(); }
-function durasiPengajuan(x) { return x.jenis === 'lembur' ? angka(x.durasi) + ' jam' : x.jenis === 'jam' ? angka(x.durasi, 2) + ' jam' : x.jenis === 'koreksi' ? x.kategori : x.durasi + ' ' + (x.satuan || 'hari kerja'); }
-function ikonPengajuan(j) { return { izin: 'file-text', jam: 'clock', cuti: 'palmtree', lembur: 'timer', koreksi: 'history' }[j] || 'file-text'; }
+function judulPengajuan(x) { return x.jenis === 'tukar' ? x.kategori : x.jenis === 'lembur' ? 'Lembur' : x.jenis === 'koreksi' ? 'Koreksi absen' : (x.jenis === 'izin' || x.jenis === 'jam' ? 'Izin ' : 'Cuti ') + String(x.kategori).toLowerCase(); }
+function durasiPengajuan(x) { return x.jenis === 'tukar' ? x.hari.length + ' hari' : x.jenis === 'lembur' ? angka(x.durasi) + ' jam' : x.jenis === 'jam' ? angka(x.durasi, 2) + ' jam' : x.jenis === 'koreksi' ? x.kategori : x.durasi + ' ' + (x.satuan || 'hari kerja'); }
+function ikonPengajuan(j) { return { izin: 'file-text', jam: 'clock', cuti: 'palmtree', lembur: 'timer', koreksi: 'history', tukar: 'repeat' }[j] || 'file-text'; }
 function bacaLampiran(input) {                                // foto dikecilkan di HP; PDF maks. 1 MB
   var f = input.files[0]; if (!f) return Promise.resolve(null);
   if (f.size > 1024 * 1024 * 1.2 && f.type === 'application/pdf') { Toast.galat('PDF maksimal 1 MB.'); return Promise.resolve(null); }
@@ -509,27 +512,38 @@ Router.daftar('pengajuan', {
     return ctx.data().then(function (h) {
       if (ctx.basi()) return;
       var r = h[0], sal = r.saldo;
-      var tampil = r.daftar.filter(function (x) { return st.tab === 'semua' || x.jenis === st.tab || (st.tab === 'izin' && x.jenis === 'jam'); });
+      // pengajuan orang lain yang mengajak saya ikut tampil di sini. Yang masih bisa dijawab diletakkan paling atas
+      var tk = r.tukar && (r.tukar.aktif || r.dariRekan.length || r.daftar.some(function (x) { return x.jenis === 'tukar'; })), dari = (r.dariRekan || []).map(function (x) { return Object.assign({ aku: 'b' }, x); }), jawab = dari.filter(function (x) { return perluDijawab(x, r); });
+      var semua = r.daftar.concat(dari.filter(function (x) { return jawab.indexOf(x) < 0; })).sort(function (a, b) { return a.dibuat < b.dibuat ? 1 : a.dibuat > b.dibuat ? -1 : 0; }); selarasAjakan(r.ajakan);
+      var tampil = semua.filter(function (x) { return st.tab === 'semua' || x.jenis === st.tab || (st.tab === 'izin' && x.jenis === 'jam'); });
       var catatanSaldo = !sal.berhak ? 'Cuti tahunan berlaku setelah 12 bulan bekerja, yaitu mulai <b>' + tglIndo(sal.berhakMulai, true) + '</b>. Cuti lain seperti menikah, duka, atau sakit tetap bisa diajukan.' :
         sal.istirahatPanjang ? 'Tahun ini Anda memakai istirahat panjang, sehingga cuti tahunan tahun yang sama tidak berlaku.' :
         sal.bawaan ? 'Termasuk <b>' + sal.bawaan + ' hari</b> sisa tahun lalu yang bisa dipakai sampai ' + tglIndo(sal.bawaanSampai, true) + '.' : '';
-      ctx.el.innerHTML = '<div class="hal-sempit"><div class="kepala-hal sejajar"><div><h1>Pengajuan</h1><p>Izin, cuti, lembur, dan koreksi absen<span class="lbr"> beserta status persetujuan</span></p></div><button class="btn btn-primer" data-aksi="baru">' + ikon('plus') + 'Ajukan</button></div>' +
+      ctx.el.innerHTML = '<div class="hal-sempit"><div class="kepala-hal sejajar"><div><h1>Pengajuan</h1><p>Izin, cuti, lembur, ' + (tk ? 'koreksi absen, dan tukar shift' : 'dan koreksi absen<span class="lbr"> beserta status persetujuan</span>') + '</p></div><button class="btn btn-primer" data-aksi="baru">' + ikon('plus') + 'Ajukan</button></div>' +
+        (jawab.length ? '<section class="kartu kartu-ajakan"><div class="kartu-kepala"><h2>Menunggu jawaban Anda</h2></div><div class="daftar">' + jawab.map(function (x) { return '<button type="button" class="baris-klik" data-aksi="detail" data-id="' + x.id + '">' + avatar(x.nama) + '<span class="isi"><b>' + esc(x.nama) + ' mengajak tukar shift</b><small>' + jamUtuh(esc(ringkasTukar(x))) + '</small></span>' + ikon('chevron-right', 'ik-k') + '</button>'; }).join('') + '</div></section>' : '') +
         '<div class="kartu" style="margin-bottom:16px"><div class="tiga">' +
         '<div class="stat-mini"><b>' + sal.sisa + '<small class="redup" style="font-size:13px">/' + (sal.jatah + sal.bawaan) + '</small></b><span>Sisa cuti ' + esc(sal.tahun) + '</span></div>' +
-        '<div class="stat-mini"><b style="color:var(--peringatan)">' + r.daftar.filter(function (x) { return x.status === 'menunggu'; }).length + '</b><span>Menunggu</span></div>' +
+        '<div class="stat-mini"><b style="color:var(--peringatan)">' + r.daftar.filter(function (x) { return x.status === 'menunggu' || x.status === 'menunggu_rekan'; }).length + '</b><span>Menunggu</span></div>' +
         '<div class="stat-mini"><b style="color:var(--tautan)">' + angka(r.lemburTahunIni) + '<small class="redup" style="font-size:13px"> jam</small></b><span>Lembur ' + esc(sal.tahun) + '</span></div></div>' +
         (catatanSaldo ? '<p class="redup kecil" style="margin:0;padding:10px 16px 14px">' + catatanSaldo + '</p>' : '') + '</div>' +
-        '<div class="segmen segmen-penuh" style="margin-bottom:14px">' + [['semua', 'Semua'], ['izin', 'Izin'], ['cuti', 'Cuti'], ['lembur', 'Lembur'], ['koreksi', 'Koreksi']].filter(function (t) { return t[0] === 'semua' || r.kategori[t[0]]; }).map(function (t) { return '<button data-aksi="tab" data-t="' + t[0] + '" class="' + (st.tab === t[0] ? 'aktif' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+        '<div class="segmen segmen-penuh' + (tk ? ' segmen-enam' : '') + '" style="margin-bottom:14px">' + [['semua', 'Semua'], ['izin', 'Izin'], ['cuti', 'Cuti'], ['lembur', 'Lembur'], ['koreksi', 'Koreksi'], ['tukar', 'Tukar']].filter(function (t) { return t[0] === 'semua' || (t[0] === 'tukar' ? tk : r.kategori[t[0]]); }).map(function (t) { return '<button data-aksi="tab" data-t="' + t[0] + '" class="' + (st.tab === t[0] ? 'aktif' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
         '<div class="kartu"><div class="daftar">' + (tampil.length ? tampil.map(function (x) {
           return '<button type="button" class="baris-klik baris-status" data-aksi="detail" data-id="' + x.id + '"><span class="avatar">' + ikon(ikonPengajuan(x.jenis), 'ik-k') + '</span>' +
-            '<span class="isi"><b>' + esc(judulPengajuan(x)) + '</b><small>' + esc(x.jenis === 'koreksi' ? '' : durasiPengajuan(x) + ', ') + jamUtuh(esc(x.periode)) + (x.status === 'menunggu' && x.tahap === 2 ? '. Menunggu Owner' : '') + (x.butuhLampiran ? '. <span class="teks-bahaya">Lampiran belum ada</span>' : '') + '</small></span>' + lencana(x.status) + '</button>';
-        }).join('') : kosong('file-text', 'Belum ada pengajuan', 'Ajukan izin, cuti, lembur, atau koreksi absen langsung dari sini.', '<button class="btn btn-primer" data-aksi="baru">' + ikon('plus') + 'Ajukan sekarang</button>')) + '</div></div></div>';
+            '<span class="isi"><b>' + esc(judulPengajuan(x)) + '</b><small>' + (x.jenis === 'tukar' ? esc(periodeTukar(x)) : esc(x.jenis === 'koreksi' ? '' : durasiPengajuan(x) + ', ') + jamUtuh(esc(x.periode))) + (x.status === 'menunggu' && x.tahap === 2 ? '. Menunggu Owner' : '') + (x.butuhLampiran ? '. <span class="teks-bahaya">Lampiran belum ada</span>' : '') + '</small></span>' + (x.jenis === 'tukar' ? statusTukar(x) : lencana(x.status)) + '</button>';
+        }).join('') : st.tab === 'tukar' ? kosong('repeat', 'Belum ada tukar shift', r.tukar.aktif ? 'Ajak rekan bertukar jam kerja atau hari libur. Berlaku setelah rekan dan atasan menyetujui.' : '', r.tukar.aktif ? '<button class="btn btn-primer" data-aksi="baru" data-j="tukar">' + ikon('repeat') + 'Ajak rekan</button>' : '')
+          : kosong('file-text', 'Belum ada pengajuan', 'Ajukan izin, cuti, lembur, atau koreksi absen langsung dari sini.', '<button class="btn btn-primer" data-aksi="baru">' + ikon('plus') + 'Ajukan sekarang</button>')) + '</div></div></div>';
       ctx.aksi({
         tab: function (b) { st.tab = b.dataset.t; Router.tampilkan({ diam: true }); },
-        baru: function () { formPengajuan(r); },
-        detail: function (el) { detailPengajuan(r.daftar.filter(function (x) { return x.id === el.dataset.id; })[0]); }
+        baru: function (b) { formPengajuan(r, b.dataset.j || (st.tab === 'tukar' && r.tukar.aktif ? 'tukar' : '')); },
+        detail: function (el) { var x = semua.concat(jawab).filter(function (y) { return y.id === el.dataset.id; })[0]; if (x && x.jenis === 'tukar') detailTukar(x, r); else detailPengajuan(x); }
       });
-      if (ctx.q.baru) { var jn = r.kategori[ctx.q.baru] ? ctx.q.baru : ''; ctx.nanti(function () { history.replaceState(null, '', '#/pengajuan'); if (ctx.q.baru === 'koreksi' && !jn) return Toast.peringatan('Koreksi absen lewat aplikasi belum tersedia. Hubungi HRD.'); formPengajuan(r, jn, { tanggal: ctx.q.tgl }); }); }
+      if (ctx.q.buka) ctx.nanti(function () {                                                        // dari notifikasi atau kotak di Beranda. Salinan di HP bisa lebih lama daripada ajakannya
+        var x = semua.concat(jawab).filter(function (y) { return y.id === ctx.q.buka; })[0];
+        if (!x && !ctx.st.dicari) { ctx.st.dicari = true; return Q('pengajuan.saya', {}, { paksa: true }).then(function () { if (!ctx.basi()) Router.tampilkan({ diam: true }); }, function () { }); }
+        ctx.st.dicari = false; history.replaceState(null, '', '#/pengajuan'); if (!x) return Toast.peringatan('Pengajuan ini tidak ditemukan. Mungkin sudah dibatalkan.');
+        if (x.jenis === 'tukar') detailTukar(x, r); else detailPengajuan(x);
+      });
+      if (ctx.q.baru) { var jn = r.kategori[ctx.q.baru] || (ctx.q.baru === 'tukar' && r.tukar && r.tukar.aktif) ? ctx.q.baru : ''; ctx.nanti(function () { history.replaceState(null, '', '#/pengajuan'); if (ctx.q.baru === 'tukar' && !jn) return Toast.peringatan('Tukar shift lewat aplikasi belum tersedia untuk Anda. Hubungi HRD.'); if (ctx.q.baru === 'koreksi' && !jn) return Toast.peringatan('Koreksi absen lewat aplikasi belum tersedia. Hubungi HRD.'); formPengajuan(r, jn, { tanggal: ctx.q.tgl }); }); }
     });
   }
 });
@@ -548,8 +562,9 @@ function formPengajuan(r, jenisAwal, awal) {
   var menitJam = function (j) { return +j.slice(0, 2) * 60 + +j.slice(3, 5); }, jamMenit = function (m) { m = (m + 1440) % 1440; return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + m % 60).slice(-2); };
   var paruh = function (tgl) { var j = r.jam.kerja[tgl]; if (!j) return []; var a = menitJam(j[0]), l = (menitJam(j[1]) - a + 1440) % 1440 || 1440, t = jamMenit(a + Math.round(l / 30) * 15); return l / 120 > r.jam.maks ? [] : [['Setengah hari pertama', j[0], t], ['Setengah hari kedua', t, j[1]]]; };
   var isiForm = function () {
-    var kat = r.kategori[jenis], h = '<div class="segmen segmen-penuh" style="margin-bottom:16px;display:flex">' + [['izin', 'Izin'], ['cuti', 'Cuti'], ['lembur', 'Lembur'], ['koreksi', 'Koreksi']].filter(function (t) { return r.kategori[t[0]]; }).map(function (t) { return '<button type="button" data-aksi="jenis" data-j="' + t[0] + '" class="' + (jenis === t[0] || (jenis === 'jam' && t[0] === 'izin') ? 'aktif' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+    var kat = r.kategori[jenis], h = '<div class="segmen segmen-penuh" style="margin-bottom:16px;display:flex">' + [['izin', 'Izin'], ['cuti', 'Cuti'], ['lembur', 'Lembur'], ['koreksi', 'Koreksi'], ['tukar', 'Tukar']].filter(function (t) { return t[0] === 'tukar' ? r.tukar && r.tukar.aktif : r.kategori[t[0]]; }).map(function (t) { return '<button type="button" data-aksi="jenis" data-j="' + t[0] + '" class="' + (jenis === t[0] || (jenis === 'jam' && t[0] === 'izin') ? 'aktif' : '') + '">' + t[1] + '</button>'; }).join('') + '</div>' +
       (r.kategori.jam && (jenis === 'izin' || jenis === 'jam') ? '<div class="pilih-lama" role="group" aria-label="Lama izin">' + [['izin', 'Seharian', 'Sehari penuh atau lebih'], ['jam', 'Beberapa jam', 'Datang siang atau pulang awal']].map(function (t) { return '<button type="button" data-aksi="jenis" data-j="' + t[0] + '" aria-pressed="' + (jenis === t[0]) + '"><b>' + t[1] + '</b><small>' + t[2] + '</small></button>'; }).join('') + '</div>' : '') + '<form id="f-aju" novalidate>';
+    if (jenis === 'tukar') return h + isiFormTukar(r, awal) + '</form>';
     if (jenis !== 'lembur') h += '<div class="bidang"><label class="wajib">' + (jenis === 'koreksi' ? 'Penyebab' : 'Kategori') + '</label><select class="select" name="kategori">' + kat.map(function (k) { return '<option>' + esc(k) + '</option>'; }).join('') + '</select></div>';
     if (jenis === 'lembur') h += bidangTgl('Tanggal lembur', 'tanggal_mulai', hariIni) + '<div class="kisi-2"><div class="bidang"><label class="wajib">Jam mulai</label><input class="input" type="time" name="jam_mulai" value="17:00"></div><div class="bidang"><label class="wajib">Jam selesai</label><input class="input" type="time" name="jam_selesai" value="19:00"></div></div>';
     else if (jenis === 'koreksi') h += bidangTgl('Tanggal absen', 'tanggal_mulai', tglAwal, ' max="' + hariIni + '"' + (r.koreksi.dari ? ' min="' + r.koreksi.dari + '"' : '')) +
@@ -568,13 +583,15 @@ function formPengajuan(r, jenisAwal, awal) {
       jenis: function (b, e, api) { jenis = b.dataset.j; lampiran = ''; api.isi.innerHTML = isiForm(); pasang(api); },
       paruh: function (b, e, api) { var f = $('#f-aju', api.el); $('[name=jam_mulai]', f).value = b.dataset.a; $('[name=jam_selesai]', f).value = b.dataset.b; f.dispatchEvent(new Event('change')); },
       kirim: function (b, e, api) {
-        var f = $('#f-aju', api.el), d = bacaForm(f); d.jenis = jenis; if (lampiran) d.lampiran = lampiran;
+        var f = $('#f-aju', api.el), d = bacaForm(f); if (jenis === 'tukar') return kirimTukar(b, f, api);
+        d.jenis = jenis; if (lampiran) d.lampiran = lampiran;
         if (jenis === 'jam' && !(d.jam_mulai && d.jam_selesai)) return tampilGalat(f, { message: 'Isi jam mulai dan jam selesai izin.', fields: Object.assign({}, d.jam_mulai ? {} : { jam_mulai: 'Wajib diisi.' }, d.jam_selesai ? {} : { jam_selesai: 'Wajib diisi.' }) });
         if (jenis === 'lembur' && !d.setuju) return tampilGalat(f, { message: 'Centang pernyataan bersedia lembur.', fields: { setuju: 'Lembur hanya boleh dengan persetujuan Anda.' } });
         sibuk(b, T('pengajuan.ajukan', d)).then(function (h) { api.tutup(); Toast.sukses(h.pesan); Router.muatUlang(); }, function (er) { tampilGalat(f, er); });
       }
     }, siap: pasang });
   function pasang(api) {
+    var tb = $('[data-aksi=kirim]', api.el); tb.disabled = false; tb.innerHTML = ikon('send') + (jenis === 'tukar' ? 'Kirim ajakan' : 'Kirim pengajuan'); if (jenis === 'tukar') return pasangTukar(api, r);
     var f = $('#f-aju', api.el), info = $('#aju-info', api.el), drop = $('#aju-drop', api.el), nilai = function (n) { var el = $('[name=' + n + ']', f); return el ? el.value : ''; };
     if (drop) $('input', drop).onchange = function () { bacaLampiran(this).then(function (x) { if (x) { lampiran = x.url; $('span', drop).textContent = '✓ ' + x.nama; } }); };
     var tulis = function (nama, teks) { info.innerHTML = ikon(nama) + '<span>' + teks + '</span>'; };
@@ -625,6 +642,97 @@ function detailPengajuan(x) {
       batal: function (b, e, api) { konfirmasi('Batalkan pengajuan?', 'Pengajuan ' + esc(x.periode) + ' akan dibatalkan' + (x.status === 'disetujui' && x.jenis === 'cuti' && x.kategori === 'Tahunan' ? ' dan saldo cuti dikembalikan' : '') + '.', { bahaya: true, label: 'Batalkan' }).then(function (y) { if (!y) return; T('pengajuan.batal', { id: x.id }).then(function () { api.tutup(); Toast.sukses('Pengajuan dibatalkan.'); Router.muatUlang(); }, function (er) { Toast.galat(pesanGalat(er)); }); }); },
       lampiran: function (b) { sibuk(b, Q('pengajuan.lampiran', { id: x.id })).then(function (d) { lihatLampiran(d.url); }, function (er) { Toast.galat(pesanGalat(er)); }); }
     } });
+}
+/* ---------- TUKAR SHIFT ----------
+   x.hari dari server: per tanggal, a = jadwal semula pemohon, b = jadwal semula rekannya. Setelah bertukar keduanya saling menempati.
+   x.aku = 'b' bila sayalah yang diajak. Server sebelum 1.10.0 tidak mengirim r.tukar: semua bagian ini tidak tampil. */
+function selarasAjakan(daftar) { var b = Sesi.boot && Sesi.boot.badge; if (!b || !daftar || (b.tukar || 0) === daftar.length) return; b.tukar = daftar.length; Shell.gambarMenu(); }
+function perluDijawab(x, r) { return x.aku === 'b' && x.status === 'menunggu_rekan' && r.ajakan.indexOf(x.id) > -1; }
+function lawanTukar(x) { return x.aku === 'b' ? x.nama : x.rekan.nama; }
+function periodeTukar(x) { return x.hari.map(function (h, i) { var t = tglIndo(h.tgl), lagi = x.hari[i + 1]; return lagi && lagi.tgl.slice(0, 4) === h.tgl.slice(0, 4) ? t.replace(/ \d{4}$/, '') : t; }).join(' dan ') + ' dengan ' + lawanTukar(x); }
+function statusTukar(x) { return x.status === 'menunggu_rekan' && x.aku === 'b' ? lencana('dibatalkan', 'Sudah lewat') : lencana(x.status, x.status === 'menunggu' ? 'Menunggu atasan' : null); }
+/* satu baris: apa yang berubah bagi saya */
+function ringkasTukar(x) {
+  return x.hari.map(function (h) { var baru = x.aku === 'b' ? h.a : h.b; return hariIndo(h.tgl) + ', ' + tglIndo(h.tgl) + ': ' + (baru.kerja ? 'masuk ' + baru.shift + ' ' + baru.jam : 'libur'); }).join('. ');
+}
+/* semula → sesudah, untuk kedua orang. aku: 'a' atau 'b' menaruh saya di atas, kosong untuk atasan. sebagian: tandai tanggal yang sudah dikembalikan */
+function rincianTukar(hari, namaA, namaB, aku, sebagian) {
+  var isi = function (j) { return j.kerja ? '<span class="utuh">' + esc(j.shift) + '</span> <span class="utuh">' + esc(j.jam) + '</span>' : 'Libur'; };
+  var orang = function (nama, lama, baru) { return '<div><dt>' + esc(nama) + '</dt><dd><span class="sr">semula </span><span class="lama">' + isi(lama) + '</span><span class="sr"> menjadi </span><span class="baru">' + ikon('arrow-right', 'ik-k') + '<b>' + isi(baru) + '</b></span></dd></div>'; };
+  return '<div class="tukar">' + hari.map(function (h) {
+    var a = orang(aku === 'a' ? 'Anda' : namaA, h.a, h.b), b = orang(aku === 'b' ? 'Anda' : namaB, h.b, h.a), pulih = sebagian && h.batal;
+    return '<section' + (pulih ? ' class="pulih"' : '') + '><h3>' + hariIndo(h.tgl) + ', ' + tglIndo(h.tgl, true) + (pulih ? lencana('dibatalkan', 'Kembali ke jadwal semula') : '') + '</h3><dl>' + (aku === 'b' ? b + a : a + b) + '</dl></section>'; }).join('') + '</div>';
+}
+function langkahTukar(x) {
+  return x.riwayat.map(function (r) {
+    var awal = r.tahap === 0, apa = r.keputusan === 'diajukan' ? 'Diajukan' : r.keputusan === 'dibatalkan' ? 'Dibatalkan' : awal ? (r.keputusan === 'disetujui' ? 'Rekan setuju' : 'Rekan menolak') : r.keputusan === 'disetujui' ? 'Disetujui atasan' : 'Ditolak atasan';
+    return '<div class="' + (r.keputusan === 'ditolak' ? 'tolak' : r.keputusan === 'dibatalkan' ? '' : 'ok') + '"><b>' + apa + '</b><div class="redup kecil">' + esc(r.oleh) + ' · ' + esc(waktuIndo(r.waktu)) + '</div>' + (r.catatan ? '<div class="kecil">"' + esc(r.catatan) + '"</div>' : '') + '</div>'; }).join('') +
+    (x.status === 'menunggu_rekan' ? '<div class="tunggu"><b>Menunggu jawaban ' + (x.aku === 'b' ? 'Anda' : esc(x.rekan.nama)) + '</b></div>' : '') + (x.status === 'menunggu' ? '<div class="tunggu"><b>Menunggu persetujuan atasan atau HRD</b></div>' : '');
+}
+function kotakAjakan(daftar) {
+  var x = (daftar || [])[0]; if (!x) return ''; x = Object.assign({ aku: 'b' }, x); var n = daftar.length;
+  return '<a class="info-kotak kotak-luring kotak-kabar" href="#/pengajuan' + (n === 1 ? '?buka=' + x.id : '') + '">' + ikon('repeat') + '<span class="isi"><b>' + esc(n === 1 ? x.nama + ' mengajak tukar shift' : n + ' rekan mengajak tukar shift') + '</b><span>' + (n === 1 ? 'Anda ' : '') + jamUtuh(esc(n === 1 ? 'pada ' + ringkasTukar(x) : 'Ketuk untuk melihat dan menjawab')) + '</span></span>' + ikon('chevron-right') + '</a>';
+}
+function detailTukar(x, r) {
+  var aku = x.aku || 'a', jawab = perluDijawab(x, r), tunggu = x.status === 'menunggu_rekan' || x.status === 'menunggu', depan = x.hari.some(function (h) { return !h.batal && h.tgl > tglLokal(Jam.sekarang(), Jam.zona); });
+  var ket = jawab ? 'Bila Anda setuju, ajakan diteruskan ke atasan. Jadwal baru berubah setelah atasan atau HRD menyetujui.' : tunggu && !(aku === 'b' && x.status === 'menunggu_rekan') ? 'Jadwal belum berubah selama belum disetujui.' : x.status === 'disetujui' && depan ? 'Sudah berlaku. Bila perlu dibatalkan, hubungi atasan atau HRD.' : '';
+  Laci.buka({ judul: aku === 'b' ? 'Ajakan tukar shift' : 'Tukar shift', isi: '<div class="baris-antara" style="margin-bottom:14px">' + (jawab ? lencana('menunggu', 'Menunggu jawaban Anda') : statusTukar(x)) + '<span class="redup kecil">' + esc(waktuIndo(x.dibuat)) + '</span></div>' +
+    '<div class="tk-orang">' + avatar(lawanTukar(x)) + '<div><b>' + esc(lawanTukar(x)) + '</b><small>' + esc((aku === 'b' ? x.jabatan : x.rekan.jabatan) || (aku === 'b' ? 'Mengajak Anda' : 'Rekan')) + '</small></div></div>' +
+    rincianTukar(x.hari, x.nama, x.rekan.nama, aku, x.status === 'disetujui') + (ket ? '<div class="info-kotak">' + ikon('info') + '<span>' + ket + '</span></div>' : '') +
+    '<dl class="kunci-baris" style="margin-top:16px"><dt>Alasan</dt><dd>' + esc(x.alasan) + '</dd></dl><hr class="pemisah"><h2 style="margin-bottom:12px">Riwayat persetujuan</h2><div class="linimasa">' + langkahTukar(x) + '</div>',
+    kaki: jawab ? '<button class="btn btn-bahaya" data-aksi="tolak">' + ikon('x') + 'Tidak bisa</button><button class="btn btn-sukses" data-aksi="setuju" data-sibuk="Mengirim…">' + ikon('check') + 'Setuju bertukar</button>'
+      : aku === 'a' && tunggu ? '<button class="btn btn-bahaya" data-aksi="batal">' + ikon('x') + 'Batalkan ajakan</button>' : aku === 'b' && x.status === 'menunggu' ? '<button class="btn btn-bahaya" data-aksi="tolak">' + ikon('x') + 'Batal bersedia</button>' : '',
+    aksi: {
+      setuju: function (b, e, api) { sibuk(b, T('tukar.jawab', { id: x.id, jawaban: 'setuju' })).then(function (h) { api.tutup(); Toast.sukses(h.pesan); Router.muatUlang(); }, function (er) { Toast.galat(pesanGalat(er)); }); },
+      tolak: function (b, e, api) {
+        konfirmasi(jawab ? 'Tolak ajakan ' + esc(x.nama) + '?' : 'Batal bersedia bertukar?', esc(x.nama) + ' akan diberi tahu. Jadwal Anda tidak berubah.', { bahaya: true, catatan: 'Catatan untuk ' + x.nama + ' (opsional)', label: jawab ? 'Tolak ajakan' : 'Batalkan' }).then(function (c) { if (c === false) return;
+          T('tukar.jawab', { id: x.id, jawaban: 'tolak', catatan: c === true ? '' : c }).then(function (h) { api.tutup(); Toast.sukses(h.pesan); Router.muatUlang(); }, function (er) { Toast.galat(pesanGalat(er)); }); }); },
+      batal: function (b, e, api) { konfirmasi('Batalkan ajakan ini?', esc(x.rekan.nama) + ' akan diberi tahu. Jadwal Anda tidak berubah.', { bahaya: true, label: 'Batalkan ajakan' }).then(function (y) { if (y) T('pengajuan.batal', { id: x.id }).then(function () { api.tutup(); Toast.sukses('Ajakan dibatalkan.'); Router.muatUlang(); }, function (er) { Toast.galat(pesanGalat(er)); }); }); }
+    } });
+}
+function isiFormTukar(r, awal) {
+  var t = r.tukar, tgl = awal.tanggal >= t.dari && awal.tanggal <= t.sampai ? awal.tanggal : t.awal || tambahHari(t.dari, 1);
+  return (t.sisa ? '' : '<div class="peringatan-kotak">' + ikon('alert-circle') + '<span>Kuota tukar shift bulan ini sudah habis (' + t.maks + ' kali). Hubungi HRD bila mendesak.</span></div>') +
+    '<div class="bidang"><label class="wajib">Tanggal yang ingin ditukar</label><input class="input" type="date" name="tanggal" value="' + tgl + '" min="' + t.dari + '" max="' + t.sampai + '"></div>' +
+    '<div id="tk-rekan" aria-live="polite"></div><div id="tk-hasil"></div>' +
+    '<div class="bidang"><label class="wajib">Alasan</label><textarea class="textarea" name="alasan" maxlength="300" rows="3" placeholder="Dibaca rekan dan atasan Anda"></textarea></div>' +
+    '<div class="info-kotak">' + ikon('info') + '<span>Rekan menjawab dulu, lalu atasan atau HRD memutuskan. Jadwal berubah setelah keduanya setuju.' + (t.sisa ? ' Sisa bulan ini <b>' + t.sisa + ' dari ' + t.maks + '</b> kali.' : '') + '</span></div>';
+}
+function pasangTukar(api, r) {
+  var f = $('#f-aju', api.el), wadah = $('#tk-rekan', f), hasil = $('#tk-hasil', f), tb = $('[data-aksi=kirim]', api.el), d = null, no = 0; tb.disabled = !r.tukar.sisa;
+  var dipilih = function () { var c = $('[name=id_rekan]:checked', f); return c && d ? d.rekan.filter(function (x) { return x.id === c.value; })[0] : null; };
+  var gambarHasil = function () {
+    var o = dipilih(); if (!o) { hasil.innerHTML = ''; return; }
+    var c = $('[name=tanggal_ganti]:checked', f), g = o.kerja ? null : o.ganti.filter(function (x) { return c && x.tgl === c.value; })[0] || (o.ganti.length === 1 ? o.ganti[0] : null), libur = { kerja: false };
+    var hari = [{ tgl: d.tanggal, a: d.saya, b: o.kerja ? o : libur }]; if (g) hari.push({ tgl: g.tgl, a: libur, b: { kerja: true, shift: g.shift, jam: g.jam } }); hari.sort(function (x, y) { return x.tgl < y.tgl ? -1 : 1; });
+    var fokus = document.activeElement && document.activeElement.name === 'tanggal_ganti' ? document.activeElement.value : '';
+    hasil.innerHTML = (o.kerja ? '' : '<fieldset class="bidang opsi"><legend class="wajib">Anda menggantikan ' + esc(o.nama) + ' pada</legend><div class="opsi-tgl">' + o.ganti.map(function (x) { return '<label><input type="radio" name="tanggal_ganti" value="' + x.tgl + '"' + (g && g.tgl === x.tgl ? ' checked' : '') + '><span><b>' + hariIndo(x.tgl) + ', ' + tglIndo(x.tgl).replace(/ \d{4}$/, '') + '</b><small>' + esc(x.jam) + '</small></span></label>'; }).join('') + '</div></fieldset>') +
+      (o.kerja || g ? '<div class="bidang"><span class="label">Bila disetujui</span>' + rincianTukar(hari, '', o.nama, 'a') + '</div>' : '');
+    if (fokus) { var e = $('[name=tanggal_ganti][value="' + fokus + '"]', f); if (e) e.focus(); }
+  };
+  var gambarRekan = function () {
+    var bisa = d.rekan.filter(function (x) { return !x.halang; }), tidak = d.rekan.filter(function (x) { return x.halang; }), sebab = d.halang ? d.halang : '';
+    if (sebab) { wadah.innerHTML = '<div class="peringatan-kotak">' + ikon('alert-circle') + '<span>' + esc(sebab) + '</span></div>'; return; }
+    wadah.innerHTML = '<p class="shift-saya">Shift Anda hari itu: <b><span class="utuh">' + esc(d.saya.shift) + '</span> <span class="utuh">' + esc(d.saya.jam) + '</span></b></p>' +
+      (bisa.length ? '<fieldset class="bidang opsi"><legend class="wajib">Tukar dengan</legend>' + (bisa.length > 8 ? '<input class="input" type="search" id="tk-cari" placeholder="Cari nama rekan" aria-label="Cari nama rekan" autocomplete="off">' : '') + '<div class="opsi-rekan">' + bisa.map(function (x) {
+        return '<label data-n="' + esc(x.nama.toLowerCase()) + '"><input type="radio" name="id_rekan" value="' + x.id + '">' + avatar(x.nama) + '<span class="isi"><b>' + esc(x.nama) + '</b><small>' + (x.kerja ? jamUtuh(esc(x.shift + ' ' + x.jam)) : 'Libur hari itu, diganti di hari lain') + '</small></span><span class="bulat" aria-hidden="true"></span></label>'; }).join('') + '</div></fieldset>'
+        : '<div class="info-kotak" style="margin-bottom:16px">' + ikon('users') + '<span>Belum ada rekan yang bisa diajak bertukar pada tanggal ini. Coba tanggal lain, atau hubungi HRD.' + (d.sama ? ' ' + d.sama + ' rekan lain bekerja di jam yang sama dengan Anda.' : '') + '</span></div>') +
+      (tidak.length ? '<details class="rekan-lain"><summary>' + tidak.length + ' rekan lain tidak bisa di tanggal ini</summary><ul>' + tidak.map(function (x) { return '<li><b>' + esc(x.nama) + '</b><span>' + esc(x.halang) + '</span></li>'; }).join('') + '</ul></details>' : '');
+    var cari = $('#tk-cari', wadah); if (cari) cari.oninput = function () { var q = cari.value.trim().toLowerCase(); $$('.opsi-rekan label', wadah).forEach(function (l) { l.hidden = q && l.dataset.n.indexOf(q) < 0 && !$('input', l).checked; }); };
+  };
+  var muat = function () {
+    var t = $('[name=tanggal]', f).value, ke = ++no; d = null; hasil.innerHTML = ''; if (!t) { wadah.innerHTML = ''; return; } wadah.innerHTML = '<div class="skel" style="height:18px;width:70%;margin-bottom:14px"></div><div class="skel" style="height:128px;border-radius:12px;margin-bottom:16px"></div>';
+    Q('tukar.pilih', { tanggal: t }, { paksa: true }).then(function (h) { if (ke !== no || api.ditutup || !document.contains(wadah)) return; d = h; gambarRekan(); gambarHasil(); },
+      function (er) { if (ke === no && document.contains(wadah)) wadah.innerHTML = '<div class="peringatan-kotak">' + ikon('alert-circle') + '<span>' + esc(pesanGalat(er)) + '</span></div>'; });
+  };
+  f.addEventListener('change', function (e) { if (e.target.name === 'tanggal') muat(); else if (e.target.name === 'id_rekan' || e.target.name === 'tanggal_ganti') gambarHasil(); });
+  muat();
+}
+function kirimTukar(b, f, api) {
+  var v = function (n) { var e = $('[name=' + n + ']:checked', f) || $('[name=' + n + ']:not([type=radio])', f); return e ? e.value : ''; }, d = { tanggal: v('tanggal'), id_rekan: v('id_rekan'), tanggal_ganti: v('tanggal_ganti'), alasan: v('alasan').trim() }, s = {};
+  if (!d.tanggal) s.tanggal = 'Wajib diisi.'; if (!d.id_rekan) s.id_rekan = 'Pilih satu rekan.'; if ($('[name=tanggal_ganti]', f) && !d.tanggal_ganti) s.tanggal_ganti = 'Pilih satu tanggal.'; if (d.alasan.length < 5) s.alasan = 'Minimal 5 karakter.';
+  if (Object.keys(s).length) return tampilGalat(f, { message: !d.id_rekan && !$('[name=id_rekan]', f) ? 'Pilih tanggal lain yang ada rekannya.' : 'Lengkapi isian yang ditandai.', fields: s });
+  sibuk(b, T('tukar.ajukan', d)).then(function (h) { api.tutup(); Toast.sukses(h.pesan); Router.muatUlang(); }, function (er) { tampilGalat(f, er); });
 }
 function lihatLampiran(url) {
   if (/^data:application\/pdf/.test(url)) { fetch(url).then(function (r) { return r.blob(); }).then(function (b) { window.open(URL.createObjectURL(b), '_blank'); }); return; }

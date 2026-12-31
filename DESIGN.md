@@ -254,3 +254,14 @@ Semua halaman diperiksa di lebar 280–430 px (tegak), HP mendatar, dan tablet. 
 - **Tanda baca dicatat di HP dulu.** Tombolnya tidak menunggu server, dan tetap bekerja tanpa sinyal.
 - **Isian yang tidak berlaku disembunyikan,** misalnya jeda antar pesan saat bukan WhatsApp.
 - **Menu "Pengumuman" untuk membaca, "Kirim Pengumuman" untuk HRD.** Dua pekerjaan, dua nama.
+
+## Tambahan 1.14.0: tukar shift
+
+- **Tampilkan sebelum dan sesudah, bukan istilah.** Setiap tanggal menjadi satu kartu: nama, jadwal semula, panah, lalu jadwal baru yang ditebalkan. Kartu yang sama dipakai di formulir, ajakan, dan persetujuan, supaya semua pihak membaca hal yang sama.
+- **"Anda" selalu di baris pertama.** Pengajak dan yang diajak melihat susunan yang berbeda dari data yang sama. Atasan melihat kedua nama.
+- **Hanya yang bisa dipilih yang tampil sebagai pilihan.** Rekan yang tidak bisa berada di bawah lipatan beserta alasannya, jadi tidak ada pilihan yang baru ditolak setelah dikirim.
+- **Tidak ditawarkan bila tidak berguna.** Kantor dengan satu jam kerja tidak melihat tab, tombol, atau kalimat apa pun tentang tukar shift.
+- **Ajakan yang menunggu jawaban naik ke atas** halaman Pengajuan dan Beranda, di atas pengumuman, karena ada orang yang menunggu.
+- **Status menyebut siapa yang ditunggu:** "Menunggu rekan" lalu "Menunggu atasan", bukan sekadar "Menunggu".
+- **Cuti dan sakit rekan tidak dibuka.** Yang tertulis hanya bahwa orang itu tidak bisa bertukar pada tanggal tersebut. Atasan melihat sebabnya.
+- **Tanda di kalender kecil dan bukan warna baru.** Warna titik tetap berarti shift; ikon panah berputar di sudut berarti hasil bertukar.
