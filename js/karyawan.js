@@ -96,6 +96,7 @@ Router.daftar('beranda', {
     return ctx.data().then(function (h) {
       if (ctx.basi()) return;
       var b = Luring.timpa(h[0]), me = Sesi.me, z = b.zona || Jam.zona, jenis = b.berikut, bl = b.bulan;
+      Kabar.selaras(b.kabar);
       if (ctx.st.jarakUntuk !== (b.cabang && b.cabang.nama)) { ctx.st.jarak = null; ctx.st.jarakUntuk = b.cabang && b.cabang.nama; }
       var jarak = function () { return ctx.st.jarak === undefined ? null : ctx.st.jarak; };
       var punya = (Sesi.boot && Sesi.boot.menu) || [], baru = [['Kunjungan', 'route', 'jingga', 'kunjungan'], ['Klaim', 'receipt', 'hijau', 'klaim'], ['Slip gaji', 'wallet', 'kuning', 'slip']].filter(function (x) { return punya.indexOf(x[3]) > -1; });
@@ -103,7 +104,7 @@ Router.daftar('beranda', {
         ['Jadwal', 'calendar-days', 'kuning', 'jadwal'], ['Riwayat', 'file-text', 'biru', 'riwayat'], ['Kartu QR', 'qr-code', 'abu', 'profil?lihat=qr'], ['Profil', 'circle-user-round', 'mawar', 'profil']];
       // selalu delapan ubin. Menu baru menggantikan yang sudah punya jalan lain: Riwayat dan Profil ada di navigasi, Koreksi ada di Riwayat dan Pengajuan
       if (baru.length) { var ubin = function (n) { return menu.filter(function (x) { return x[0] === n; })[0]; }, lama = ['Jadwal', 'Kartu QR', 'Koreksi', 'Riwayat', 'Profil'].map(ubin); menu = ['Izin', 'Cuti', 'Lembur'].map(ubin).concat(baru, lama).slice(0, 8); }
-      var kotak = Luring.kotak() + kotakLupaPulang(b), pernah = b.masuk || bl.hadir + bl.terlambat + bl.ditandai > 0;
+      var kotak = Luring.kotak() + kotakLupaPulang(b) + kotakKabar(b.kabar), pernah = b.masuk || bl.hadir + bl.terlambat + bl.ditandai > 0;
       if (!kotak && pernah && b.wajah === 'aktif' && b.perangkat !== 'menunggu') kotak = NotifHP.ajakan();      // hanya bila tidak ada hal lain yang lebih penting, dan orangnya sudah pernah absen
       ctx.el.innerHTML = '<div class="hal-beranda"><header class="sapa-kepala"><a class="sapa-foto" href="#/profil" aria-label="Profil saya">' + avatar(me.nama, 'besar') + '</a><div class="sapa-teks"><h1><span>' + sapaan() + ',</span> ' + esc(me.nama.split(' ')[0]) + '</h1><p>' + esc([me.departemen, b.cabang && b.cabang.nama].filter(Boolean).join(' · ') || 'NIK ' + me.nik) + '</p></div>' +
         '<div class="sapa-aksi hanya-hp">' + tombolInstal() + '<button type="button" class="btn btn-ikon lonceng" data-aksi="notif" aria-label="Notifikasi">' + ikon('bell') + '<span class="bdg"' + ($('#bdg-lonceng').hidden ? ' hidden' : '') + '></span></button></div></header>' +
@@ -116,6 +117,7 @@ Router.daftar('beranda', {
       ctx.aksi(NotifHP.aksi()); ctx.aksi({ absen: function () { Router.ke('#/absen?jenis=' + jenis); }, 'daftar-wajah': function () { Router.ke('#/daftar-wajah'); }, notif: function () { Shell.panelNotif(); },
         'kirim-luring': function (b) { sibuk(b, Luring.kirim(true)); }, 'tutup-luring': function (b) { Luring.ubah(b.dataset.id, null); b.closest('.kotak-luring').remove(); },
         'tutup-pulang': function (b) { try { Gudang.setItem('sa_tutup_pulang', Sesi.me.id + '|' + b.dataset.tgl); } catch (e) { } b.closest('.kotak-luring').remove(); } });
+      if (Kabar.belum().length) Data.prefetch([['pengumuman.saya', {}]]);                               // supaya tetap bisa dibuka saat sinyal hilang
       ctx.nanti(function () {
         // digambar ulang hanya bila isinya berubah (tiap menit); fokus tombol dikembalikan
         var gambar = function () {
@@ -629,6 +631,52 @@ function lihatLampiran(url) {
   Modal.buka({ judul: 'Lampiran', lebar: 'lebar', kaki: false, isi: '<img src="' + url + '" width="1200" height="900" style="width:100%;height:auto;border-radius:12px" alt="Lampiran pengajuan">' });
 }
 
+/* ---------- PENGUMUMAN (dibaca karyawan) ---------- */
+/* Gaya tulis pesan WhatsApp: *tebal*, dan alamat web yang bisa diketuk. Dijalankan setelah esc, jadi isi pesan tidak pernah menjadi HTML. */
+function isiKabar(s) {
+  return esc(s).replace(/(^|[\s(])\*(?=\S)([^*\n]*[^\s*])\*(?=$|[\s.,;:!?)])/gm, '$1<b>$2</b>').replace(/https?:\/\/(?:(?!&(?:quot|#39|lt|gt);)[^\s<])+/g, function (u) {
+    var ekor = (u.match(/[.,;:!?)]+$/) || [''])[0]; u = u.slice(0, u.length - ekor.length);
+    return '<a href="' + u + '"' + (u.indexOf(location.origin + '/') === 0 || u === location.origin ? '' : ' target="_blank" rel="noopener noreferrer"') + '>' + u + '</a>' + ekor;
+  });
+}
+function cuplikKabar(s) { var t = String(s).replace(/^\s*(halo|hai|yth\.?|dear)[^\n]*\n+/i, '').replace(/\*(\S[^*\n]*)\*/g, '$1').replace(/\s+/g, ' ').trim(); return t.length > 150 ? t.slice(0, 150).replace(/\s+\S*$/, '') + '…' : t; }
+function kotakKabar(daftar) {
+  if (!Kabar.ada() || !daftar) return ''; var m = Kabar.tanda(), d = daftar.filter(function (x) { return !m[x.id]; }), x = d.filter(function (y) { return y.penting; })[0] || d[0]; if (!x) return '';
+  return '<a class="info-kotak kotak-luring kotak-kabar" href="#/kabar' + (d.length === 1 ? '?id=' + x.id : '') + '">' + ikon('megaphone') + '<span class="isi"><b>' + esc(x.judul) + '</b><span>' +
+    (d.length > 1 ? 'Dan ' + (d.length - 1) + ' pengumuman lain belum dibaca' : x.penting ? 'Penting. Ketuk untuk membaca dan mengonfirmasi' : 'Pengumuman baru, ketuk untuk membaca') + '</span></span>' + ikon('chevron-right') + '</a>';
+}
+Router.daftar('kabar', {
+  judul: 'Pengumuman', kerangka: 'kartu',
+  muat: function () { return [['pengumuman.saya', {}]]; },
+  render: function (ctx) {
+    var gambar = function (h) {
+      if (ctx.basi()) return;
+      Kabar.selaras(h.daftar.filter(function (x) { return x.baru; }));
+      var d = Kabar.timpa(h.daftar), x = ctx.q.id ? d.filter(function (y) { return y.id === ctx.q.id; })[0] : null, kembali = '<a class="tautan-kembali" href="#/kabar">' + ikon('arrow-left') + 'Semua pengumuman</a>';
+      // dibuka dari notifikasi: salinan di HP bisa lebih lama daripada pengumumannya
+      if (ctx.q.id && !x && ctx.st.cari !== ctx.q.id) { ctx.st.cari = ctx.q.id; return Data.ambil('pengumuman.saya', {}, { paksa: true }).then(gambar, function () { gambar(h); }); }
+      if (ctx.q.id && !x) { ctx.st.cari = ''; ctx.el.innerHTML = '<div class="hal-sempit">' + kembali + '<div class="kartu">' + (Shell.putus() ? kosong('wifi-off', 'Pengumuman ini belum tersimpan di HP', 'Buka lagi saat ada internet.') : kosong('megaphone', 'Pengumuman tidak tersedia', 'Mungkin sudah ditarik oleh pengirimnya, atau bukan untuk akun ini.')) + '</div></div>'; return; }
+      if (x) {
+        var konfirmasiDulu = x.penting && !x.dibaca && !x.milik;
+        ctx.el.innerHTML = '<div class="hal-sempit hal-kabar">' + kembali + '<article class="kartu kartu-isi"><header>' + (x.penting ? '<span class="lencana l-telat">' + ikon('alert-circle') + 'Penting</span>' : '') + '<h1 class="judul-sedang">' + esc(x.judul) + '</h1><p class="redup kecil">' + esc(x.oleh || 'HRD') + ', ' + hariIndo(x.tanggal) + ' ' + esc(waktuIndo(x.tanggal)) + '</p></header>' +
+          '<div class="isi-kabar">' + isiKabar(x.pesan) + '</div>' +
+          (konfirmasiDulu ? '<div class="kaki-kabar"><button type="button" class="btn btn-primer btn-besar btn-blok" data-aksi="paham">' + ikon('check') + 'Saya sudah membaca</button><p class="redup kecil">Nama Anda dan waktunya tercatat untuk HRD.</p></div>'
+            : x.penting && x.dibaca ? '<p class="kaki-kabar beres" tabindex="-1">' + ikon('check-circle-2') + '<span>Anda mengonfirmasi pada ' + esc(waktuIndo(x.dibaca)) + '</span></p>' : '') + '</article></div>';
+        ctx.aksi({ paham: function () { Kabar.tandai(x.id, true); ctx.st.fokus = true; Toast.sukses(Shell.putus() ? 'Tercatat. Dikirim ke HRD saat ada internet.' : 'Terima kasih, sudah tercatat.'); Router.tampilkan({ diam: true }); } });
+        if (ctx.st.fokus) ctx.nanti(function () { var k = $('.kaki-kabar.beres', ctx.el); ctx.st.fokus = false; if (k) k.focus({ preventScroll: true }); });      // tombolnya sudah diganti keterangan
+        if (!x.dibaca && !x.penting && !x.milik) ctx.nanti(function () { Kabar.tandai(x.id); });
+        return;
+      }
+      ctx.el.innerHTML = '<div class="hal-sempit"><div class="kepala-hal"><div><h1>Pengumuman</h1><p>Tersimpan di sini selama 12 bulan</p></div></div><section class="kartu">' +
+        (d.length ? '<div class="daftar daftar-kabar">' + d.map(function (y) {
+          return '<a href="#/kabar?id=' + y.id + '"' + (y.baru ? ' class="baru"' : '') + '><span class="avatar ' + (y.baru ? 'w-biru' : 'w-abu') + '">' + ikon('megaphone', 'ik-k') + '</span><span class="isi"><b>' + esc(y.judul) + '</b><small class="cuplikan">' + esc(cuplikKabar(y.pesan)) + '</small><small>' + esc(waktuIndo(y.tanggal)) + '</small></span>' +
+            (y.baru ? '<span class="lencana ' + (y.penting ? 'l-telat">' + ikon('alert-circle') + 'Penting' : 'l-info">Baru') + '</span>' : '') + '</a>';
+        }).join('') + '</div>' : kosong('megaphone', 'Belum ada pengumuman', 'Kabar dari perusahaan akan tersimpan di sini, jadi bisa dibaca lagi kapan saja.')) + '</section></div>';
+    };
+    return ctx.data().then(function (h) { return gambar(h[0]); });
+  }
+});
+
 /* ---------- PROFIL ---------- */
 Router.daftar('profil', {
   judul: 'Profil', kerangka: 'kartu',
@@ -648,7 +696,7 @@ Router.daftar('profil', {
         '<section class="kartu"><div class="kartu-kepala"><h2>Wajah & privasi</h2>' + lencana(w.status === 'belum' ? 'belum_wajah' : w.status) + '</div><div class="kartu-isi">' +
         (w.status === 'aktif' ? '<p class="redup kecil">Terdaftar ' + tglIndo(w.tanggal) + '. Persetujuan biometrik diberikan ' + tglIndo(w.consent) + '.</p><button class="btn btn-garis btn-kecil" style="margin-top:12px" data-aksi="minta-ulang">' + ikon('rotate-ccw') + 'Ajukan daftar ulang wajah</button>'
           : w.status === 'minta_ulang' ? '<p class="redup">Permintaan daftar ulang menunggu persetujuan HRD.</p>' : '<p class="redup">Wajah belum terdaftar.</p><a class="btn btn-primer btn-kecil" style="margin-top:12px" href="#/daftar-wajah">' + ikon('scan-face') + 'Daftarkan wajah</a>') +
-        '<hr class="pemisah"><label class="baris-antara"><span><b>Terima pengumuman</b><br><span class="redup kecil">Pengumuman HRD lewat WhatsApp, email, atau notifikasi HP</span></span><span class="saklar"><input type="checkbox" data-aksi="optout" ' + (p.optout ? '' : 'checked') + '><span></span></span></label></div></section></div>' +
+        '<hr class="pemisah"><label class="baris-antara"><span><b>Terima pesan pengumuman</b><br><span class="redup kecil">Lewat WhatsApp, email, atau notifikasi HP.' + (Kabar.ada() ? ' Bila dimatikan, isinya tetap bisa dibaca di menu <a href="#/kabar">Pengumuman</a>.' : '') + '</span></span><span class="saklar"><input type="checkbox" data-aksi="optout" ' + (p.optout ? '' : 'checked') + '><span></span></span></label></div></section></div>' +
         NotifHP.kartu() + (MODE_DEMO ? '' : '<section class="kartu" style="margin-top:16px"><div class="kartu-kepala"><h2>Absen tanpa sinyal</h2><div id="st-luring"></div></div><div class="kartu-isi"><p class="redup kecil" id="ket-luring">Memeriksa…</p></div></section>') +
         '<section class="kartu" style="margin-top:16px" data-wadah-instal' + (PWA.bisa() ? '' : ' hidden') + '><div class="kartu-isi baris-antara"><div><h2>Instal aplikasi</h2><p class="redup kecil">Buka absen langsung dari layar utama, tanpa mengetik alamat.</p></div><button type="button" class="btn btn-garis" data-instal="tetap" aria-label="Instal aplikasi">' + ikon('download') + 'Instal</button></div></section>' +
         '<section class="kartu" style="margin-top:16px"><div class="kartu-isi">' + pilihTemaHtml() + '<p class="redup kecil" style="margin-top:8px">Pilihan tampilan tersimpan di peramban ini.</p></div></section>' +
@@ -661,7 +709,7 @@ Router.daftar('profil', {
         'unduh-qr': function () { if (!qr) return; var a = document.createElement('a'); a.href = qr.createDataURL(10, 40); a.download = 'QR-' + p.nik + '.gif'; a.click(); },   // tepi putih 4 modul supaya tetap terbaca dari galeri berlatar gelap
         'daftar-hp': function (b) { sibuk(b, T('perangkat.daftar', { device: Perangkat.info() })).then(function (r) { Toast[r.status === 'aktif' ? 'sukses' : 'info'](r.pesan); Router.muatUlang(); }, function (e) { Toast.galat(pesanGalat(e)); }); },
         'minta-ulang': function () { konfirmasi('Ajukan daftar ulang wajah?', 'HRD akan meninjau permintaan Anda. Setelah disetujui, Anda dapat mendaftarkan wajah kembali.', { catatan: 'Alasan', catatanWajib: true, label: 'Kirim permintaan' }).then(function (al) { if (!al) return; T('wajah.mintaUlang', { alasan: al }).then(function () { Toast.sukses('Permintaan terkirim ke HRD.'); Router.muatUlang(); }, function (e) { Toast.galat(pesanGalat(e)); }); }); },
-        optout: function (el) { T('profil.optout', { optout: !el.checked }).then(function () { Toast.sukses(el.checked ? 'Pengumuman diaktifkan.' : 'Anda tidak akan menerima pengumuman massal.'); }, function (e) { el.checked = !el.checked; Toast.galat(pesanGalat(e)); }); },
+        optout: function (el) { T('profil.optout', { optout: !el.checked }).then(function () { Toast.sukses(el.checked ? 'Pesan pengumuman diaktifkan.' : 'Anda tidak akan dikirimi pesan pengumuman.'); }, function (e) { el.checked = !el.checked; Toast.galat(pesanGalat(e)); }); },
         'keluar-semua': function () { konfirmasi('Keluar dari semua perangkat?', 'Semua sesi aktif, termasuk di perangkat ini, akan diakhiri.', { bahaya: true, label: 'Keluar semua' }).then(function (y) { if (y) T('auth.keluarSemua').then(function () { Sesi.keluar(); }); }); },
         tema: function (b) { pilihTema(b); },
         'siapkan-luring': function (b) { if (Shell.putus()) return Toast.peringatan('Perlu internet untuk menyiapkannya.'); sibuk(b, Luring.ambil(true).then(function () { return Luring.bekal() ? Luring.unduhMesin().then(function () { Luring.catat({ mesin: true }); }) : null; })).catch(function () { Toast.galat('Unduhan terputus. Coba lagi saat sinyalnya lebih baik.'); }).then(function () { Luring.gambarKartu(); }); },

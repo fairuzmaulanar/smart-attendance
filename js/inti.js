@@ -10,7 +10,7 @@ var ADA_SERVER = !!CFG.GAS_API_URL && !/^demo$/i.test(CFG.GAS_API_URL);
 /* TAB_DEMO: demo yang dibuka lewat tombol di halaman masuk. Hanya berlaku di tab itu (sessionStorage), server tidak dihubungi. */
 var TAB_DEMO = false; try { TAB_DEMO = ADA_SERVER && CFG.TOMBOL_DEMO !== false && sessionStorage.getItem('sa_demo') === '1'; } catch (e) { }
 var MODE_DEMO = !ADA_SERVER || TAB_DEMO;
-var VERSI_APP = '1.12.1';
+var VERSI_APP = '1.13.0';
 /* Penyimpanan data akun. Selama TAB_DEMO isinya dialihkan ke sessionStorage berawalan demo_, supaya token, antrean scan,
    dan nama perusahaan milik akun asli di perangkat ini tidak tertimpa data contoh. */
 var Gudang = {
@@ -264,7 +264,7 @@ var BACA = {};
 function aksiBaca(daftar) { daftar.split(/\s+/).forEach(function (a) { if (a) BACA[a] = 1; }); }
 aksiBaca('cuti.saldo jadwal.riwayat auth.lupaInfo auth.boot badge.data beranda.data absen.mulai absen.riwayat absen.foto jadwal.saya profil.data pengajuan.saya pengajuan.lampiran persetujuan.list dash.data monitor.list monitor.detail ' +
   'curiga.list karyawan.list org.list jadwal.list perangkat.list ref.data laporan.data scan.index scan.report blast.list set.get notif.get audit.list akses.get migrasi.pindai ' +
-  'kunjungan.saya kunjungan.foto kunjungan.list klaim.saya klaim.bukti klaim.list gaji.list gaji.detail gaji.thr gaji.kompensasi gaji.rekap slip.saya slip.detail');
+  'kunjungan.saya kunjungan.foto kunjungan.list klaim.saya klaim.bukti klaim.list gaji.list gaji.detail gaji.thr gaji.kompensasi gaji.rekap slip.saya slip.detail pengumuman.saya blast.pembaca notif.belumHp');
 function ApiError(code, message, fields, reason) { this.code = code || 'SERVER'; this.message = message || 'Terjadi kesalahan.'; this.fields = fields || null; this.reason = reason || ''; }
 ApiError.prototype = Object.create(Error.prototype);
 /* Kode server (Apps Script) diperbarui terpisah dari tampilan, jadi bisa tertinggal. Jawaban server lama dilengkapi di sini
@@ -462,7 +462,7 @@ var Sesi = {
     this.boot = b; this.me = b.me; if (salinan) Jam.pulih(); else { Jam.setel(b.server.waktu); Luring.catat({ boot: b }); NotifHP.selaras(); } Jam.zona = b.server.zona || 'Asia/Jakarta'; FotoContoh.dariBoot(b);
     try { sessionStorage.setItem('boot_' + this.uid, JSON.stringify(b)); Gudang.setItem('sa_admin', b.me.admin ? '1' : '0'); } catch (e) { }
     if (b.me.admin && !window.HalAdmin) muatSkrip('js/admin.js').catch(function () { });
-    siapkanOperasional(b.menu);
+    siapkanOperasional(b.menu); Kabar.jadwalkan(4000);
   },
   muatBoot: function () { var self = this; return API.panggil('auth.boot', {}, { diam: true }).then(function (b) { self.terapkanBoot(b); return b; }); },
   segarkanBoot: debounce(function () { if (!Sesi.token) return; var t = +sessionStorage.getItem('sa_sb') || 0; if (Date.now() - t < 15000) return; sessionStorage.setItem('sa_sb', Date.now());
@@ -508,13 +508,13 @@ function halamanAwal(tebak) {
 var Halaman = {}, HST = {};
 var MENU_UI = {
   beranda: ['Beranda', 'home'], absen: ['Absen', 'scan-face'], riwayat: ['Riwayat', 'history'], jadwal: ['Jadwal Saya', 'calendar-days'], pengajuan: ['Pengajuan', 'file-text'], profil: ['Profil', 'circle-user-round'],
-  kunjungan: ['Kunjungan', 'route'], klaim: ['Klaim Biaya', 'receipt'], slip: ['Slip Gaji', 'wallet'], 'kunjungan-tim': ['Kunjungan Tim', 'route'], 'klaim-tim': ['Klaim Tim', 'receipt'], penggajian: ['Penggajian', 'wallet'],
+  kunjungan: ['Kunjungan', 'route'], klaim: ['Klaim Biaya', 'receipt'], slip: ['Slip Gaji', 'wallet'], kabar: ['Pengumuman', 'megaphone'], 'kunjungan-tim': ['Kunjungan Tim', 'route'], 'klaim-tim': ['Klaim Tim', 'receipt'], penggajian: ['Penggajian', 'wallet'],
   dashboard: ['Dashboard', 'layout-dashboard'], monitoring: ['Monitoring Absensi', 'monitor-check'], kecurigaan: ['Pusat Kecurigaan', 'shield-alert'], persetujuan: ['Persetujuan', 'check-check'],
   karyawan: ['Karyawan', 'users'], organisasi: ['Departemen & Cabang', 'building-2'], 'jadwal-kerja': ['Jadwal Kerja', 'calendar-clock'], perangkat: ['Perangkat & Wajah', 'smartphone'],
-  laporan: ['Laporan', 'file-bar-chart'], scan: ['Pos Scan QR', 'scan-line'], 'rekap-scan': ['Rekap Scan QR', 'clipboard-list'], pengumuman: ['Pengumuman', 'megaphone'],
+  laporan: ['Laporan', 'file-bar-chart'], scan: ['Pos Scan QR', 'scan-line'], 'rekap-scan': ['Rekap Scan QR', 'clipboard-list'], pengumuman: ['Kirim Pengumuman', 'send'],
   pengaturan: ['Pengaturan', 'settings'], 'hak-akses': ['Hak Akses', 'key-round'], audit: ['Audit Log', 'scroll-text'], migrasi: ['Migrasi Data', 'database']
 };
-var GRUP_UI = [['saya', 'Absensi Saya', ['beranda', 'riwayat', 'jadwal', 'pengajuan', 'kunjungan', 'klaim', 'slip', 'profil']], ['pantau', 'Monitoring', ['dashboard', 'monitoring', 'kunjungan-tim', 'kecurigaan', 'persetujuan']],
+var GRUP_UI = [['saya', 'Absensi Saya', ['beranda', 'riwayat', 'jadwal', 'pengajuan', 'kunjungan', 'klaim', 'slip', 'kabar', 'profil']], ['pantau', 'Monitoring', ['dashboard', 'monitoring', 'kunjungan-tim', 'kecurigaan', 'persetujuan']],
   ['gaji', 'Biaya & Gaji', ['klaim-tim', 'penggajian']],
   ['data', 'Data Master', ['karyawan', 'organisasi', 'jadwal-kerja', 'perangkat']], ['laporan', 'Laporan & Scan', ['laporan', 'scan', 'rekap-scan']], ['sistem', 'Sistem', ['pengumuman', 'pengaturan', 'hak-akses', 'audit', 'migrasi']]];
 var HAL_ADMIN = ['dashboard', 'monitoring', 'kecurigaan', 'persetujuan', 'karyawan', 'organisasi', 'jadwal-kerja', 'perangkat', 'laporan', 'rekap-scan', 'pengumuman', 'pengaturan', 'hak-akses', 'audit', 'migrasi', 'scan', 'kunjungan-tim', 'klaim-tim', 'penggajian'];
@@ -701,7 +701,7 @@ var Shell = {
   },
   gambarMenu: function () {
     if (!this.terpasang || !Sesi.boot) return;
-    var b = Sesi.boot, me = b.me, menu = b.menu, badge = b.badge || {}, html = '', pd = $('#demo-peran'); if (pd) pd.value = Demo.peran();
+    var b = Sesi.boot, me = b.me, menu = b.menu, badge = b.badge || {}, kabar = Kabar.belum().length, html = '', pd = $('#demo-peran'); if (pd) pd.value = Demo.peran();
     // Sandi awal belum diganti: menu belum bisa dipakai, jadi jangan ditampilkan sebagai tautan yang tidak berfungsi.
     var wajibSandi = !!((Sesi.me && Sesi.me.wajib_ganti_sandi) || me.wajib_ganti_sandi);
     $('#app').classList.toggle('mode-sandi', wajibSandi);
@@ -714,9 +714,9 @@ var Shell = {
     }
     GRUP_UI.forEach(function (g) {
       var isi = g[2].filter(function (m) { return menu.indexOf(m) > -1; });
-      if (!isi.length || (g[0] === 'saya' && !me.admin)) { if (g[0] === 'saya' && !me.admin) isi = g[2].filter(function (m) { return menu.indexOf(m) > -1 || HAL_OPERASIONAL.indexOf(m) < 0; }); else return; }
+      if (!isi.length || (g[0] === 'saya' && !me.admin)) { if (g[0] === 'saya' && !me.admin) isi = g[2].filter(function (m) { return menu.indexOf(m) > -1 || (m !== 'kabar' && HAL_OPERASIONAL.indexOf(m) < 0); }); else return; }
       html += '<div class="grup">' + g[1] + '</div>' + isi.map(function (m) {
-        var n = m === 'persetujuan' ? badge.persetujuan : m === 'kecurigaan' ? badge.kecurigaan : m === 'perangkat' ? badge.perangkat : m === 'klaim-tim' ? badge.klaim : m === 'penggajian' ? badge.gaji : 0;
+        var n = m === 'persetujuan' ? badge.persetujuan : m === 'kecurigaan' ? badge.kecurigaan : m === 'perangkat' ? badge.perangkat : m === 'klaim-tim' ? badge.klaim : m === 'penggajian' ? badge.gaji : m === 'kabar' ? kabar : 0;
         return '<a class="menu" href="#/' + m + (m === 'penggajian' && badge.gaji_periode ? '?periode=' + badge.gaji_periode : '') + '" data-m="' + m + '" title="' + MENU_UI[m][0] + '">' + ikon(MENU_UI[m][1]) + '<span class="teks-menu">' + MENU_UI[m][0] + '</span>' + (n ? '<span class="bdg">' + n + '</span>' : '') + '</a>';
       }).join('');
     });
@@ -725,14 +725,14 @@ var Shell = {
     $('#nav-samping [data-keluar]').onclick = function (e) { e.preventDefault(); Sesi.mintaKeluar(true); };
     var adaLain = me.admin;
     $('#bawahnav').innerHTML = [['beranda', 'Beranda', 'home'], ['riwayat', 'Riwayat', 'history'], ['pengajuan', 'Pengajuan', 'file-text'], adaLain ? ['lainnya', 'Menu', 'layout-grid'] : ['profil', 'Profil', 'circle-user-round']].map(function (x) {
-      var bdg = x[0] === 'lainnya' && (badge.persetujuan || badge.kecurigaan || badge.perangkat || badge.klaim || badge.gaji) ? '<span class="bdg" aria-hidden="true"></span>' : '', isi = '<span class="pil">' + ikon(x[2]) + bdg + '</span>' + x[1];
+      var bdg = x[0] === 'lainnya' && (badge.persetujuan || badge.kecurigaan || badge.perangkat || badge.klaim || badge.gaji || kabar) ? '<span class="bdg" aria-hidden="true"></span>' : '', isi = '<span class="pil">' + ikon(x[2]) + bdg + '</span>' + x[1];
       if (x[0] === 'lainnya') return '<button type="button" data-m="lainnya" aria-label="Menu lainnya' + (bdg ? ', ada tugas menunggu' : '') + '">' + isi + '</button>';
       return '<a href="#/' + x[0] + '" data-m="' + x[0] + '">' + isi + '</a>';
     }).join('');
     var lain = $('#bawahnav [data-m=lainnya]'); if (lain) lain.onclick = function () { $('#app').classList.add('laci'); var m = $('#nav-samping .menu'); if (m) setTimeout(function () { m.focus(); }, 260); };
     $('#nama-pt').textContent = b.setting.NAMA_PERUSAHAAN || ''; try { Gudang.setItem('sa_pt', b.setting.NAMA_PERUSAHAAN || ''); } catch (e) { } $('#nama-kaki').textContent = me.nama; $('#peran-kaki').textContent = me.labelPeran + (me.departemen ? ' · ' + me.departemen : '');
     this.avatarKaki(me.nama);
-    var tot = (badge.persetujuan || 0) + (badge.kecurigaan || 0) + (badge.perangkat || 0) + (badge.klaim || 0) + (badge.gaji || 0); $('#bdg-lonceng').hidden = !tot;
+    var tot = (badge.persetujuan || 0) + (badge.kecurigaan || 0) + (badge.perangkat || 0) + (badge.klaim || 0) + (badge.gaji || 0) + kabar; $('#bdg-lonceng').hidden = !tot;
     this.aktifkan(Router.kini);
   },
   avatarKaki: function (nama) { var e = $('#av-kaki'); e.dataset.n = nama; e.innerHTML = isiAvatar(nama); },
@@ -760,13 +760,52 @@ var Shell = {
     if (b.gaji) baris.push(['penggajian?periode=' + b.gaji_periode, 'wallet', 'Gaji ' + bulanIndo(b.gaji_periode) + (['OWNER', 'SUPERADMIN'].indexOf(Sesi.me.role) > -1 ? ' menunggu persetujuan Anda' : ' dikembalikan Owner') + (b.gaji > 1 ? ', dan ' + (b.gaji - 1) + ' bulan lain' : ''), 'u-kuning']);
     if (b.kecurigaan) baris.push(['kecurigaan', 'shield-alert', b.kecurigaan + ' absensi ditandai perlu ditinjau', 'u-oranye']);
     if (b.perangkat) baris.push(['perangkat', 'smartphone', b.perangkat + ' perangkat menunggu persetujuan', 'u-biru']);
+    var kb = Kabar.belum(), satu = kb.length === 1 && Kabar.cari(kb[0]);
+    if (kb.length) baris.push(['kabar' + (satu ? '?id=' + satu.id : ''), 'megaphone', satu ? satu.judul : kb.length + ' pengumuman belum dibaca', 'u-biru']);
     Modal.buka({ judul: 'Notifikasi', kaki: false, isi: (baris.length ? '<div class="daftar">' + baris.map(function (x) {
       return '<a href="#/' + x[0] + '" style="color:inherit"><span class="kpi" style="padding:0"><span class="ubin ' + x[3] + '">' + ikon(x[1]) + '</span></span><span class="isi"><b>' + esc(x[2]) + '</b><small>Ketuk untuk membuka</small></span>' + ikon('chevron-right', 'ik-k') + '</a>';
-    }).join('') + '</div>' : kosong('bell', 'Semua beres', 'Tidak ada tugas yang menunggu Anda.')) + (NotifHP.bisaDitawarkan() ? '<a class="btn btn-garis btn-blok panel-kaki" href="#/profil?lihat=notif">' + ikon('bell-ring') + 'Nyalakan notifikasi di ' + NotifHP.alat() + ' ini</a>' : '') });
+    }).join('') + '</div>' : kosong('bell', 'Semua beres', 'Tidak ada tugas yang menunggu Anda.')) + (Kabar.ada() ? '<a class="btn btn-garis btn-blok panel-kaki" href="#/kabar">' + ikon('megaphone') + 'Semua pengumuman</a>' : '') + (NotifHP.bisaDitawarkan() ? '<a class="btn btn-garis btn-blok panel-kaki" href="#/profil?lihat=notif">' + ikon('bell-ring') + 'Nyalakan notifikasi di ' + NotifHP.alat() + ' ini</a>' : '') });
   }
 };
 window.addEventListener('online', function () { API.putus = false; Shell.statusJaringan(); Router.segarkanDiam(); });
 window.addEventListener('offline', function () { Shell.statusJaringan(); });
+
+/* ============================================================
+   PENGUMUMAN YANG BELUM DIBACA
+   Tanda baca dicatat dulu di HP, lalu dikirim bersama beberapa detik kemudian. Jadi pengumuman tetap bisa dibuka dan dikonfirmasi
+   tanpa sinyal, dan server tidak menerima ratusan kiriman pada detik yang sama setelah notifikasi masuk.
+   Server sebelum 1.9.0 tidak mengirim menu "kabar": semua bagian ini diam.
+   ============================================================ */
+var Kabar = {
+  KUNCI: 'sa_baca', _t: null, _jalan: false,
+  ada: function () { return Sesi.boleh('kabar'); },
+  _semua: function () { try { return JSON.parse(Gudang.getItem(this.KUNCI) || '{}') || {}; } catch (e) { return {}; } },
+  /** {id pengumuman: {t: waktu dibaca, k: 1 bila sudah sampai di server}} */
+  tanda: function () { return this._semua()[Sesi.uid] || {}; },
+  _simpan: function (m) { try { var s = this._semua(); s[Sesi.uid] = m; Gudang.setItem(this.KUNCI, JSON.stringify(s)); } catch (e) { } },
+  belum: function () { var m = this.tanda(); return (((Sesi.boot || {}).badge || {}).kabar || []).filter(function (id) { return !m[id]; }); },
+  cari: function (id) { var c = Data.c[Data.kunci('pengumuman.saya', {})] || Data.c[Data.kunci('beranda.data', {})]; return c && (c.d.daftar || c.d.kabar || []).filter(function (x) { return x.id === id; })[0]; },
+  /** daftar dari server ditambah tanda baca yang belum terkirim */
+  timpa: function (daftar) { var m = this.tanda(); return daftar.map(function (x) { return x.dibaca || !m[x.id] ? x : Object.assign({}, x, { baru: 0, dibaca: tglLokal(m[x.id].t) + ' ' + jamLokal(m[x.id].t) }); }); },
+  /** nomor yang belum dibaca menurut data halaman, lebih baru daripada yang dibawa saat masuk */
+  selaras: function (daftar) {
+    var b = Sesi.boot && Sesi.boot.badge, ids = (daftar || []).map(function (x) { return x.id; }); if (!b || !daftar || !this.ada() || JSON.stringify(b.kabar || []) === JSON.stringify(ids)) return;
+    b.kabar = ids; Shell.gambarMenu();
+  },
+  tandai: function (id, segera) { var m = this.tanda(); if (m[id]) return; m[id] = { t: Math.round(Jam.sekarang()) }; this._simpan(m); Shell.gambarMenu(); this.jadwalkan(segera ? 100 : undefined); },
+  jadwalkan: function (ms) { var self = this; clearTimeout(this._t); this._t = setTimeout(function () { self.kirim(); }, ms === undefined ? 1500 + Math.random() * 4000 : ms); },
+  kirim: function () {
+    var self = this, m = this.tanda(), milik = Sesi.uid, antre = Object.keys(m).filter(function (id) { return !m[id].k; });
+    if (!antre.length || this._jalan || !Sesi.token || !this.ada() || navigator.onLine === false) return;
+    this._jalan = true;
+    API.panggil('pengumuman.dibaca', { daftar: antre.map(function (id) { return { id: id, t: m[id].t }; }) }, { diam: true, tanpaSegar: true }).then(function () {
+      self._jalan = false; if (milik !== Sesi.uid) return;
+      var s = self.tanda(), lewat = Date.now() - 14 * 864e5, sisa = 0; antre.forEach(function (id) { if (s[id]) s[id].k = 1; });
+      Object.keys(s).forEach(function (id) { if (!s[id].k) sisa++; else if (s[id].t < lewat) delete s[id]; }); self._simpan(s); if (sisa) self.jadwalkan();
+    }, function () { self._jalan = false; self.jadwalkan(60000); });
+  }
+};
+window.addEventListener('online', function () { Kabar.jadwalkan(2000); });
 
 /* ---------- Polling adaptif (badge) ---------- */
 var Polling = {
@@ -774,7 +813,7 @@ var Polling = {
   /** angka di menu dan isi halaman yang sedang terbuka. semua: ada kabar baru, jadi halaman yang tidak dipantau berkala ikut disegarkan */
   tarik: function (semua) {
     if (!Sesi.token || !Sesi.me || document.visibilityState !== 'visible' || navigator.onLine === false) return;
-    if (Sesi.me.admin) API.panggil('badge.data', {}, { diam: true }).then(this.lencana).catch(function () { });
+    if (Sesi.me.admin || (semua && Kabar.ada())) API.panggil('badge.data', {}, { diam: true }).then(this.lencana).catch(function () { });
     var d = Halaman[Router.kini]; if (d && d.muat && !d.penuh && (d.polling || semua)) Data.segarkan(d.muat(Router.q).concat(d.susulan ? d.susulan(Router.q) : []));
   },
   aktif: Date.now(), mulai: function () {

@@ -242,3 +242,15 @@ Semua halaman diperiksa di lebar 280–430 px (tegak), HP mendatar, dan tablet. 
 - **Dashboard hanya menandai yang sudah melewati batas,** karena daftarnya pendek dan tujuannya memutuskan, bukan memantau.
 - **Satuannya hari kerja,** sama dengan yang dipakai server untuk mengingatkan. Akhir pekan tidak membuat orang terlihat lalai.
 - **Pengingat menyebut jam masuk orang itu sendiri,** bukan jam kantor pada umumnya.
+
+## Tambahan 1.13.0: pengumuman yang tersimpan
+
+- **Satu kotak di Beranda, bukan satu per pengumuman.** Yang tampil judul pengumuman penting atau yang terbaru, lalu jumlah sisanya. Seluruh kotak bisa diketuk.
+- **Membaca berbeda dengan mengonfirmasi.** Pengumuman biasa terhitung dibaca begitu dibuka. Yang penting baru tercatat setelah menekan "Saya sudah membaca", dan orangnya diberi tahu bahwa namanya tercatat.
+- **"Penting" memakai kuning, bukan merah.** Merah hanya untuk yang salah atau terlambat.
+- **HRD melihat orang, bukan persentase.** "19 dari 30 sudah membaca" selalu punya tombol ke daftar nama. Yang belum tampil lebih dulu, karena itu yang perlu ditindaklanjuti.
+- **Sebut akibatnya sebelum dikirim.** Perkiraan di atas tombol membedakan yang tampil di aplikasi dan yang menerima pesan, dan menyebut jamnya bila sedang jam tenang.
+- **Hentikan, tarik, dan ingatkan adalah tiga hal.** Tiap konfirmasi menyebut apa yang tidak bisa dibatalkan.
+- **Tanda baca dicatat di HP dulu.** Tombolnya tidak menunggu server, dan tetap bekerja tanpa sinyal.
+- **Isian yang tidak berlaku disembunyikan,** misalnya jeda antar pesan saat bukan WhatsApp.
+- **Menu "Pengumuman" untuk membaca, "Kirim Pengumuman" untuk HRD.** Dua pekerjaan, dua nama.

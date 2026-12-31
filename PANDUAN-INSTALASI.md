@@ -330,11 +330,12 @@ Catatan:
 | Mencoba data contoh | Jalankan `isiDataContoh`, lalu hapus dengan `hapusDataContoh` sebelum dipakai sungguhan. Lihat bagian F |
 | Naik dari versi 1.0.x ke 1.1.0 | Lihat bagian **G2** di bawah tabel ini |
 | Naik dari versi 1.1.0 ke 1.2.0 | Lihat bagian **G3** |
-| Naik dari versi 1.2.0 ke 1.8.1 | Lihat bagian **G4** |
+| Naik dari versi 1.2.0 ke 1.9.0 | Lihat bagian **G4** |
 | Menghitung dan menerbitkan gaji | Lihat bagian **G5** |
 | Absen saat HP tidak ada sinyal | Lihat bagian **G7** |
 | Notifikasi langsung ke HP | Lihat bagian **G9** |
 | Atasan lama memutuskan pengajuan | Lihat bagian **G10** |
+| Mengirim pengumuman dan melihat siapa yang sudah membaca | Lihat bagian **G11** |
 
 ### G2. Naik dari versi 1.0.x ke 1.1.0
 
@@ -362,18 +363,20 @@ Tidak ada tab atau kolom baru, dan data lama tidak berubah. Yang berubah adalah 
 - Karyawan tanpa jadwal (fleksibel) tidak pernah dihitung alpa atau terlambat.
 - Saat server ramai, absen yang dikirim ulang otomatis langsung tercatat tanpa pindai wajah ulang.
 
-### G4. Naik dari versi 1.2.0 ke 1.8.1
+### G4. Naik dari versi 1.2.0 ke 1.9.0
 
-Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, tanggal terakhir bekerja, upah minimum per cabang, uang kompensasi kontrak, absen tanpa sinyal, lupa sandi mandiri, pengingat absen masuk dan pulang menurut shift tiap orang, pengingat untuk atasan yang belum memutuskan pengajuan, dan notifikasi langsung ke HP.
+Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, tanggal terakhir bekerja, upah minimum per cabang, uang kompensasi kontrak, absen tanpa sinyal, lupa sandi mandiri, pengingat absen masuk dan pulang menurut shift tiap orang, pengingat untuk atasan yang belum memutuskan pengajuan, notifikasi langsung ke HP, dan pengumuman yang tersimpan di aplikasi.
 
 1. Di aplikasi, buka **Pengaturan** → **Sistem & backup** → **Backup sekarang**.
 2. Di Apps Script, klik **+** → **Skrip**, beri nama `17_NotifikasiHP`, lalu tempel isinya. Ulangi untuk `16_Operasional`. Bila berkasnya sudah ada, ganti isinya.
-3. Ganti isi **12 berkas** berikut dengan urutan ini, lalu simpan satu per satu: `03_Akses`, `04_Kode`, `05_Auth`, `06_Absensi`, `08_Pengajuan`, `09_Admin`, `10_Laporan`, `11_ScanQR`, `12_Notifikasi`, `13_Migrasi`, `14_Setup`, dan **terakhir** `00_Config`. Kerjakan sekaligus sampai selesai, jangan ditinggal di tengah.
+3. Ganti isi **13 berkas** berikut dengan urutan ini, lalu simpan satu per satu: `01_Inti`, `03_Akses`, `04_Kode`, `05_Auth`, `06_Absensi`, `08_Pengajuan`, `09_Admin`, `10_Laporan`, `11_ScanQR`, `12_Notifikasi`, `13_Migrasi`, `14_Setup`, dan **terakhir** `00_Config`. Kerjakan sekaligus sampai selesai, jangan ditinggal di tengah.
 4. Pilih fungsi **cekNotifikasiHP**, klik **▷ Jalankan**, lalu lihat hasilnya di Log eksekusi (penjelasannya di **G9**).
 5. **Deploy** → **Kelola deployment** → ikon pensil → **Versi: Versi baru** → **Deploy**.
-6. Buka aplikasi dan muat ulang. Lima tab baru (`Kunjungan`, `Klaim`, `Komponen_Gaji`, `Slip_Gaji`, `LanggananHP`) dibuat otomatis, dan kolom baru ditambahkan di ujung tab `Karyawan` dan `Cabang`. Data lama tidak berubah.
+6. Buka aplikasi dan muat ulang. Enam tab baru (`Kunjungan`, `Klaim`, `Komponen_Gaji`, `Slip_Gaji`, `LanggananHP`, `Baca_Pengumuman`) dibuat otomatis, dan kolom baru ditambahkan di ujung tab `Karyawan`, `Cabang`, `BlastWA`, dan `AntrianNotif`. Data lama tidak berubah.
 
-Naik dari 1.3.0 sampai 1.7.0 memakai langkah yang sama. Dari 1.8.0 cukup ganti isi 7 berkas: `08_Pengajuan`, `09_Admin`, `12_Notifikasi`, `14_Setup`, `16_Operasional`, `17_NotifikasiHP`, dan terakhir `00_Config`, lalu lanjut ke langkah 5.
+Naik dari 1.3.0 sampai 1.8.0 memakai langkah yang sama. Dari 1.8.1 cukup ganti isi 8 berkas dengan urutan ini: `17_NotifikasiHP`, `01_Inti`, `04_Kode`, `05_Auth`, `06_Absensi`, `12_Notifikasi`, `14_Setup`, dan terakhir `00_Config`, lalu lanjut ke langkah 5.
+
+**Yang berubah sendiri di 1.9.0:** jam tenang menyala, pukul 21.00 sampai 06.00 (lihat **G11**). Pengumuman yang dikirim sebelum naik versi tidak ikut muncul di aplikasi, tetapi riwayat pengirimannya tetap ada.
 
 **Yang berubah sendiri di 1.8.1:** pengingat absen masuk menyala dan mengikuti shift tiap orang (lihat **G8**), dan atasan diingatkan bila pengajuan belum diputuskan (lihat **G10**). Isian lama **Pengingat absen masuk (jam)** tidak dipakai lagi. Bila WhatsApp Anda aktif, kedua pengingat ini ikut memakai kuota Fonnte. Centangnya bisa dilepas per baris di **Pengaturan** → **Notifikasi**.
 
@@ -487,7 +490,8 @@ Butuh server 1.8.0 dan aplikasi 1.12.0. Notifikasi muncul di layar HP seperti pe
 - Saklar **Notifikasi HP** menampilkan berapa karyawan yang sudah menyalakan.
 - Kolom **HP** pada tabel kejadian menentukan apa saja yang dikirim. Teksnya bisa diubah lewat **Template**. Teks ini terlihat di layar kunci, jadi jangan menulis nominal gaji.
 - **Hemat kuota WhatsApp**: karyawan yang HP-nya sudah menerima notifikasi tidak dikirimi WhatsApp untuk kabar yang sama. Bawaannya mati.
-- **Pengumuman** punya kanal **Notifikasi HP**. Yang menerima hanya karyawan yang sudah menyalakannya.
+- **Lihat yang belum** di sebelah jumlahnya menampilkan nama yang belum menyalakan, dikelompokkan per departemen. Daftarnya bisa disalin untuk dikirim ke grup, atau tekan **Kirim pengumuman** untuk mengirim cara menyalakannya hanya kepada mereka.
+- **Pengumuman** punya kanal **Notifikasi HP** (lihat **G11**).
 
 **Memeriksa sambungan server.** Jalankan `cekNotifikasiHP` dari editor. Fungsi ini mengirim pesan percobaan ke alamat palsu di Google, jadi tidak ada HP yang menerimanya. Log menulis **siap** bila server Anda bisa mengirim.
 
@@ -517,6 +521,32 @@ HRD diberi tahu lebih cepat, mulai hari kerja pertama, bila atasannya sedang cut
 - Aplikasi tidak pernah menyetujui atau menolak sendiri. Keputusan tetap di tangan atasan, HRD, atau Owner.
 - Halaman **Persetujuan** dan **Klaim tim** menampilkan sudah berapa hari kerja menunggu. Yang melewati batas HRD ditulis merah dengan nama yang ditunggu.
 - Jumlah harinya diubah di **Pengaturan** → **Pengingat & lupa sandi** (0 berarti mati). Kanalnya di **Pengaturan** → **Notifikasi**, baris **Pengajuan belum diputuskan**.
+
+### G11. Pengumuman dan jam tenang
+
+Butuh server 1.9.0 dan aplikasi 1.13.0.
+
+**Mengirim** (HRD dan Super Admin, menu **Kirim Pengumuman**):
+
+1. Isi judul dan pesan. `{nama}`, `{institusi}`, dan `{link}` terisi sendiri. Teks di antara `*bintang*` menjadi tebal.
+2. Pilih **Kirim pesan lewat**: WhatsApp, email, atau notifikasi HP. Isi lengkapnya selalu tersimpan di menu **Pengumuman** setiap karyawan, apa pun pilihannya. **Hanya di aplikasi** berarti tidak ada pesan yang dikirim.
+3. Batasi penerimanya bila perlu: menurut peran, departemen, cabang, atau hanya yang belum menyalakan notifikasi HP.
+4. Centang **Penting, minta konfirmasi** untuk aturan baru atau kabar yang harus dibuktikan sudah dibaca. Karyawan harus menekan **Saya sudah membaca**. Tanpa centang ini, pengumuman terhitung sudah dibaca begitu dibuka.
+
+**Memantau.** Setiap pengumuman di riwayat menampilkan "19 dari 30 sudah membaca".
+
+- **Lihat nama** membuka daftar yang belum dan yang sudah, beserta waktunya. Daftarnya bisa disalin.
+- **Ingatkan yang belum** mengirim pesan hanya kepada yang belum membaca, paling banyak sekali sehari.
+- **Hentikan** membatalkan pesan yang belum terkirim. **Tarik** menghilangkan pengumuman dari aplikasi. Pesan yang sudah sampai di WhatsApp, email, atau layar HP tidak bisa ditarik.
+
+**Di sisi karyawan.** Yang belum dibaca muncul di Beranda, di lonceng, dan di menu **Pengumuman**. Pengumuman tersimpan 12 bulan, paling banyak 50 yang terbaru. Yang biasa berhenti ditandai belum dibaca setelah 30 hari, yang penting tetap ditandai sampai dikonfirmasi. Tanpa sinyal, pengumuman yang sudah tersimpan di HP tetap bisa dibaca dan dikonfirmasi. Waktu bacanya dikirim setelah ada internet.
+
+Karyawan yang mematikan **Terima pesan pengumuman** di Profil tidak dikirimi pesan, tetapi tetap bisa membacanya di aplikasi.
+
+**Jam tenang.** Bawaannya pukul 21.00 sampai 06.00, menurut zona waktu cabang tiap orang. Kabar yang tidak mendesak ditahan, lalu dikirim setelah jam itu selesai. Diubah atau dimatikan di **Pengaturan** → **Notifikasi**.
+
+- Yang tetap dikirim saat itu juga: pengingat absen masuk dan pulang, permintaan absen ulang, sandi akun baru, dan kode lupa sandi. Karyawan shift malam jadi tetap diingatkan.
+- Pengumuman yang dikirim pada jam tenang langsung tampil di aplikasi, tetapi pesannya menunggu. Centang **Mendesak, kirim sekarang juga** bila tidak bisa menunggu, misalnya kantor mendadak tutup besok pagi.
 
 ---
 

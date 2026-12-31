@@ -12,7 +12,7 @@
 'use strict';
 aksiBaca('absen.bekal');
 var Luring = {
-  SERVER: '1.6.0', SEGAR: 6 * 3600e3, UMUR_GAGAL: 7 * 864e5, LEWAT: /^(beranda\.data|jadwal\.saya|absen\.riwayat)\|/,   // jawaban server yang ikut disimpan di HP
+  SERVER: '1.6.0', SEGAR: 6 * 3600e3, UMUR_GAGAL: 7 * 864e5, LEWAT: /^(beranda\.data|jadwal\.saya|absen\.riwayat|pengumuman\.saya)\|/,   // jawaban server yang ikut disimpan di HP
   MESIN: ['face-api.js', 'model/tiny_face_detector_model-weights_manifest.json', 'model/tiny_face_detector_model.bin', 'model/face_landmark_68_model-weights_manifest.json', 'model/face_landmark_68_model.bin',
     'model/face_expression_model-weights_manifest.json', 'model/face_expression_model.bin', 'model/face_recognition_model-weights_manifest.json', 'model/face_recognition_model.bin'],
   d: null, uid: '', sibuk: false, jeda: 0, _t: null, _dasar: null,
