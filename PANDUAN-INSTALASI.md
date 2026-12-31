@@ -330,13 +330,14 @@ Catatan:
 | Mencoba data contoh | Jalankan `isiDataContoh`, lalu hapus dengan `hapusDataContoh` sebelum dipakai sungguhan. Lihat bagian F |
 | Naik dari versi 1.0.x ke 1.1.0 | Lihat bagian **G2** di bawah tabel ini |
 | Naik dari versi 1.1.0 ke 1.2.0 | Lihat bagian **G3** |
-| Naik dari versi 1.2.0 ke 1.10.0 | Lihat bagian **G4** |
+| Naik dari versi 1.2.0 ke 1.11.0 | Lihat bagian **G4** |
 | Menghitung dan menerbitkan gaji | Lihat bagian **G5** |
 | Absen saat HP tidak ada sinyal | Lihat bagian **G7** |
 | Notifikasi langsung ke HP | Lihat bagian **G9** |
 | Atasan lama memutuskan pengajuan | Lihat bagian **G10** |
 | Mengirim pengumuman dan melihat siapa yang sudah membaca | Lihat bagian **G11** |
 | Karyawan bertukar shift dengan rekan | Lihat bagian **G12** |
+| Melihat siapa saja yang cuti sebelum menyetujui | Lihat bagian **G13** |
 
 ### G2. Naik dari versi 1.0.x ke 1.1.0
 
@@ -364,9 +365,9 @@ Tidak ada tab atau kolom baru, dan data lama tidak berubah. Yang berubah adalah 
 - Karyawan tanpa jadwal (fleksibel) tidak pernah dihitung alpa atau terlambat.
 - Saat server ramai, absen yang dikirim ulang otomatis langsung tercatat tanpa pindai wajah ulang.
 
-### G4. Naik dari versi 1.2.0 ke 1.10.0
+### G4. Naik dari versi 1.2.0 ke 1.11.0
 
-Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, tanggal terakhir bekerja, upah minimum per cabang, uang kompensasi kontrak, absen tanpa sinyal, lupa sandi mandiri, pengingat absen masuk dan pulang menurut shift tiap orang, pengingat untuk atasan yang belum memutuskan pengajuan, notifikasi langsung ke HP, pengumuman yang tersimpan di aplikasi, dan tukar shift antar karyawan.
+Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, tanggal terakhir bekerja, upah minimum per cabang, uang kompensasi kontrak, absen tanpa sinyal, lupa sandi mandiri, pengingat absen masuk dan pulang menurut shift tiap orang, pengingat untuk atasan yang belum memutuskan pengajuan, notifikasi langsung ke HP, pengumuman yang tersimpan di aplikasi, tukar shift antar karyawan, dan kalender cuti tim untuk atasan dan HRD.
 
 1. Di aplikasi, buka **Pengaturan** → **Sistem & backup** → **Backup sekarang**.
 2. Di Apps Script, klik **+** → **Skrip**, beri nama `17_NotifikasiHP`, lalu tempel isinya. Ulangi untuk `16_Operasional`. Bila berkasnya sudah ada, ganti isinya.
@@ -375,7 +376,12 @@ Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan perse
 5. **Deploy** → **Kelola deployment** → ikon pensil → **Versi: Versi baru** → **Deploy**.
 6. Buka aplikasi dan muat ulang. Enam tab baru (`Kunjungan`, `Klaim`, `Komponen_Gaji`, `Slip_Gaji`, `LanggananHP`, `Baca_Pengumuman`) dibuat otomatis, dan kolom baru ditambahkan di ujung tab `Karyawan`, `Cabang`, `Pengajuan`, `BlastWA`, dan `AntrianNotif`. Data lama tidak berubah.
 
-Naik dari 1.3.0 sampai 1.8.1 memakai langkah yang sama. Dari 1.9.0 cukup ganti isi 8 berkas dengan urutan ini: `08_Pengajuan`, `06_Absensi`, `05_Auth`, `09_Admin`, `12_Notifikasi`, `14_Setup`, `17_NotifikasiHP`, dan terakhir `00_Config`, lalu lanjut ke langkah 5.
+Naik dari 1.3.0 sampai 1.8.1 memakai langkah yang sama. Dari versi yang lebih baru, cukup ganti isi berkas berikut dengan urutan ini, lalu lanjut ke langkah 5:
+
+- **Dari 1.10.0** (3 berkas): `08_Pengajuan`, `04_Kode`, dan terakhir `00_Config`.
+- **Dari 1.9.0** (9 berkas): `08_Pengajuan`, `06_Absensi`, `05_Auth`, `09_Admin`, `12_Notifikasi`, `14_Setup`, `17_NotifikasiHP`, `04_Kode`, dan terakhir `00_Config`.
+
+**Yang berubah sendiri di 1.11.0:** Super Admin, Owner, HRD, dan Manager melihat menu **Kalender Cuti** (lihat **G13**). Karyawan tidak melihat perubahan apa pun, dan tidak ada aturan cuti yang berubah.
 
 **Yang berubah sendiri di 1.10.0:** karyawan yang rekannya punya jam kerja berbeda melihat pilihan **Tukar** di menu Pengajuan (lihat **G12**). Kantor yang semua orangnya bekerja di jam yang sama tidak melihat perubahan apa pun. Bila belum ingin dipakai, pilih **Tidak** di **Pengaturan** → **Tukar shift**.
 
@@ -585,6 +591,28 @@ Butuh server 1.10.0 dan aplikasi 1.14.0.
 | Hari pengganti di minggu yang sama | Ya | Supaya jam kerja seminggu tidak bertambah. **Tidak** berarti boleh sampai 14 hari sebelum atau sesudahnya |
 | Jeda istirahat antar-shift (jam) | 8 | Paling sedikit antara jam pulang dan jam masuk berikutnya |
 | Tukar shift per bulan (kali) | 4 | Dihitung untuk yang mengajak |
+
+### G13. Kalender cuti tim
+
+Butuh server 1.11.0 dan aplikasi 1.15.0. Langsung aktif, tidak ada yang perlu diatur.
+
+**Melihat sebulan penuh:** buka **Kalender Cuti**. Setiap tanggal menampilkan siapa yang tidak masuk karena cuti, izin, atau dinas luar. Kotak terisi berarti sudah disetujui, kotak bergaris putus-putus berarti masih menunggu keputusan. Tekan sebuah tanggal untuk melihat nama, jenis, dan rentang tanggalnya. Di HP kalender menampilkan jumlah orangnya, dan namanya muncul setelah tanggal ditekan.
+
+**Sebelum menyetujui cuti:** di **Persetujuan** dan **Dashboard**, pengajuan yang bertumpuk dengan cuti rekan setimnya diberi keterangan, misalnya "1 dari 2 orang timnya sudah tidak masuk". Buka pengajuannya untuk melihat siapa saja dan berapa orang yang tersisa. Aplikasi hanya memberi tahu. Tombol **Setujui** tetap bisa dipakai, dan keputusannya tetap di tangan atasan.
+
+**Cara menghitungnya:**
+
+- Tim berarti orang di departemen dan cabang yang sama. Untuk karyawan tanpa departemen, timnya seluruh cabang.
+- Yang dihitung hanya orang yang dijadwalkan masuk hari itu. Hari libur dan hari kosong menurut shift tidak ikut dihitung.
+- Keterangan ditulis oranye tebal bila separuh tim atau lebih tidak akan masuk seandainya pengajuan itu disetujui.
+- Izin per jam tidak masuk kalender karena orangnya tetap bekerja hari itu.
+
+**Siapa melihat apa:**
+
+- Super Admin, Owner, dan HRD melihat semua karyawan. Manager hanya melihat timnya.
+- Karyawan tetap hanya melihat cutinya sendiri.
+- Cuti haid dan keguguran tertulis **Cuti khusus** di kalender. Rinciannya hanya ada di pengajuannya.
+- Untuk menyembunyikan kalender dari sebuah peran, buka **Hak Akses** dan matikan fitur persetujuan untuk peran itu. Menu **Persetujuan** ikut hilang.
 
 ---
 

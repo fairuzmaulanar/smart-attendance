@@ -239,7 +239,7 @@ window.DEMO = (function () {
  *  di tingkat atas berkas mana pun.
  * ============================================================
  */
-var APP_VERSION = '1.10.0';
+var APP_VERSION = '1.11.0';
 var SKEMA_VERSI = '8';                                            // naik bila ada tab/kolom baru → skema ditambah otomatis (lihat pastikanSkema_)
 var APP_NAMA = 'Smart Attendance';
 var ZONA_DEFAULT = 'Asia/Jakarta';
@@ -440,7 +440,7 @@ var FITUR = [
   { id: 'dashboard', label: 'Dashboard & ringkasan', icon: 'layout-dashboard', menu: ['dashboard'], baca: ['dash.data'], tulis: ['dash.ingatkan'] },
   { id: 'absensi', label: 'Monitoring absensi, foto & peta', icon: 'monitor', menu: ['monitoring'], baca: ['monitor.list', 'monitor.detail'], tulis: ['absen.koreksiHrd'] },
   { id: 'kecurigaan', label: 'Pusat kecurigaan', icon: 'shield-alert', menu: ['kecurigaan'], baca: ['curiga.list'], tulis: ['curiga.tindak'] },
-  { id: 'persetujuan', label: 'Persetujuan izin, cuti, lembur, koreksi & tukar shift', icon: 'check-check', menu: ['persetujuan'], baca: ['persetujuan.list'], tulis: ['persetujuan.putus', 'tukar.batalkan'] },
+  { id: 'persetujuan', label: 'Persetujuan izin, cuti, lembur, koreksi, tukar shift & kalender cuti', icon: 'check-check', menu: ['persetujuan', 'kalender-tim'], baca: ['persetujuan.list', 'cuti.kalender'], tulis: ['persetujuan.putus', 'tukar.batalkan'] },
   { id: 'kunjungan', label: 'Kunjungan klien (tim)', icon: 'route', menu: ['kunjungan-tim'], baca: ['kunjungan.list'], tulis: [] },
   { id: 'klaim', label: 'Klaim biaya (tim)', icon: 'receipt', menu: ['klaim-tim'], baca: ['klaim.list'], tulis: ['klaim.putus'] },
   { id: 'penggajian', label: 'Penggajian & pembayaran klaim', icon: 'wallet', menu: ['penggajian'], baca: ['gaji.list', 'gaji.detail', 'gaji.rekap', 'gaji.thr', 'gaji.kompensasi'],
@@ -473,6 +473,7 @@ var MENU_DEF = [
   { id: 'monitoring', grup: 'pantau', fitur: 'absensi', roles: ['SUPERADMIN', 'OWNER', 'HRD', 'MANAGER'] },
   { id: 'kecurigaan', grup: 'pantau', fitur: 'kecurigaan', roles: ['SUPERADMIN', 'OWNER', 'HRD', 'MANAGER'] },
   { id: 'persetujuan', grup: 'pantau', fitur: 'persetujuan', roles: ['SUPERADMIN', 'OWNER', 'HRD', 'MANAGER'] },
+  { id: 'kalender-tim', grup: 'pantau', fitur: 'persetujuan', roles: ['SUPERADMIN', 'OWNER', 'HRD', 'MANAGER'] },   // cuti tim: karyawan biasa tidak pernah melihatnya
   { id: 'kunjungan-tim', grup: 'pantau', fitur: 'kunjungan', roles: ['SUPERADMIN', 'OWNER', 'HRD', 'MANAGER'], modul: 'KUNJUNGAN' },
   { id: 'klaim-tim', grup: 'gaji', fitur: 'klaim', roles: ['SUPERADMIN', 'OWNER', 'HRD', 'MANAGER'], modul: 'KLAIM' },
   { id: 'penggajian', grup: 'gaji', fitur: 'penggajian', roles: ['SUPERADMIN', 'OWNER', 'HRD'], modul: 'GAJI' },
@@ -1117,7 +1118,7 @@ function aksi_(nama) { return registry_()[nama]; }
 var CACHE_AKSI = {
   'auth.boot': 1, 'beranda.data': 1, 'absen.riwayat': 1, 'jadwal.saya': 1, 'pengajuan.saya': 1, 'profil.data': 1, 'badge.data': 1, 'pengumuman.saya': 1,
   'dash.data': 1, 'monitor.list': 1, 'monitor.detail': 1, 'curiga.list': 1, 'persetujuan.list': 1, 'karyawan.list': 1, 'org.list': 1,
-  'jadwal.list': 1, 'jadwal.riwayat': 1, 'cuti.saldo': 1, 'perangkat.list': 1, 'laporan.data': 1, 'scan.report': 1, 'scan.index': 1, 'ref.data': 1, 'akses.get': 1,
+  'jadwal.list': 1, 'jadwal.riwayat': 1, 'cuti.saldo': 1, 'cuti.kalender': 1, 'perangkat.list': 1, 'laporan.data': 1, 'scan.report': 1, 'scan.index': 1, 'ref.data': 1, 'akses.get': 1,
   'set.get': 1, 'notif.get': 1, 'kunjungan.saya': 1, 'kunjungan.list': 1, 'klaim.saya': 1, 'klaim.list': 1, 'gaji.list': 1, 'gaji.detail': 1, 'gaji.rekap': 1, 'slip.saya': 1
 };
 
@@ -2349,6 +2350,63 @@ function ringkasPengajuan_(p, me, lingkup) {
   return o;
 }
 
+/* ---------- Kalender cuti tim ----------
+ * Hanya untuk atasan, HRD, Owner, dan Super Admin. Karyawan tidak melihat cuti rekannya. Sifatnya memberi tahu: tidak pernah menolak cuti sendiri.
+ * Yang dihitung "tidak masuk" hanya hari yang memang harus dikerjakan orang itu menurut jadwalnya. Izin per jam tidak dihitung, karena orangnya tetap masuk. */
+var CUTI_PRIBADI = ['Haid', 'Keguguran', 'Istri keguguran'];        // di kalender cukup tertulis "Cuti khusus"
+function labelCuti_(x) {
+  if (CUTI_PRIBADI.indexOf(x.kategori) > -1) return 'Cuti khusus';
+  return x.kategori === 'Dinas luar' ? x.kategori : (x.jenis === 'izin' ? 'Izin ' : 'Cuti ') + String(x.kategori).toLowerCase();
+}
+/** izin & cuti sehari penuh yang disetujui atau masih menunggu dan menyentuh rentang ini, per karyawan */
+function cutiRentang_(dari, sampai) {
+  var m = {};
+  DB.all('Pengajuan').forEach(function (x) {
+    if ((x.jenis !== 'izin' && x.jenis !== 'cuti') || (x.status !== 'disetujui' && x.status !== 'menunggu') || x.tanggal_selesai < dari || x.tanggal_mulai > sampai) return;
+    (m[x.id_karyawan] = m[x.id_karyawan] || []).push({ id: x.id, mulai: x.tanggal_mulai, selesai: x.tanggal_selesai, label: labelCuti_(x), status: x.status });
+  });
+  return m;
+}
+/** cuti yang berlaku pada tanggal t. Bila ada dua, yang sudah disetujui didahulukan */
+function cutiPada_(daftar, t) { var h = (daftar || []).filter(function (c) { return c.mulai <= t && c.selesai >= t; }); return h.filter(function (c) { return c.status === 'disetujui'; })[0] || h[0] || null; }
+/** apakah k seharusnya bekerja pada tanggal t. Tanpa jadwal tetap: Senin sampai Jumat; akun pengelola tanpa jadwal hanya dihitung saat ia cuti */
+function wajibMasuk_(k, t, libur, c) {
+  if (!kerjaSaat_(k, t)) return false; var j = jadwalKaryawan_(k, t); if (j) return !libur[t] && hariKerja_(j).indexOf(hariIso_(t)) > -1;   // sama dengan jadwalPada_().kerja, tanpa menghitung jam dan zona waktu
+  return hariIso_(t) < 6 && !libur[t] && (!!c || (k.role !== 'SUPERADMIN' && k.role !== 'OWNER'));
+}
+/**
+ * Keterangan untuk penyetuju: siapa lagi di tim k yang tidak masuk selama pengajuan x. Tim = departemen yang sama di cabang yang sama, atau seluruh cabang bila k tanpa departemen.
+ * Angkanya diambil dari hari yang paling sedikit orangnya. Nama rekan di luar cakupan penyetuju tidak dibuka, hanya jumlahnya (lain).
+ */
+function timCuti_(x, k, me, lingkup, bahan) {
+  bahan.cuti = bahan.cuti || cutiRentang_('', '9999-12-31'); bahan.libur = bahan.libur || setLibur_(); bahan.tim = bahan.tim || {};
+  var kunci = k.id_cabang + '|' + (k.id_departemen || ''), tim = bahan.tim[kunci] = bahan.tim[kunci] || DB.all('Karyawan').filter(function (o) { return o.status === 'aktif' && o.id_cabang === k.id_cabang && (!k.id_departemen || o.id_departemen === k.id_departemen); });
+  var hasil = { tim: namaRef_(k.id_departemen ? 'Departemen' : 'Cabang', k.id_departemen || k.id_cabang), dept: k.id_departemen || '', cabang: k.id_cabang, tgl: '', kerja: 0, absen: 0, tunggu: 0, ramai: false, rekan: [], lebih: 0, lain: 0 }, ada = {}, urut = [];
+  var rekan = tim.filter(function (o) { return o.id !== k.id && (bahan.cuti[o.id] || []).some(function (c) { return c.mulai <= x.tanggal_selesai && c.selesai >= x.tanggal_mulai; }); });
+  rentangTanggal_(x.tanggal_mulai, x.tanggal_selesai).forEach(function (t) {
+    if (hasil.tgl && !rekan.length) return;                         // tidak ada yang bertumpuk: cukup jumlah orang di hari kerja pertama
+    if (!wajibMasuk_(k, t, bahan.libur, x)) return;
+    var absen = 0, tunggu = 0;
+    rekan.forEach(function (o) {
+      var c = cutiPada_(bahan.cuti[o.id], t); if (!c || !wajibMasuk_(o, t, bahan.libur, c)) return;
+      if (c.status === 'disetujui') absen++; else tunggu++;
+      var a = ada[c.id]; if (!a) { a = ada[c.id] = { o: o, mulai: t, tunggu: c.status === 'disetujui' ? 0 : 1 }; urut.push(a); } a.selesai = t;
+    });
+    if (hasil.tgl && (absen < hasil.absen || (absen === hasil.absen && tunggu <= hasil.tunggu))) return;
+    hasil.tgl = t; hasil.absen = absen; hasil.tunggu = tunggu;
+  });
+  if (hasil.tgl) {                                                 // jumlah orang dihitung sekali saja per tim dan tanggal: satu tim bisa ratusan orang
+    var kt = kunci + '|' + hasil.tgl, ids = bahan.hadir = bahan.hadir || {}; if (!ids[kt]) { ids[kt] = {}; tim.forEach(function (o) { if (wajibMasuk_(o, hasil.tgl, bahan.libur, cutiPada_(bahan.cuti[o.id], hasil.tgl))) ids[kt][o.id] = 1; }); }
+    hasil.kerja = Object.keys(ids[kt]).length + (ids[kt][k.id] ? 0 : 1);
+  }
+  urut.sort(function (a, b) { return a.tunggu - b.tunggu || (a.mulai < b.mulai ? -1 : a.mulai > b.mulai ? 1 : a.o.nama < b.o.nama ? -1 : 1); }).forEach(function (a) {
+    if (lingkup(a.o) || kelolaKaryawan_(me, a.o)) hasil.rekan.push({ nama: a.o.nama, mulai: a.mulai, selesai: a.selesai, tunggu: a.tunggu }); else hasil.lain++;
+  });
+  hasil.lebih = Math.max(0, hasil.rekan.length - 8); hasil.rekan = hasil.rekan.slice(0, 8);   // layar cukup 8 nama; selengkapnya di kalender
+  hasil.ramai = hasil.absen > 0 && (hasil.absen + 1) * 2 >= hasil.kerja;
+  return hasil;
+}
+
 /* ---------- Tukar shift ----------
  * Dua bentuk. 'Tukar shift': tanggal yang sama, keduanya bekerja, jamnya berbeda. 'Tukar hari': rekannya libur di tanggal itu, lalu diganti di tanggal lain
  * saat pemohon libur dan rekannya bekerja. Keduanya menjaga jumlah hari kerja masing-masing, jadi upah tidak berubah.
@@ -2741,10 +2799,11 @@ function aksiPengajuan_() {
       }).sort(function (a, b) { return a.created_at < b.created_at ? (mode === 'menunggu' ? -1 : 1) : (mode === 'menunggu' ? 1 : -1); }).slice(0, mode === 'riwayat' ? 300 : 500);
       var hitung = { izin: 0, jam: 0, cuti: 0, lembur: 0, koreksi: 0, tukar: 0 }, bh = null;
       DB.all('Pengajuan').forEach(function (x) { if (x.status === 'menunggu' && bolehPutus_(me, x, lingkup)) hitung[x.jenis]++; });
-      var bt = mode === 'menunggu' ? bahanTunggu_() : null;
+      var bt = mode === 'menunggu' ? bahanTunggu_() : null, bahanTim = {};
       return { mode: mode, hitung: hitung, daftar: daftar.map(function (x) {
         var o = ringkasPengajuan_(x, me, lingkup), k = DB.get('Karyawan', x.id_karyawan);
         if (bt) o.tunggu = ringkasTunggu_(x, bt);
+        if (bt && (x.jenis === 'cuti' || x.jenis === 'izin')) o.tim = timCuti_(x, k, me, lingkup, bahanTim);
         if (x.jenis === 'tukar' && (x.status === 'menunggu' || (x.status === 'disetujui' && x.tanggal_selesai >= tanggal_()))) {
           if (x.status === 'menunggu') { bh = bh || bahanTukar_(); bh.kecuali = x.id; o.halang = langgarTukar_(k, DB.get('Karyawan', x.id_rekan), hariTukar_(x), bh, null); }
           else o.bisaBatal = levelFitur_(me, 'persetujuan') === 'crud' && bolehPutus_(me, Object.assign({}, x, { status: 'menunggu' }), lingkup) && hariTukar_(x).some(function (h) { return !h[3] && belumMulaiTukar_(h, zonaKaryawan_(k)); });
@@ -2761,6 +2820,24 @@ function aksiPengajuan_() {
         }
         return o;
       }) };
+    } },
+
+    /** kalender cuti tim sebulan. Isinya nama, jenis, dan tanggal: tanpa alasan, lampiran, NIK, atau nomor HP */
+    'cuti.kalender': { roles: ['SUPERADMIN', 'OWNER', 'HRD', 'MANAGER'], fn: function (ctx, p) {
+      var hariIni = tanggal_(), bulan = /^20\d{2}-(0[1-9]|1[0-2])$/.test(String(p.bulan || '')) ? p.bulan : hariIni.slice(0, 7), dari = bulan + '-01', sampai = bulan + '-' + new Date(Date.UTC(+bulan.slice(0, 4), +bulan.slice(5), 0)).getUTCDate();
+      var semua = karyawanCakupan_(ctx.me), orang = karyawanCakupan_(ctx.me, { id_departemen: p.id_departemen, id_cabang: p.id_cabang }), libur = setLibur_(), cuti = cutiRentang_(dari, sampai), daftar = [], urut = {};
+      var pilihan = function (kolom, tab) { var ada = {}; semua.forEach(function (k) { if (k[kolom]) ada[k[kolom]] = 1; }); return Object.keys(ada).map(function (i) { return { id: i, nama: namaRef_(tab, i) }; }).filter(function (o) { return o.nama; }).sort(function (a, b) { return a.nama < b.nama ? -1 : 1; }); };
+      orang.sort(function (a, b) { return a.nama < b.nama ? -1 : 1; });
+      var hari = rentangTanggal_(dari, sampai).map(function (t) {
+        var h = { tgl: t, libur: libur[t] || '', kerja: 0, absen: [], tunggu: [] };
+        orang.forEach(function (k) {
+          var c = cutiPada_(cuti[k.id], t); if (!wajibMasuk_(k, t, libur, c)) return; h.kerja++; if (!c) return;
+          if (urut[c.id] === undefined) { urut[c.id] = daftar.length; daftar.push({ id: c.id, nama: k.nama, departemen: namaRef_('Departemen', k.id_departemen), cabang: namaRef_('Cabang', k.id_cabang), label: c.label, mulai: c.mulai, selesai: c.selesai, status: c.status }); }
+          (c.status === 'disetujui' ? h.absen : h.tunggu).push(urut[c.id]);
+        });
+        return h;
+      });
+      return { bulan: bulan, hariIni: hariIni, departemen: pilihan('id_departemen', 'Departemen'), cabang: pilihan('id_cabang', 'Cabang'), orang: orang.length, hari: hari, daftar: daftar };
     } },
 
     'persetujuan.putus': { tulis: true, roles: ['SUPERADMIN', 'OWNER', 'HRD', 'MANAGER'], fn: function (ctx, p) {
@@ -6252,6 +6329,28 @@ function aksiNotifHp_() {
         buat(rekan[0], aku, 6, 'Tukar shift', 'Malamnya ada acara sekolah anak.', 1, 'menunggu_rekan');
       });
       G._state.props.TUKAR_CONTOH = '1'; __reset(); simpan(G._state);
+    }
+    if (G._state.props.CUTI_CONTOH !== '1') {   // beberapa cuti yang sudah disetujui untuk minggu-minggu mendatang, dua di antaranya bertumpuk dengan pengajuan yang sedang menunggu
+      __reset(); pastikanSkema_(); __reset();
+      kunci_(function () {
+        var kini = tanggal_(), libur = setLibur_(), aku = cariAkun_('karyawan'), bos = cariAkun_('hrd'), semua = DB.all('Karyawan').filter(function (k) { return k.status === 'aktif' && k.role === 'KARYAWAN' && (!aku || k.id !== aku.id); }), dipakai = {};
+        var bentrok = function (k, a, b) { return DB.all('Pengajuan').some(function (p) { return (p.id_karyawan === k.id || p.id_rekan === k.id) && /disetujui|menunggu/.test(p.status) && p.tanggal_mulai <= b && p.tanggal_selesai >= a; }); };
+        var buat = function (k, a, lama, jenis, kategori, alasan) {   // lama = jumlah hari kerja. Mulai di hari ia memang masuk
+          var b, n = 1, c; for (c = 0; c < 20 && !wajibMasuk_(k, a, libur); c++) a = tambahHari_(a, 1); if (c > 19) return false; b = a; for (c = 1; c < 12 && n < lama; c++) if (wajibMasuk_(k, tambahHari_(a, c), libur)) { b = tambahHari_(a, c); n++; }
+          if (bentrok(k, a, b)) return false; var x = DB.insert('Pengajuan', [{ id_karyawan: k.id, jenis: jenis, kategori: kategori, tanggal_mulai: a, tanggal_selesai: b, jam_mulai: '', jam_selesai: '', durasi: n, alasan: alasan, lampiran: '', status: 'disetujui', tahap: 1, id_penyetuju: bos ? bos.id : '', tanggal_keputusan: tambahHari_(kini, -2) + ' 10:15:00', catatan_penyetuju: '', created_at: tambahHari_(kini, -4) + ' 09:05:00' }])[0];
+          DB.insert('Riwayat_Persetujuan', [{ id_pengajuan: x.id, tahap: 0, id_penyetuju: k.id, keputusan: 'diajukan', waktu: x.created_at, catatan: '' }].concat(bos ? [{ id_pengajuan: x.id, tahap: 1, id_penyetuju: bos.id, keputusan: 'disetujui', waktu: x.tanggal_keputusan, catatan: '' }] : [])); dipakai[k.id] = 1; return true;
+        };
+        var tunggu = DB.all('Pengajuan').filter(function (p) { return p.status === 'menunggu' && (p.jenis === 'cuti' || p.jenis === 'izin') && p.tanggal_mulai > kini; }).sort(function (a, b) { return num_(b.durasi, 0) - num_(a.durasi, 0); });
+        [tunggu[0], tunggu[tunggu.length - 1]].forEach(function (p, i) {   // yang terlama bertumpuk di akhir pekannya, yang tersingkat tepat di harinya
+          var o = p && DB.get('Karyawan', p.id_karyawan); if (!o || (i && p === tunggu[0])) return;
+          semua.some(function (k) { return k.id !== o.id && !dipakai[k.id] && k.id_cabang === o.id_cabang && k.id_departemen === o.id_departemen && buat(k, i ? p.tanggal_mulai : tambahHari_(p.tanggal_selesai, -1), 2, 'cuti', 'Tahunan', 'Liburan keluarga.'); });
+        });
+        var timku = semua.filter(function (k) { return aku && k.id_departemen === aku.id_departemen && k.id_cabang === aku.id_cabang; });
+        [[5, 2, 'izin', 'Dinas luar', 'Pelatihan di kantor pusat.'], [8, 3, 'cuti', 'Tahunan', 'Pulang kampung.'], [12, 1, 'cuti', 'Tahunan', 'Mengurus surat keluarga.'], [14, 2, 'cuti', 'Tahunan', 'Acara keluarga.'], [19, 4, 'cuti', 'Tahunan', 'Liburan keluarga.'], [21, 2, 'cuti', 'Tahunan', 'Mengantar anak pindah sekolah.'], [27, 3, 'cuti', 'Tahunan', 'Pulang kampung.'], [34, 5, 'cuti', 'Tahunan', 'Liburan keluarga.']].forEach(function (c, i) {
+          var j, k, dari = i === 1 || i === 3 ? timku : semua; for (j = 0; j < dari.length; j++) { k = dari[(i * 5 + 3 + j) % dari.length]; if (!dipakai[k.id] && buat(k, tambahHari_(kini, c[0]), c[1], c[2], c[3], c[4])) break; }
+        });
+      });
+      G._state.props.CUTI_CONTOH = '1'; __reset(); simpan(G._state);
     }
     return Promise.resolve();
   }

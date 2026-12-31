@@ -10,7 +10,7 @@ var ADA_SERVER = !!CFG.GAS_API_URL && !/^demo$/i.test(CFG.GAS_API_URL);
 /* TAB_DEMO: demo yang dibuka lewat tombol di halaman masuk. Hanya berlaku di tab itu (sessionStorage), server tidak dihubungi. */
 var TAB_DEMO = false; try { TAB_DEMO = ADA_SERVER && CFG.TOMBOL_DEMO !== false && sessionStorage.getItem('sa_demo') === '1'; } catch (e) { }
 var MODE_DEMO = !ADA_SERVER || TAB_DEMO;
-var VERSI_APP = '1.14.0';
+var VERSI_APP = '1.15.0';
 /* Penyimpanan data akun. Selama TAB_DEMO isinya dialihkan ke sessionStorage berawalan demo_, supaya token, antrean scan,
    dan nama perusahaan milik akun asli di perangkat ini tidak tertimpa data contoh. */
 var Gudang = {
@@ -262,7 +262,7 @@ function sibuk(btn, janji) {
    ============================================================ */
 var BACA = {};
 function aksiBaca(daftar) { daftar.split(/\s+/).forEach(function (a) { if (a) BACA[a] = 1; }); }
-aksiBaca('cuti.saldo jadwal.riwayat auth.lupaInfo auth.boot badge.data beranda.data absen.mulai absen.riwayat absen.foto jadwal.saya profil.data pengajuan.saya pengajuan.lampiran tukar.pilih persetujuan.list dash.data monitor.list monitor.detail ' +
+aksiBaca('cuti.saldo cuti.kalender jadwal.riwayat auth.lupaInfo auth.boot badge.data beranda.data absen.mulai absen.riwayat absen.foto jadwal.saya profil.data pengajuan.saya pengajuan.lampiran tukar.pilih persetujuan.list dash.data monitor.list monitor.detail ' +
   'curiga.list karyawan.list org.list jadwal.list perangkat.list ref.data laporan.data scan.index scan.report blast.list set.get notif.get audit.list akses.get migrasi.pindai ' +
   'kunjungan.saya kunjungan.foto kunjungan.list klaim.saya klaim.bukti klaim.list gaji.list gaji.detail gaji.thr gaji.kompensasi gaji.rekap slip.saya slip.detail pengumuman.saya blast.pembaca notif.belumHp');
 function ApiError(code, message, fields, reason) { this.code = code || 'SERVER'; this.message = message || 'Terjadi kesalahan.'; this.fields = fields || null; this.reason = reason || ''; }
@@ -509,15 +509,15 @@ var Halaman = {}, HST = {};
 var MENU_UI = {
   beranda: ['Beranda', 'home'], absen: ['Absen', 'scan-face'], riwayat: ['Riwayat', 'history'], jadwal: ['Jadwal Saya', 'calendar-days'], pengajuan: ['Pengajuan', 'file-text'], profil: ['Profil', 'circle-user-round'],
   kunjungan: ['Kunjungan', 'route'], klaim: ['Klaim Biaya', 'receipt'], slip: ['Slip Gaji', 'wallet'], kabar: ['Pengumuman', 'megaphone'], 'kunjungan-tim': ['Kunjungan Tim', 'route'], 'klaim-tim': ['Klaim Tim', 'receipt'], penggajian: ['Penggajian', 'wallet'],
-  dashboard: ['Dashboard', 'layout-dashboard'], monitoring: ['Monitoring Absensi', 'monitor-check'], kecurigaan: ['Pusat Kecurigaan', 'shield-alert'], persetujuan: ['Persetujuan', 'check-check'],
+  dashboard: ['Dashboard', 'layout-dashboard'], monitoring: ['Monitoring Absensi', 'monitor-check'], kecurigaan: ['Pusat Kecurigaan', 'shield-alert'], persetujuan: ['Persetujuan', 'check-check'], 'kalender-tim': ['Kalender Cuti', 'calendar-range'],
   karyawan: ['Karyawan', 'users'], organisasi: ['Departemen & Cabang', 'building-2'], 'jadwal-kerja': ['Jadwal Kerja', 'calendar-clock'], perangkat: ['Perangkat & Wajah', 'smartphone'],
   laporan: ['Laporan', 'file-bar-chart'], scan: ['Pos Scan QR', 'scan-line'], 'rekap-scan': ['Rekap Scan QR', 'clipboard-list'], pengumuman: ['Kirim Pengumuman', 'send'],
   pengaturan: ['Pengaturan', 'settings'], 'hak-akses': ['Hak Akses', 'key-round'], audit: ['Audit Log', 'scroll-text'], migrasi: ['Migrasi Data', 'database']
 };
-var GRUP_UI = [['saya', 'Absensi Saya', ['beranda', 'riwayat', 'jadwal', 'pengajuan', 'kunjungan', 'klaim', 'slip', 'kabar', 'profil']], ['pantau', 'Monitoring', ['dashboard', 'monitoring', 'kunjungan-tim', 'kecurigaan', 'persetujuan']],
+var GRUP_UI = [['saya', 'Absensi Saya', ['beranda', 'riwayat', 'jadwal', 'pengajuan', 'kunjungan', 'klaim', 'slip', 'kabar', 'profil']], ['pantau', 'Monitoring', ['dashboard', 'monitoring', 'kunjungan-tim', 'kecurigaan', 'persetujuan', 'kalender-tim']],
   ['gaji', 'Biaya & Gaji', ['klaim-tim', 'penggajian']],
   ['data', 'Data Master', ['karyawan', 'organisasi', 'jadwal-kerja', 'perangkat']], ['laporan', 'Laporan & Scan', ['laporan', 'scan', 'rekap-scan']], ['sistem', 'Sistem', ['pengumuman', 'pengaturan', 'hak-akses', 'audit', 'migrasi']]];
-var HAL_ADMIN = ['dashboard', 'monitoring', 'kecurigaan', 'persetujuan', 'karyawan', 'organisasi', 'jadwal-kerja', 'perangkat', 'laporan', 'rekap-scan', 'pengumuman', 'pengaturan', 'hak-akses', 'audit', 'migrasi', 'scan', 'kunjungan-tim', 'klaim-tim', 'penggajian'];
+var HAL_ADMIN = ['dashboard', 'monitoring', 'kecurigaan', 'persetujuan', 'karyawan', 'organisasi', 'jadwal-kerja', 'perangkat', 'laporan', 'rekap-scan', 'pengumuman', 'pengaturan', 'hak-akses', 'audit', 'migrasi', 'scan', 'kunjungan-tim', 'klaim-tim', 'penggajian', 'kalender-tim'];
 var HAL_OPERASIONAL = ['kunjungan', 'klaim', 'slip', 'kunjungan-tim', 'klaim-tim', 'penggajian'];
 /* skrip yang masih perlu dimuat sebelum halaman ini bisa tampil; halaman tim memakai alat dari admin.js, jadi urutannya penting */
 function skripHalaman(id) { return [HAL_ADMIN.indexOf(id) > -1 && !window.HalAdmin && 'js/admin.js', HAL_OPERASIONAL.indexOf(id) > -1 && !window.HalOperasional && 'js/operasional.js'].filter(Boolean); }

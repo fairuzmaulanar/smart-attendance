@@ -265,3 +265,15 @@ Semua halaman diperiksa di lebar 280–430 px (tegak), HP mendatar, dan tablet. 
 - **Status menyebut siapa yang ditunggu:** "Menunggu rekan" lalu "Menunggu atasan", bukan sekadar "Menunggu".
 - **Cuti dan sakit rekan tidak dibuka.** Yang tertulis hanya bahwa orang itu tidak bisa bertukar pada tanggal tersebut. Atasan melihat sebabnya.
 - **Tanda di kalender kecil dan bukan warna baru.** Warna titik tetap berarti shift; ikon panah berputar di sudut berarti hasil bertukar.
+
+## Tambahan 1.15.0: kalender cuti tim
+
+- **Peringatan muncul di tempat keputusan dibuat.** Atasan membaca "1 dari 2 orang timnya sudah tidak masuk" di baris pengajuan, bukan harus membuka kalender dulu. Kalender ada untuk yang ingin melihat sebulan penuh.
+- **Hitungan orang, bukan persentase.** "1 dari 2" dan "4 dari 20" menuntut keputusan yang berbeda, dan angka persen menyembunyikannya.
+- **Memberi tahu, tidak melarang.** Tombol Setujui tetap menyala. Aplikasi tidak tahu siapa yang bisa menggantikan siapa.
+- **Oranye hanya bila separuh tim atau lebih tidak masuk.** Tumpang tindih kecil ditulis biasa. Kalau semuanya oranye, tidak ada yang dibaca. Bukan merah, karena tidak ada yang salah.
+- **Disetujui terisi, menunggu bergaris putus-putus.** Bedanya terbaca tanpa warna. Warnanya sama karena keduanya hal yang sama pada tahap berbeda.
+- **Laptop menampilkan nama, HP menampilkan jumlah.** Nama di sel selebar 40 piksel hanya jadi potongan huruf. Setelah tanggal ditekan, keduanya menampilkan panel yang sama.
+- **Isi panel dikelompokkan, bukan diberi lencana.** Judul "Disetujui" dan "Menunggu keputusan" cukup sekali, tidak diulang di setiap orang.
+- **Sebab yang pribadi tidak dibuka di kalender.** Haid dan keguguran tertulis "Cuti khusus". Kalender dilihat lebih banyak orang daripada pengajuannya.
+- **Saringan yang hanya punya satu pilihan tidak ditampilkan.** Kantor dengan satu cabang tidak melihat pilihan cabang.
