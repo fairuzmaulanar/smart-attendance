@@ -239,8 +239,8 @@ window.DEMO = (function () {
  *  di tingkat atas berkas mana pun.
  * ============================================================
  */
-var APP_VERSION = '1.12.0';
-var SKEMA_VERSI = '9';                                            // naik bila ada tab/kolom baru → skema ditambah otomatis (lihat pastikanSkema_)
+var APP_VERSION = '1.13.0';
+var SKEMA_VERSI = '10';                                            // naik bila ada tab/kolom baru → skema ditambah otomatis (lihat pastikanSkema_)
 var APP_NAMA = 'Smart Attendance';
 var ZONA_DEFAULT = 'Asia/Jakarta';
 
@@ -303,7 +303,10 @@ var SKEMA = {
     'dihitung_pada', 'terbit_pada', 'dilihat_pada', 'diajukan_oleh', 'diajukan_pada', 'disetujui_oleh', 'catatan_owner', 'created_at', 'updated_at', 'deleted_at'],
   // berkas = id berkas di folder Drive "Dokumen_Karyawan". menggantikan = id dokumen lama yang dibuang setelah dokumen ini dinyatakan sah
   Dokumen_Karyawan: ['id', 'id_karyawan', 'jenis', 'judul', 'berlaku_sampai', 'berkas', 'tipe', 'ukuran', 'status', 'catatan', 'menggantikan', 'diunggah_oleh', 'diperiksa_oleh', 'diperiksa_pada', 'created_at', 'updated_at', 'deleted_at'],
-  Kontak_Darurat: ['id', 'id_karyawan', 'urutan', 'nama', 'hubungan', 'no_hp', 'catatan', 'created_at', 'updated_at', 'deleted_at']
+  Kontak_Darurat: ['id', 'id_karyawan', 'urutan', 'nama', 'hubungan', 'no_hp', 'catatan', 'created_at', 'updated_at', 'deleted_at'],
+  // kepala = JSON nama, jabatan, dan penanda tangan saat surat terbit. salinan = id di Dokumen_Karyawan untuk pindaian yang sudah ditandatangani
+  Surat_Peringatan: ['id', 'id_karyawan', 'tingkat', 'nomor', 'urut', 'status', 'pelanggaran', 'tanggal_kejadian', 'uraian', 'dasar', 'perbaikan', 'alasan_tingkat', 'tanggal_surat', 'berlaku_sampai', 'kepala', 'diusulkan_oleh', 'diterbitkan_oleh', 'terbit_pada',
+    'dibuka_pada', 'diterima_pada', 'tanggapan', 'tanggapan_pada', 'catatan', 'salinan', 'dicabut_oleh', 'dicabut_pada', 'alasan_cabut', 'created_at', 'updated_at', 'deleted_at']
 };
 var TAB_LOG = { Audit_Log: 1, Scan_Log: 1, AntrianNotif: 1 };   // hanya-tambah
 var TAB_PARTISI = { Absensi: 1 };                                 // dipartisi per bulan
@@ -372,6 +375,9 @@ var PENGATURAN_DEFAULT = {
   MODUL_DOKUMEN: ['ya', 'ya = menu Dokumen tampil: karyawan mengunggah dokumen dan mengisi kontak darurat, HRD memeriksa kelengkapannya'],
   DOKUMEN_WAJIB: ['ktp,kk,kontak', 'Yang wajib dilengkapi setiap karyawan. Yang belum lengkap tampil di Beranda karyawan dan di daftar HRD'],
   DOKUMEN_INGAT_HARI: ['30,7', 'Karyawan dan HRD diingatkan sekian hari sebelum masa berlaku dokumen habis, mis. SIM atau sertifikat (pisahkan dengan koma). Tanda hubung (-) = mati'],
+  MODUL_PERINGATAN: ['ya', 'ya = HRD bisa membuat surat teguran dan surat peringatan, atasan bisa mengusulkan, dan karyawan membacanya di aplikasi'],
+  SP_BERLAKU_BULAN: ['6', 'Lama berlaku surat peringatan (bulan). Menurut aturan ketenagakerjaan paling lama 6 bulan, kecuali peraturan perusahaan atau perjanjian kerja menentukan lain'],
+  SP_NOMOR: ['{urut}/{tingkat}/HRD/{bulan}/{tahun}', 'Bentuk nomor surat otomatis. {urut} wajib ada dan mulai dari 001 setiap tahun, {tingkat} = SP1, {bulan} = angka romawi'],
   RETENSI_FOTO_BULAN: ['12', 'Foto bukti absensi dihapus otomatis setelah sekian bulan'],
   BACKUP_SIMPAN: ['14', 'Jumlah salinan backup spreadsheet yang disimpan'],
   PENGINGAT_MASUK_MENIT: ['5', 'Karyawan yang belum absen masuk diingatkan sekian menit setelah jam masuk shift-nya, atau setelah izin per jamnya berakhir. 0 = mati'],
@@ -396,7 +402,7 @@ var SETTING_ANGKA = { WAJAH_AMBANG: [0.3, 0.7], WAJAH_AMBANG_TANDAI: [0.2, 0.7],
   BUKA_SEBELUM_MENIT: [0, 600], SKOR_TANDAI: [10, 100], OWNER_AMBANG_CUTI_HARI: [0, 60], OWNER_AMBANG_LEMBUR_JAM: [0, 24],
   JATAH_CUTI_TAHUNAN: [12, 60], CUTI_BAWA_MAKS: [0, 60], SAKIT_LAMPIRAN_HARI: [1, 30], LEMBUR_MAKS_HARI: [1, 4], LEMBUR_MAKS_MINGGU: [1, 18],
   KOREKSI_MAKS_HARI: [0, 62], KOREKSI_MAKS_BULAN: [0, 31], RETENSI_FOTO_BULAN: [1, 120], BACKUP_SIMPAN: [1, 60], PENGINGAT_PULANG_MENIT: [0, 240], PENGINGAT_MASUK_MENIT: [0, 120], SETUJU_INGAT_HARI: [0, 14], SETUJU_HRD_HARI: [0, 30],
-  TUKAR_JEDA_JAM: [0, 16], TUKAR_MAKS_BULAN: [1, 31], IZIN_JAM_MAKS: [0.5, 12], KLAIM_MAKS_HARI: [1, 365], KLAIM_BUKTI_MULAI: [0, 1e9], OWNER_AMBANG_KLAIM: [0, 1e9], GAJI_TUTUP_BUKU: [0, 27], GAJI_HARI_PEMBAGI: [0, 31],
+  SP_BERLAKU_BULAN: [1, 24], TUKAR_JEDA_JAM: [0, 16], TUKAR_MAKS_BULAN: [1, 31], IZIN_JAM_MAKS: [0.5, 12], KLAIM_MAKS_HARI: [1, 365], KLAIM_BUKTI_MULAI: [0, 1e9], OWNER_AMBANG_KLAIM: [0, 1e9], GAJI_TUTUP_BUKU: [0, 27], GAJI_HARI_PEMBAGI: [0, 31],
   DENDA_TERLAMBAT: [0, 1e6], BPJS_KES_PERSEN: [0, 5], BPJS_KES_BATAS: [0, 1e9], BPJS_JHT_PERSEN: [0, 6], BPJS_JP_PERSEN: [0, 3], BPJS_JP_BATAS: [0, 1e9],
   BPJS_KES_PERUSAHAAN: [0, 10], BPJS_JHT_PERUSAHAAN: [0, 10], BPJS_JP_PERUSAHAAN: [0, 5], BPJS_JKK_PERSEN: [0, 3], BPJS_JKM_PERSEN: [0, 2] };
 
@@ -427,6 +433,22 @@ var NOTIF_EVENTS = {
     pesan: 'Halo {nama},\nAbsensi {jenis} Anda tanggal {tanggal} perlu diulang. Catatan HRD: {catatan}\nBuka: {link}\n\n{institusi}' },
   KONTRAK_BERAKHIR: { label: 'Kontrak karyawan akan berakhir (ke HRD)', wa: true, email: true, hp: '{sisa} hari lagi. Ketuk untuk membuka data karyawan.', subjek: 'Kontrak {nama_karyawan} berakhir {tanggal}',
     pesan: 'Halo {nama},\nKontrak *{nama_karyawan}* ({jabatan}) berakhir pada {tanggal}, {sisa} hari lagi.\nBila akan diperpanjang, beri tahu karyawan secara tertulis paling lambat 7 hari sebelum berakhir.\nBuka data karyawan: {link}\n\n{institusi}' },
+  SP_TERBIT: { label: 'Surat teguran atau peringatan terbit (ke karyawan)', wa: true, email: true, hp: 'Ketuk untuk membacanya.', subjek: 'Ada surat dari HRD untuk Anda',
+    pesan: 'Halo {nama},\nAda surat dari HRD untuk Anda, nomor {nomor}. Mohon dibaca, lalu tandai sudah membaca.\nBuka di aplikasi: {link}\n\n{institusi}' },
+  SP_INGAT: { label: 'Surat dari HRD belum dibaca (ke karyawan)', wa: true, email: true, hp: 'Nomor {nomor}. Ketuk untuk membacanya.', subjek: 'Surat dari HRD belum Anda baca',
+    pesan: 'Halo {nama},\nSurat dari HRD nomor {nomor} belum Anda tandai sudah dibaca.\nBuka di aplikasi: {link}\n\n{institusi}' },
+  SP_CABUT: { label: 'Surat teguran atau peringatan dicabut (ke karyawan)', wa: true, email: true, hp: 'Surat itu tidak berlaku lagi. Ketuk untuk melihat.', subjek: 'Surat nomor {nomor} dicabut',
+    pesan: 'Halo {nama},\nSurat dari HRD nomor {nomor} sudah dicabut dan tidak berlaku lagi.\nAlasan: {alasan}\nLihat di aplikasi: {link}\n\n{institusi}' },
+  SP_BERAKHIR: { label: 'Masa berlaku surat peringatan berakhir (ke karyawan)', wa: true, email: true, hp: 'Mulai hari ini surat itu tidak dihitung lagi.', subjek: 'Masa berlaku surat nomor {nomor} sudah berakhir',
+    pesan: 'Halo {nama},\nMasa berlaku surat dari HRD nomor {nomor} sudah berakhir. Mulai hari ini surat itu tidak dihitung lagi.\nLihat di aplikasi: {link}\n\n{institusi}' },
+  SP_USULAN: { label: 'Usulan surat peringatan dari atasan (ke HRD)', wa: true, email: true, hp: 'Untuk {nama_karyawan}: {pelanggaran}. Ketuk untuk memeriksa.', subjek: '{pengusul} mengusulkan surat peringatan',
+    pesan: 'Halo {nama},\n*{pengusul}* mengusulkan surat peringatan untuk *{nama_karyawan}*.\nPelanggaran: {pelanggaran}\nPeriksa di menu Surat Peringatan: {link}\n\n{institusi}' },
+  SP_USULAN_HASIL: { label: 'Usulan surat peringatan diputuskan (ke atasan)', wa: true, email: false, hp: '{catatan}', subjek: 'Usulan surat untuk {nama_karyawan} {keputusan}',
+    pesan: 'Halo {nama},\nUsulan surat Anda untuk *{nama_karyawan}* {keputusan}.\n{catatan}\nLihat di: {link}\n\n{institusi}' },
+  SP_TANGGAPAN: { label: 'Karyawan menanggapi surat peringatan (ke HRD)', wa: true, email: true, hp: 'Surat nomor {nomor}. Ketuk untuk membacanya.', subjek: '{nama_karyawan} menanggapi surat peringatan',
+    pesan: 'Halo {nama},\n*{nama_karyawan}* menulis tanggapan atas surat nomor {nomor}.\nBaca di: {link}\n\n{institusi}' },
+  SP_INGAT_HRD: { label: 'Surat peringatan belum dibaca karyawan (ke HRD)', wa: true, email: true, hp: 'Ketuk untuk melihat siapa saja. Serahkan cetakannya bila perlu.', subjek: '{jumlah} surat peringatan belum dibaca karyawan',
+    pesan: 'Halo {nama},\nSudah tiga hari, surat berikut belum ditandai sudah dibaca:\n{daftar}\n\nBicarakan langsung, atau cetak dan serahkan suratnya.\nLihat di: {link}\n\n{institusi}' },
   DOKUMEN_ULANG: { label: 'Dokumen diminta diunggah ulang (ke karyawan)', wa: true, email: false, hp: '{catatan} Ketuk untuk mengunggah ulang.', subjek: '{dokumen} perlu diunggah ulang',
     pesan: 'Halo {nama},\nHRD sudah memeriksa *{dokumen}* Anda dan meminta diunggah ulang.\nCatatan: {catatan}\nUnggah di menu Dokumen: {link}\n\n{institusi}' },
   DOKUMEN_KURANG: { label: 'Dokumen belum lengkap (ke karyawan, dikirim HRD)', wa: true, email: true, hp: 'Belum ada: {daftar}. Ketuk untuk melengkapi.', subjek: 'Dokumen Anda belum lengkap',
@@ -462,6 +484,7 @@ var FITUR = [
   { id: 'karyawan', label: 'Data karyawan', icon: 'users', menu: ['karyawan'], baca: ['karyawan.list', 'cuti.saldo', 'kontak.list', 'kontak.orang'],
     tulis: ['karyawan.simpan', 'cuti.saldoSimpan', 'karyawan.status', 'karyawan.resetSandi', 'karyawan.impor', 'karyawan.tokenQr', 'karyawan.hapusBiometrik', 'wajah.izinkanUlang'] },
   { id: 'dokumen', label: 'Dokumen karyawan (KTP, ijazah, kontrak)', icon: 'folder-lock', menu: ['dokumen-tim'], baca: ['dokumen.list', 'dokumen.orang'], tulis: ['dokumen.putus', 'dokumen.ubah', 'dokumen.ingatkan', 'dokumen.hapusSemua'] },
+  { id: 'peringatan', label: 'Surat peringatan (atasan yang bisa melihat juga bisa mengusulkan)', icon: 'file-warning', menu: ['peringatan'], baca: ['sp.list', 'sp.detail', 'sp.orang', 'sp.usul', 'sp.tarik'], tulis: ['sp.terbit', 'sp.tolak', 'sp.cabut'] },
   { id: 'organisasi', label: 'Departemen, cabang & hari libur', icon: 'building-2', menu: ['organisasi'], baca: ['org.list'],
     tulis: ['dept.simpan', 'dept.hapus', 'cabang.simpan', 'cabang.hapus', 'libur.simpan', 'libur.hapus'] },
   { id: 'jadwal', label: 'Jadwal kerja', icon: 'calendar-clock', menu: ['jadwal-kerja'], baca: ['jadwal.list', 'jadwal.riwayat'], tulis: ['jadwal.simpan', 'jadwal.hapus', 'jadwal.tetapkan', 'jadwal.riwayatHapus'] },
@@ -482,6 +505,7 @@ var MENU_DEF = [
   // Absensi saya — semua peran
   { id: 'beranda', grup: 'saya' }, { id: 'absen', grup: 'saya' }, { id: 'riwayat', grup: 'saya' }, { id: 'jadwal', grup: 'saya' },
   { id: 'pengajuan', grup: 'saya' }, { id: 'kunjungan', grup: 'saya', modul: 'KUNJUNGAN' }, { id: 'klaim', grup: 'saya', modul: 'KLAIM' }, { id: 'slip', grup: 'saya', modul: 'GAJI' }, { id: 'dokumen', grup: 'saya', modul: 'DOKUMEN' },
+  { id: 'surat', grup: 'saya', modul: 'PERINGATAN' },                                     // aplikasi hanya menampilkan menunya bila orangnya memang punya surat
   { id: 'kabar', grup: 'saya' }, { id: 'profil', grup: 'saya' },
   // Admin
   { id: 'dashboard', grup: 'pantau', fitur: 'dashboard', roles: ['SUPERADMIN', 'OWNER', 'HRD', 'MANAGER'] },
@@ -494,6 +518,7 @@ var MENU_DEF = [
   { id: 'penggajian', grup: 'gaji', fitur: 'penggajian', roles: ['SUPERADMIN', 'OWNER', 'HRD'], modul: 'GAJI' },
   { id: 'karyawan', grup: 'data', fitur: 'karyawan', roles: ['SUPERADMIN', 'OWNER', 'HRD', 'MANAGER'] },
   { id: 'dokumen-tim', grup: 'data', fitur: 'dokumen', roles: ['SUPERADMIN', 'OWNER', 'HRD'], modul: 'DOKUMEN' },
+  { id: 'peringatan', grup: 'data', fitur: 'peringatan', roles: ['SUPERADMIN', 'OWNER', 'HRD', 'MANAGER'], modul: 'PERINGATAN' },
   { id: 'organisasi', grup: 'data', fitur: 'organisasi', roles: ['SUPERADMIN', 'OWNER', 'HRD'] },
   { id: 'jadwal-kerja', grup: 'data', fitur: 'jadwal', roles: ['SUPERADMIN', 'OWNER', 'HRD', 'MANAGER'] },
   { id: 'perangkat', grup: 'data', fitur: 'perangkat', roles: ['SUPERADMIN', 'HRD', 'MANAGER'] },
@@ -524,6 +549,13 @@ var JENIS_DOKUMEN = {
   sehat: { n: 'Surat keterangan sehat', habis: 1 }, kontrak: { n: 'Perjanjian kerja', banyak: 1, hrd: 1, tanya: 'Mis. Kontrak pertama' }, surat: { n: 'Surat dari perusahaan', banyak: 1, hrd: 1, judul: 1, tanya: 'Mis. SK pengangkatan' },
   lainnya: { n: 'Lainnya', banyak: 1, habis: 1, judul: 1, tanya: 'Nama dokumen' }
 };
+/* ---------- Surat peringatan ----------
+ * n: sebutan pendek, judul: kepala surat, urut: urutan (0 = teguran, tidak dihitung sebagai SP dan tidak punya masa berlaku), kode: bagian {tingkat} di nomor surat */
+var TINGKAT_SP = {
+  teguran: { n: 'Teguran tertulis', judul: 'Surat Teguran', urut: 0, kode: 'ST' }, sp1: { n: 'SP 1', judul: 'Surat Peringatan Pertama', urut: 1, kode: 'SP1' }, sp2: { n: 'SP 2', judul: 'Surat Peringatan Kedua', urut: 2, kode: 'SP2' },
+  sp3: { n: 'SP 3', judul: 'Surat Peringatan Ketiga', urut: 3, kode: 'SP3' }, akhir: { n: 'SP pertama dan terakhir', judul: 'Surat Peringatan Pertama dan Terakhir', urut: 3, kode: 'SP-T' }
+};
+var JENIS_PELANGGARAN = ['Tidak masuk tanpa keterangan', 'Sering terlambat', 'Meninggalkan pekerjaan tanpa izin', 'Kecurangan absensi', 'Tidak menjalankan tugas atau perintah kerja', 'Melanggar aturan keselamatan kerja', 'Perilaku tidak pantas di tempat kerja', 'Menyalahgunakan aset atau data perusahaan', 'Lainnya'];
 var KATEGORI_KLAIM = ['Transport', 'Makan', 'Bahan bakar', 'Parkir dan tol', 'Penginapan', 'Pulsa dan internet', 'Perlengkapan kerja', 'Pengobatan', 'Lainnya'];
 /* ---------- Aturan cuti ----------
  * Dasar: UU 27/2026 tentang Pelindungan Ketenagakerjaan (berlaku 28 Oktober 2026, mencabut UU 13/2003).
@@ -1133,7 +1165,7 @@ function registry_() {
   if (_REG) return _REG;
   _REG = {};
   [aksiAuth_(), aksiAkses_(), aksiAbsensi_(), aksiWajah_(), aksiPengajuan_(), aksiAdmin_(), aksiLaporan_(),
-    aksiScan_(), aksiNotifikasi_(), aksiMigrasi_(), aksiOperasional_(), aksiNotifHp_(), aksiDokumen_()].forEach(function (m) { Object.keys(m).forEach(function (k) { _REG[k] = m[k]; }); });
+    aksiScan_(), aksiNotifikasi_(), aksiMigrasi_(), aksiOperasional_(), aksiNotifHp_(), aksiDokumen_(), aksiPeringatan_()].forEach(function (m) { Object.keys(m).forEach(function (k) { _REG[k] = m[k]; }); });
   return _REG;
 }
 function aksi_(nama) { return registry_()[nama]; }
@@ -1143,7 +1175,7 @@ var CACHE_AKSI = {
   'auth.boot': 1, 'beranda.data': 1, 'absen.riwayat': 1, 'jadwal.saya': 1, 'pengajuan.saya': 1, 'profil.data': 1, 'badge.data': 1, 'pengumuman.saya': 1,
   'dash.data': 1, 'monitor.list': 1, 'monitor.detail': 1, 'curiga.list': 1, 'persetujuan.list': 1, 'karyawan.list': 1, 'org.list': 1,
   'jadwal.list': 1, 'jadwal.riwayat': 1, 'cuti.saldo': 1, 'cuti.kalender': 1, 'perangkat.list': 1, 'laporan.data': 1, 'scan.report': 1, 'scan.index': 1, 'ref.data': 1, 'akses.get': 1,
-  'set.get': 1, 'notif.get': 1, 'kunjungan.saya': 1, 'kunjungan.list': 1, 'klaim.saya': 1, 'klaim.list': 1, 'gaji.list': 1, 'gaji.detail': 1, 'gaji.rekap': 1, 'slip.saya': 1, 'dokumen.saya': 1, 'dokumen.list': 1, 'dokumen.orang': 1, 'kontak.orang': 1, 'kontak.list': 1
+  'set.get': 1, 'notif.get': 1, 'kunjungan.saya': 1, 'kunjungan.list': 1, 'klaim.saya': 1, 'klaim.list': 1, 'gaji.list': 1, 'gaji.detail': 1, 'gaji.rekap': 1, 'slip.saya': 1, 'dokumen.saya': 1, 'dokumen.list': 1, 'dokumen.orang': 1, 'kontak.orang': 1, 'kontak.list': 1, 'sp.saya': 1, 'sp.list': 1
 };     // dokumen.berkas sengaja tidak ada di sini: isi KTP dan ijazah tidak boleh tersimpan di cache
 
 function doGet(e) {
@@ -1254,7 +1286,7 @@ function hangatkan_(lingkup) {
   if (c.get(flag)) return 'lewati'; c.put(flag, '1', lingkup === 'tick' ? 50 : 60);
   if (!prop_('SPREADSHEET_ID')) return 'belum-setup';
   try { pastikanSkema_(); } catch (e) { return 'sibuk'; }
-  ['Karyawan', 'Pengaturan', 'Cabang', 'Departemen', 'Jadwal', 'Riwayat_Jadwal', 'Versi_Shift', 'Hari_Libur', 'Saldo_Cuti', 'Perangkat', 'Pengajuan', 'Klaim', 'LanggananHP', 'BlastWA', 'Baca_Pengumuman', 'Dokumen_Karyawan', 'Kontak_Darurat', tabAbsensi_(tanggal_())].forEach(function (t) { muatTabel_(t); });
+  ['Karyawan', 'Pengaturan', 'Cabang', 'Departemen', 'Jadwal', 'Riwayat_Jadwal', 'Versi_Shift', 'Hari_Libur', 'Saldo_Cuti', 'Perangkat', 'Pengajuan', 'Klaim', 'LanggananHP', 'BlastWA', 'Baca_Pengumuman', 'Dokumen_Karyawan', 'Kontak_Darurat', 'Surat_Peringatan', tabAbsensi_(tanggal_())].forEach(function (t) { muatTabel_(t); });
   return 'ok';
 }
 
@@ -1276,8 +1308,10 @@ function pengaturanPublik_() { var o = {}; SETTING_PUBLIK.forEach(function (k) {
 function badge_(me) {
   var b = { persetujuan: 0, kecurigaan: 0, perangkat: 0, klaim: 0, gaji: 0, tukar: ajakanTukar_(DB.get('Karyawan', me.id)).length, kabar: kabarBaru_(DB.get('Karyawan', me.id)).map(function (x) { return x.b.id; }) };
   if (modulAktif_('DOKUMEN')) b.dokumen_ulang = DB.all('Dokumen_Karyawan').filter(function (d) { return d.status === 'ulang' && d.id_karyawan === me.id; }).length;
+  if (modulAktif_('PERINGATAN')) { b.surat = suratBelum_(me.id).length; b.surat_ada = suratSaya_(me.id).length; }
   if (PERAN_ADMIN.indexOf(me.role) === -1) return b;
   var lingkup = cakupan_(me);
+  if (modulAktif_('PERINGATAN') && levelFitur_(me, 'peringatan') === 'crud') { var lingkupSp = cakupanSp_(me); b.usulan_sp = DB.all('Surat_Peringatan').filter(function (x) { return x.status === 'usulan' && lingkupSp(DB.get('Karyawan', x.id_karyawan)); }).length; }
   if (modulAktif_('DOKUMEN') && levelFitur_(me, 'dokumen') === 'crud') b.dokumen = DB.all('Dokumen_Karyawan').filter(function (d) { return d.status === 'menunggu' && lingkup(DB.get('Karyawan', d.id_karyawan)) && DB.get('Karyawan', d.id_karyawan).status === 'aktif'; }).length;
   if (levelFitur_(me, 'persetujuan') !== 'tidak') b.persetujuan = DB.all('Pengajuan').filter(function (p) { return p.status === 'menunggu' && bolehPutus_(me, p, lingkup); }).length;
   if (modulAktif_('KLAIM') && levelFitur_(me, 'klaim') === 'crud') b.klaim = DB.all('Klaim').filter(function (x) { return x.status === 'menunggu' && bolehPutus_(me, x, lingkup); }).length;
@@ -1885,7 +1919,7 @@ function aksiAbsensi_() {
         lupaPulang: lupaPulang_(k, tgl, tanggal_(tz, new Date(now)), libur),
         kabar: kabarBaru_(k).map(function (x) { return { id: x.b.id, judul: x.b.judul, penting: num_(x.b.penting), tanggal: x.b.tanggal }; }),
         ajakan: ajakanTukar_(k).map(function (x) { return ringkasPengajuan_(x, null); }),
-        dokumen: tugasDokumen_(k)
+        dokumen: tugasDokumen_(k), surat: modulAktif_('PERINGATAN') ? suratBelum_(k.id).length : 0
       };
     } },
 
@@ -3511,6 +3545,7 @@ function aksiAdmin_() {
         if (k === 'CUTI_BAWA_SAMPAI' && !(/^\d{2}-\d{2}$/.test(v) && tglValid_('2028-' + v))) { f[k] = 'Format BB-TT, mis. 03-31.'; return; }
         if (k === 'DOKUMEN_WAJIB') v = v.split(',').map(function (x) { return x.trim(); }).filter(function (x, i, a) { return (x === 'kontak' || jenisDokumen_(x)) && a.indexOf(x) === i; }).join(',');
         if ((k === 'KONTRAK_INGAT_HARI' || k === 'DOKUMEN_INGAT_HARI') && v && !(v === '-' && k === 'DOKUMEN_INGAT_HARI') && !/^\d{1,3}(\s*,\s*\d{1,3})*$/.test(v)) { f[k] = 'Angka dipisah koma, mis. 30,14,10.'; return; }
+        if (k === 'SP_NOMOR' && v && (v.indexOf('{urut}') < 0 || v.length > 50)) { f[k] = 'Harus memuat {urut}, paling panjang 50 huruf.'; return; }
         if (k === 'TUKAR_CAKUPAN' && ['jabatan', 'departemen', 'cabang'].indexOf(v) === -1) { f[k] = 'Pilih salah satu.'; return; }
         if (SETTING_ANGKA[k]) { v = v.replace(/^(\d+),(\d+)$/, '$1.$2'); var n = Number(v), r = SETTING_ANGKA[k]; if (!isFinite(n) || n < r[0] || n > r[1]) { f[k] = 'Nilai ' + r[0] + '–' + r[1] + '.'; return; } }
         if ((k === 'DOKUMEN_WAJIB' || k === 'DOKUMEN_INGAT_HARI') && !v) v = '-';                        // isian kosong berarti bawaan, jadi "tidak ada" ditulis sebagai tanda hubung
@@ -4490,7 +4525,7 @@ function skemaUpgrade_(ss) {
 function eksporSkemaPostgres() {
   var out = ['-- Smart Attendance ' + APP_VERSION + ': skema PostgreSQL (Absensi_YYYYMM digabung menjadi satu tabel absensi)'];
   Object.keys(SKEMA).forEach(function (t) {
-    var kol = SKEMA[t].map(function (c) { var tipe = /^(lat|lng|akurasi_gps|skor_wajah|skor_risiko|jarak_ke_kantor|durasi|total_jam|jatah|terpakai|sisa|radius_meter|toleransi_menit|telat_menit|skor|ts|percobaan|total|terkirim|gagal|ukuran_batch|jeda_detik|ukuran|urutan)$/.test(c) ? 'numeric' : /(^|_)(at|tanggal|waktu)$|^tanggal_/.test(c) ? 'text' : 'text';
+    var kol = SKEMA[t].map(function (c) { var tipe = /^(lat|lng|akurasi_gps|skor_wajah|skor_risiko|jarak_ke_kantor|durasi|total_jam|jatah|terpakai|sisa|radius_meter|toleransi_menit|telat_menit|skor|ts|percobaan|total|terkirim|gagal|ukuran_batch|jeda_detik|ukuran|urutan|urut)$/.test(c) ? 'numeric' : /(^|_)(at|tanggal|waktu)$|^tanggal_/.test(c) ? 'text' : 'text';
       return '  ' + c + ' ' + (c === 'id' ? 'text primary key' : tipe); });
     out.push('create table if not exists ' + t.toLowerCase() + ' (\n' + kol.join(',\n') + '\n);');
   });
@@ -4523,7 +4558,7 @@ function aksiMigrasi_() {
  *  Jalankan setupAppEnvironment() SEKALI dari editor (aman diulang).
  * ============================================================
  */
-/* Pastikan ke-18 berkas .gs lain sudah ditempel dan disimpan, SEBELUM membuat apa pun di Drive.
+/* Pastikan ke-19 berkas .gs lain sudah ditempel dan disimpan, SEBELUM membuat apa pun di Drive.
    Setiap berkas diperiksa lewat nama yang ada di bagian akhir isinya, jadi isi yang terpotong juga ketahuan. */
 function cekBerkas_() {
   // typeof aman untuk nama yang belum pernah dideklarasikan (tidak melempar ReferenceError)
@@ -4533,7 +4568,7 @@ function cekBerkas_() {
     '04_Kode': typeof hangatkan_ === 'function', '05_Auth': typeof aksiAuth_ === 'function', '06_Absensi': typeof aksiAbsensi_ === 'function',
     '07_Wajah': typeof aksiWajah_ === 'function', '08_Pengajuan': typeof selesaiHari_ === 'function', '09_Admin': typeof aksiAdmin_ === 'function',
     '10_Laporan': typeof aksiLaporan_ === 'function', '11_ScanQR': typeof aksiScan_ === 'function', '12_Notifikasi': typeof aksiNotifikasi_ === 'function',
-    '13_Migrasi': typeof aksiMigrasi_ === 'function', '16_Operasional': typeof isiContohOperasional === 'function', '17_NotifikasiHP': typeof aksiNotifHp_ === 'function', '18_Dokumen': typeof gambarDokContoh_ === 'function'
+    '13_Migrasi': typeof aksiMigrasi_ === 'function', '16_Operasional': typeof isiContohOperasional === 'function', '17_NotifikasiHP': typeof aksiNotifHp_ === 'function', '18_Dokumen': typeof gambarDokContoh_ === 'function', '19_Peringatan': typeof contohPeringatan_ === 'function'
   };
   var kurang = Object.keys(ada).filter(function (k) { return !ada[k]; }).map(function (k) { return k + '.gs'; });
   if (kurang.length) throw new Error('Berkas belum lengkap: ' + kurang.join(', ') + '. Buka berkas itu di Apps Script, klik area kode, tekan Ctrl+A lalu Ctrl+V dengan isi dari tombol "Salin isi" di panduan, tekan Ctrl+S, lalu jalankan setupAppEnvironment lagi. Belum ada yang dibuat di Drive.');
@@ -4635,9 +4670,9 @@ function pekerjaanHarian_() {
     if (tglValid_(String(k.tanggal_keluar || '').slice(0, 10)) && String(k.tanggal_keluar).slice(0, 10) < hariIni) { DB.update('Karyawan', k.id, { status: 'nonaktif', sesi_ver: num_(k.sesi_ver, 0) + 1 }); keluar++; return; }   // hari terakhir bekerja sudah lewat
     if (selaraskanJadwal_(k)) pindah++;
   });
-  var saldo = siapkanSaldo_(), kontrak = ingatkanKontrak_(), tukar = typeof rapikanTukar_ === 'function' ? rapikanTukar_() : 0, dokumen = typeof ingatkanDokumen_ === 'function' ? ingatkanDokumen_() : 0;     // pemicu memakai kode terbaru: aman walau berkas 08 atau 18 belum ditempel
-  if (pindah || keluar || saldo || kontrak || tukar || dokumen) audit_(null, 'sistem.pekerjaanHarian', '', '', null, { gantiShift: pindah, dinonaktifkan: keluar, saldoCutiDibuat: saldo, pengingatKontrak: kontrak, tukarDibatalkan: tukar, pengingatDokumen: dokumen });
-  return { gantiShift: pindah, dinonaktifkan: keluar, saldoCutiDibuat: saldo, pengingatKontrak: kontrak, tukarDibatalkan: tukar, pengingatDokumen: dokumen };
+  var saldo = siapkanSaldo_(), kontrak = ingatkanKontrak_(), tukar = typeof rapikanTukar_ === 'function' ? rapikanTukar_() : 0, dokumen = typeof ingatkanDokumen_ === 'function' ? ingatkanDokumen_() : 0, surat = typeof ingatkanPeringatan_ === 'function' ? ingatkanPeringatan_() : 0;     // pemicu memakai kode terbaru: aman walau berkas 08, 18, atau 19 belum ditempel
+  if (pindah || keluar || saldo || kontrak || tukar || dokumen || surat) audit_(null, 'sistem.pekerjaanHarian', '', '', null, { gantiShift: pindah, dinonaktifkan: keluar, saldoCutiDibuat: saldo, pengingatKontrak: kontrak, tukarDibatalkan: tukar, pengingatDokumen: dokumen, pengingatSurat: surat });
+  return { gantiShift: pindah, dinonaktifkan: keluar, saldoCutiDibuat: saldo, pengingatKontrak: kontrak, tukarDibatalkan: tukar, pengingatDokumen: dokumen, pengingatSurat: surat };
 }
 function buatBackup_() {
   var folder = DriveApp.getFolderById(prop_('FOLDER_BACKUP')), nama = 'Backup Smart Attendance ' + fmt_(new Date(), ZONA_DEFAULT, 'yyyy-MM-dd HHmm');
@@ -4973,11 +5008,11 @@ function isiDataContoh() {
     audit.forEach(function (a) { a.perangkat = 'Data contoh'; });
     if (audit.length) DB.append('Audit_Log', audit.sort(function (a, b) { return a.waktu < b.waktu ? -1 : 1; }));
     setProp_('CONTOH_REF', JSON.stringify(ref));
-    var ops = contohOperasional_(now), dokumen = contohDokumen_(now);
+    var ops = contohOperasional_(now), dokumen = contohDokumen_(now), surat = contohPeringatan_(now);
 
     var jml = Object.keys(perTab).reduce(function (t, x) { return t + perTab[x].length; }, 0);
     hasil.push('Dibuat: ' + semua.length + ' karyawan di 3 kantor, ' + jml + ' rekaman absensi (' + HARI + ' hari terakhir), ' + DB.all('Pengajuan').filter(function (p) { return semua.some(function (s) { return s.k.id === p.id_karyawan; }); }).length + ' pengajuan, ' + kecurigaan.length + ' kasus kecurigaan, ' + scan.length + ' scan QR petugas.');
-    hasil.push('Juga: ' + ops); hasil.push('Juga: ' + dokumen);
+    hasil.push('Juga: ' + ops); hasil.push('Juga: ' + dokumen); hasil.push('Juga: ' + surat);
     hasil.push('Sandi semua akun contoh: ' + sandiBersama + '  (catat sekarang, hanya tampil sekali di log ini)');
     hasil.push('Akun untuk mencoba tiap peran (masuk dengan NIK atau email):');
     semua.filter(function (s) { return s.coba; }).forEach(function (s) { hasil.push('   ' + LABEL_PERAN[s.k.role] + ': ' + s.k.nik + ' / ' + s.k.email + ' (' + s.k.nama + ')'); });
@@ -6018,7 +6053,8 @@ var HP_MAKS = 5;                                                   // HP per kar
 /* hanya layanan pesan peramban yang dikenal: server tidak boleh bisa disuruh membuka alamat lain */
 var HP_LAYANAN = /^https:\/\/(fcm\.googleapis\.com|[a-z0-9.-]+\.push\.apple\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.notify\.windows\.com)\/[\w\-.~:\/?=&%+]{10,900}$/;
 var HP_TUJUAN = { PENGAJUAN_BARU: 'persetujuan', PENGAJUAN_DIPUTUS: 'pengajuan', TUKAR_AJAKAN: 'pengajuan', TUKAR_KABAR: 'pengajuan', PENGAJUAN_TERTAHAN: 'persetujuan', ABSEN_DITANDAI: 'kecurigaan', PERANGKAT_BARU: 'perangkat', WAJAH_ULANG: 'perangkat', PENGINGAT_ABSEN: 'absen', PENGINGAT_PULANG: 'absen',
-  VERIFIKASI_ULANG: 'absen', KONTRAK_BERAKHIR: 'karyawan', SLIP_TERBIT: 'slip', GAJI_DIAJUKAN: 'penggajian', GAJI_DIKEMBALIKAN: 'penggajian', DOKUMEN_ULANG: 'dokumen', DOKUMEN_KURANG: 'dokumen', DOKUMEN_BERAKHIR: 'dokumen', DOKUMEN_BERAKHIR_HRD: 'dokumen-tim?tab=habis' };
+  VERIFIKASI_ULANG: 'absen', KONTRAK_BERAKHIR: 'karyawan', SLIP_TERBIT: 'slip', GAJI_DIAJUKAN: 'penggajian', GAJI_DIKEMBALIKAN: 'penggajian', DOKUMEN_ULANG: 'dokumen', DOKUMEN_KURANG: 'dokumen', DOKUMEN_BERAKHIR: 'dokumen', DOKUMEN_BERAKHIR_HRD: 'dokumen-tim?tab=habis',
+  SP_TERBIT: 'surat', SP_INGAT: 'surat', SP_CABUT: 'surat', SP_BERAKHIR: 'surat', SP_USULAN: 'peringatan?tab=usulan', SP_USULAN_HASIL: 'peringatan', SP_TANGGAPAN: 'peringatan?tab=berlaku', SP_INGAT_HRD: 'peringatan?tab=berlaku' };
 
 function hpAktif_() { return settingYa_('NOTIF_HP_AKTIF') && !!prop_('VAPID_PUBLIK'); }
 /** dipakai pemicu pengingat: selama belum ada HP yang terdaftar, kanal ini dianggap belum ada (pengingat hari itu tidak ditandai selesai sebelum ada yang bisa menerimanya) */
@@ -6470,6 +6506,7 @@ function aksiDokumen_() {
           if (urus && menggantikan && dok_(menggantikan)) { buang.push(lepasDok_(dok_(menggantikan))); menggantikan = ''; }
           var w = waktu_(), x = DB.insert('Dokumen_Karyawan', [{ id_karyawan: k.id, jenis: jenis, judul: judul, berlaku_sampai: berlaku, berkas: berkas, tipe: isi.tipe, ukuran: ukuran, status: urus ? 'sah' : 'menunggu', catatan: '', menggantikan: urus ? '' : menggantikan, diunggah_oleh: me.id, diperiksa_oleh: urus ? me.id : '', diperiksa_pada: urus ? w : '' }])[0];
           audit_(ctx, 'dokumen.unggah', 'Dokumen_Karyawan', x.id, null, { karyawan: k.nama, dokumen: namaDok_(x), berlaku_sampai: berlaku, diganti: lama.length });
+          if (p.sp && urus) kaitkanSalinanSp_(p.sp, k, x.id);
           return { id: x.id, pesan: pesan };
         });
       } catch (e) { buangBerkasDok_([berkas]); throw e; }
@@ -6609,6 +6646,227 @@ function gambarDokContoh_(nama) {
     '<text x="360" y="290" font-size="104" font-weight="700" text-anchor="middle" fill="#B3261E" fill-opacity=".16" transform="rotate(-18 360 250)">CONTOH</text></svg>';
 }
 
+/* ===== backend/19_Peringatan.gs ===== */
+/**
+ * ============================================================
+ *  SURAT PERINGATAN (server 1.13.0)
+ *  - Atasan mengusulkan ('usulan') → HRD menerbitkan ('terbit') atau menolak ('ditolak'). HRD juga bisa langsung menerbitkan.
+ *  - Surat yang sudah terbit tidak bisa diubah. Bila keliru: dicabut dengan alasan ('dicabut'), lalu dibuat yang baru.
+ *  - SP 1, 2, dan 3 berurutan. Tingkat yang disarankan dihitung dari surat yang masih berlaku; melompati urutan wajib disertai dasarnya.
+ *    Setiap surat berlaku paling lama 6 bulan, kecuali peraturan perusahaan menentukan lain (SP_BERLAKU_BULAN).
+ *  - Karyawan menandai "sudah membaca" (bukan persetujuan atas isinya) dan boleh menulis satu tanggapan.
+ *  - Yang melihat: karyawannya sendiri, atasannya, dan peran dengan hak "Surat peringatan". Pengurus tidak bisa membuka surat miliknya sendiri dari halaman HRD.
+ *  - Isi notifikasi sengaja tidak menyebut kata "peringatan": layar HP bisa terbaca orang lain.
+ *  Bisa dimatikan di Pengaturan (MODUL_PERINGATAN).
+ * ============================================================
+ */
+var SP_MUNDUR = 366, SP_ABSEN_HARI = 60, SP_LIHAT_HARI = [2, 5], SP_LAPOR_HARI = 3;      // mundur: surat lama di kertas masih bisa dicatat. Sisanya: hari pengingat bila surat belum dibaca
+var ROMAWI = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+
+function tingkatSp_(id) { return Object.prototype.hasOwnProperty.call(TINGKAT_SP, id) ? TINGKAT_SP[id] : null; }
+function sp_(id) { var x = DB.get('Surat_Peringatan', String(id || '')); return x && !x.deleted_at ? x : null; }
+/** atasan hanya orang yang benar-benar dipimpinnya, bukan semua rekan sedepartemen. Surat milik sendiri dibuka lewat halaman karyawan, bukan dari sini. */
+function cakupanSp_(me) { var f = cakupan_(me); return function (k) { return !!k && k.id !== me.id && (me.role === 'MANAGER' ? kelolaKaryawan_(me, k) : f(k)); }; }
+function lihatSp_(me, k) { return levelFitur_(me, 'peringatan') !== 'tidak' && cakupanSp_(me)(k); }
+function urusSp_(me, k) { return levelFitur_(me, 'peringatan') === 'crud' && cakupanSp_(me)(k); }
+function usulSp_(me, k) { return me.role === 'MANAGER' && lihatSp_(me, k); }
+/** Owner dan Super Admin tidak diberi surat lewat aplikasi */
+function bolehDiberiSp_(k) { return !!k && !k.deleted_at && k.status === 'aktif' && k.role !== 'OWNER' && k.role !== 'SUPERADMIN'; }
+function bulanSp_() { return Math.max(1, Math.round(settingAngka_('SP_BERLAKU_BULAN'))); }
+function suratDari_(id) { return DB.all('Surat_Peringatan').filter(function (x) { return x.id_karyawan === id; }); }
+/** surat yang boleh dilihat karyawannya. Usulan dan usulan yang ditolak tidak pernah diperlihatkan. */
+function suratSaya_(id) { return suratDari_(id).filter(function (x) { return x.status === 'terbit' || x.status === 'dicabut'; }); }
+
+/** SP (bukan teguran) yang berlaku pada tanggal itu */
+function spBerlaku_(x, tgl) { var T = tingkatSp_(x.tingkat); return x.status === 'terbit' && !!T && T.urut > 0 && x.tanggal_surat <= tgl && x.berlaku_sampai >= tgl; }
+/** tingkat berikutnya menurut urutan → {tingkat, urut, dari: surat yang masih berlaku, mentok: SP terakhir masih berlaku} */
+function saranSp_(surat, tgl) {
+  var atas = null; surat.forEach(function (x) { if (spBerlaku_(x, tgl) && (!atas || tingkatSp_(x.tingkat).urut > tingkatSp_(atas.tingkat).urut || (tingkatSp_(x.tingkat).urut === tingkatSp_(atas.tingkat).urut && x.berlaku_sampai > atas.berlaku_sampai))) atas = x; });
+  var n = atas ? tingkatSp_(atas.tingkat).urut : 0; return { tingkat: 'sp' + Math.min(3, n + 1), urut: Math.min(3, n + 1), dari: atas, mentok: n >= 3 };
+}
+/** nomor otomatis, urut per tahun. Nomor yang sudah dipakai (mis. diketik sendiri) dilewati. */
+function nomorSp_(tingkat, tgl) {
+  var th = tgl.slice(0, 4), ada = {}, n = 0, pola = setting_('SP_NOMOR'), s; if (pola.indexOf('{urut}') < 0) pola = PENGATURAN_DEFAULT.SP_NOMOR[0];
+  DB.all('Surat_Peringatan').forEach(function (x) { if (!x.nomor) return; ada[String(x.nomor).toLowerCase()] = 1; if (String(x.tanggal_surat).slice(0, 4) === th) n = Math.max(n, num_(x.urut)); });
+  do { n++; s = pola.replace(/\{(\w+)\}/g, function (m, k) { return k === 'urut' ? ('00' + n).slice(-Math.max(3, String(n).length)) : k === 'tingkat' ? tingkatSp_(tingkat).kode : k === 'bulan' ? ROMAWI[+tgl.slice(5, 7) - 1] : k === 'tahun' ? th : m; }); } while (ada[s.toLowerCase()]);
+  return { nomor: s, urut: n };
+}
+/** keadaan untuk ditampilkan: 'usulan' | 'ditolak' | 'dicabut' | 'berlaku' | 'berakhir' | 'teguran' */
+function keadaanSp_(x, hariIni) { return x.status !== 'terbit' ? x.status : tingkatSp_(x.tingkat).urut < 1 ? 'teguran' : x.berlaku_sampai >= hariIni ? 'berlaku' : 'berakhir'; }
+function ringkasSp_(x, hariIni) {
+  var T = tingkatSp_(x.tingkat);
+  return { id: x.id, tingkat: x.tingkat, nama: T ? T.n : '', nomor: x.nomor || '', keadaan: keadaanSp_(x, hariIni), pelanggaran: x.pelanggaran, kejadian: x.tanggal_kejadian, surat: x.tanggal_surat || '', berlaku: x.berlaku_sampai || '', sisa: x.berlaku_sampai ? selisihHari_(hariIni, x.berlaku_sampai) : null,
+    terbit: x.terbit_pada || '', dibuka: x.dibuka_pada || '', diterima: x.diterima_pada || '', ditanggapi: x.tanggapan ? 1 : 0, dibuat: x.created_at };
+}
+function rincianSp_(x, hariIni, pengurus) {
+  var o = Object.assign(ringkasSp_(x, hariIni), { uraian: x.uraian, dasar: x.dasar || '', perbaikan: x.perbaikan || '', alasan: x.alasan_tingkat || '', tanggapan: x.tanggapan || '', ditanggapi_pada: x.tanggapan_pada || '', dicabut: x.dicabut_pada || '', alasan_cabut: x.alasan_cabut || '', kepala: parseJson_(x.kepala, {}) });
+  var s = x.salinan && dok_(x.salinan); if (s && s.id_karyawan === x.id_karyawan) o.salinan = { id: s.id, nama: namaDok_(s), tipe: s.tipe === 'application/pdf' ? 'pdf' : 'gambar' };
+  if (!pengurus) return o;
+  if (x.diusulkan_oleh) { o.pengusul = namaRef_('Karyawan', x.diusulkan_oleh); o.diusulkan = x.created_at; } if (x.diterbitkan_oleh) o.penerbit = namaRef_('Karyawan', x.diterbitkan_oleh); if (x.dicabut_oleh) o.pencabut = namaRef_('Karyawan', x.dicabut_oleh); o.catatan = x.catatan || ''; return o;
+}
+function kepalaSp_(k) { return { idk: k.id, nik: k.nik, orang: k.nama, jabatan: k.jabatan, departemen: namaRef_('Departemen', k.id_departemen), id_departemen: k.id_departemen, cabang: namaRef_('Cabang', k.id_cabang), id_cabang: k.id_cabang, aktif: k.status === 'aktif' ? 1 : 0 }; }
+function alamatSp_(k) { var c = DB.get('Cabang', k.id_cabang); return c ? c.alamat || '' : ''; }
+/** untuk Beranda dan lonceng: surat milik sendiri yang belum ditandai sudah dibaca */
+function suratBelum_(id) { return DB.all('Surat_Peringatan').filter(function (x) { return x.id_karyawan === id && x.status === 'terbit' && !x.diterima_pada; }); }
+
+/** bahan uraian: hari alpa dan terlambat dalam 60 hari terakhir, supaya HRD tidak menyalin dari laporan.
+ * Alpa dihitung sejak absen pertamanya dalam rentang itu: hari sebelum orangnya memakai aplikasi tidak boleh masuk surat peringatan. */
+function absenSp_(k) {
+  var sampai = tanggal_(zonaKaryawan_(k)), dari = tambahHari_(sampai, 1 - SP_ABSEN_HARI), kx = konteksHari_(dari, sampai, function (r) { return r.id_karyawan === k.id; }), o = { dari: dari, sampai: sampai, alpa: [], telat: [] }, pernah = false;
+  rentangTanggal_(dari, sampai).forEach(function (t) { var s = statusHari_(k, t, kx); if (s.masuk) pernah = true; if (s.kode === 'alpa' && pernah) o.alpa.push(t); if (s.masuk && s.masuk.status !== 'ditandai' && num_(s.masuk.telat_menit) > 0) o.telat.push([t, num_(s.masuk.telat_menit)]); });
+  return o;
+}
+
+/* ---------- Pengingat (pemicu harian) ---------- */
+function ingatkanPeringatan_() {
+  if (!modulAktif_('PERINGATAN')) return 0;
+  var ingat = [], habis = [], keHrd = {}, n = 0;
+  DB.all('Surat_Peringatan').forEach(function (x) {
+    if (x.status !== 'terbit') return; var k = DB.get('Karyawan', x.id_karyawan); if (!k || k.status !== 'aktif' || k.deleted_at) return;
+    var hariIni = tanggal_(zonaKaryawan_(k)), umur = selisihHari_(String(x.terbit_pada).slice(0, 10), hariIni), v = { nomor: x.nomor, link: tautan_('surat') };
+    if (!x.diterima_pada && SP_LIHAT_HARI.indexOf(umur) > -1) ingat.push({ penerima: penerimaDari_(k), vars: v, refId: x.id });
+    if (!x.diterima_pada && umur === SP_LAPOR_HARI && !lewatiNotif_(k)) hrdUntuk_(k).forEach(function (o) { (keHrd[o.id] = keHrd[o.id] || []).push('- ' + k.nama + ', nomor ' + x.nomor + (x.dibuka_pada ? ' (sudah dibuka)' : ' (belum dibuka)')); });
+    if (tingkatSp_(x.tingkat).urut > 0 && x.berlaku_sampai === tambahHari_(hariIni, -1)) habis.push({ penerima: penerimaDari_(k), vars: v, refId: x.id });
+  });
+  if (ingat.length) n += kirimNotif_('SP_INGAT', ingat) || 0; if (habis.length) n += kirimNotif_('SP_BERAKHIR', habis) || 0;
+  Object.keys(keHrd).forEach(function (id) { var b = keHrd[id]; n += kirimNotif_('SP_INGAT_HRD', [{ penerima: penerimaDari_(DB.get('Karyawan', id)), vars: { jumlah: b.length, daftar: b.slice(0, 15).join('\n') + (b.length > 15 ? '\n- dan ' + (b.length - 15) + ' lainnya' : ''), link: tautan_('peringatan?tab=berlaku') }, refId: tanggal_() }]) || 0; });
+  return n;
+}
+
+function aksiPeringatan_() {
+  var PENGURUS = ['SUPERADMIN', 'HRD'], PELIHAT = ['SUPERADMIN', 'OWNER', 'HRD', 'MANAGER'];
+  var hariOrang = function (k) { return tanggal_(zonaKaryawan_(k)); };
+  /** surat milik orang yang sedang masuk */
+  var milikku = function (ctx, id) { var x = sp_(id); wajib_(x && x.id_karyawan === ctx.me.id && (x.status === 'terbit' || x.status === 'dicabut'), 'Surat tidak ditemukan.'); return x; };
+  /** surat orang lain. Jawaban untuk "tidak ada" dan "tidak berhak" sengaja sama. */
+  var surat = function (ctx, id, boleh) { var x = sp_(id), k = x && DB.get('Karyawan', x.id_karyawan); wajib_(k && (boleh || lihatSp_)(ctx.me, k), 'Surat tidak ditemukan dalam cakupan Anda. Muat ulang halaman ini.'); return { x: x, k: k }; };
+  var tuju = function (ctx, id, boleh) { var k = DB.get('Karyawan', id); wajib_(k && !k.deleted_at && boleh(ctx.me, k), 'Karyawan tidak ditemukan dalam cakupan Anda.', { id_karyawan: 'Pilih karyawan.' }); wajib_(bolehDiberiSp_(k), k.status === 'aktif' ? 'Owner dan Super Admin tidak diberi surat lewat aplikasi.' : 'Karyawan ini sudah tidak aktif.', { id_karyawan: 'Tidak bisa dipilih.' }); return k; };
+  /** isian yang sama untuk usulan dan surat: apa, kapan, dan ceritanya */
+  var bacaIsi = function (p, batas, f) {
+    var o = { pelanggaran: String(p.pelanggaran || ''), tanggal_kejadian: String(p.kejadian || ''), uraian: teks_(p.uraian, 1500) };
+    if (JENIS_PELANGGARAN.indexOf(o.pelanggaran) < 0) f.pelanggaran = 'Pilih salah satu.';
+    if (!tglValid_(o.tanggal_kejadian)) f.kejadian = 'Wajib diisi.'; else if (o.tanggal_kejadian > batas) f.kejadian = 'Tidak boleh sesudah ' + (p.surat ? 'tanggal surat.' : 'hari ini.'); else if (o.tanggal_kejadian < tambahHari_(batas, -SP_MUNDUR)) f.kejadian = 'Terlalu lama, lebih dari setahun.';
+    if (o.uraian.length < 15) f.uraian = 'Ceritakan kejadiannya, paling sedikit 15 huruf.'; return o;
+  };
+  var periksa = function (f) { if (Object.keys(f).length) throw galat_('VALIDATION', 'Lengkapi isian yang ditandai.', f); };
+  var baru10 = function () { return fmt_(new Date(Date.now() - 600000), ZONA_DEFAULT, 'yyyy-MM-dd HH:mm:ss'); };
+
+  return {
+    /* ---------- Karyawan: surat miliknya sendiri ---------- */
+    'sp.saya': { fn: function (ctx) {
+      wajibModul_('PERINGATAN'); var k = DB.get('Karyawan', ctx.me.id), h = hariOrang(k);
+      return { daftar: suratSaya_(k.id).sort(function (a, b) { return a.terbit_pada < b.terbit_pada ? 1 : -1; }).map(function (x) { return rincianSp_(x, h, false); }) };
+    } },
+    'sp.buka': { tulis: true, fn: function (ctx, p) { wajibModul_('PERINGATAN'); var x = milikku(ctx, p.id); if (!x.dibuka_pada) DB.update('Surat_Peringatan', x.id, { dibuka_pada: waktu_() }); return { dibuka: x.dibuka_pada }; } },
+    'sp.terima': { tulis: true, fn: function (ctx, p) {
+      wajibModul_('PERINGATAN'); var x = milikku(ctx, p.id), w = waktu_(); wajib_(x.status === 'terbit', 'Surat ini sudah dicabut, jadi tidak perlu ditandai.');
+      if (!x.diterima_pada) { DB.update('Surat_Peringatan', x.id, { diterima_pada: w, dibuka_pada: x.dibuka_pada || w }); audit_(ctx, 'sp.terima', 'Surat_Peringatan', x.id, null, { nomor: x.nomor }); } return { diterima: x.diterima_pada };
+    } },
+    'sp.tanggapi': { tulis: true, fn: function (ctx, p) {
+      wajibModul_('PERINGATAN'); var x = milikku(ctx, p.id), isi = teks_(p.isi, 1500), k = DB.get('Karyawan', ctx.me.id), w = waktu_(); wajib_(x.status === 'terbit', 'Surat ini sudah dicabut, jadi tidak perlu ditanggapi.'); wajib_(!x.tanggapan, 'Tanggapan Anda sudah terkirim dan tidak bisa diubah.'); wajib_(isi.length >= 5, 'Tuliskan tanggapan Anda.', { isi: 'Wajib diisi.' });
+      DB.update('Surat_Peringatan', x.id, { tanggapan: isi, tanggapan_pada: w, diterima_pada: x.diterima_pada || w, dibuka_pada: x.dibuka_pada || w }); audit_(ctx, 'sp.tanggapi', 'Surat_Peringatan', x.id, null, { nomor: x.nomor });
+      kirimKeAdmin_('SP_TANGGAPAN', k, { nama_karyawan: k.nama, nomor: x.nomor, link: tautan_('peringatan?surat=' + x.id) }, x.id); return { pesan: 'Tanggapan Anda terkirim ke HRD.' };
+    } },
+
+    /* ---------- HRD dan atasan ---------- */
+    'sp.list': { roles: PELIHAT, fn: function (ctx) {
+      wajibModul_('PERINGATAN'); var me = ctx.me, lingkup = cakupanSp_(me), peta = petaOrang_('Surat_Peringatan'), daftar = [];
+      DB.all('Karyawan').forEach(function (k) {
+        if (!peta[k.id] || !lingkup(k)) return; var h = hariOrang(k), o = kepalaSp_(k);
+        peta[k.id].forEach(function (x) { var r = Object.assign({}, o, ringkasSp_(x, h)); if (x.diusulkan_oleh) { r.pengusul = namaRef_('Karyawan', x.diusulkan_oleh); r.usulanku = x.diusulkan_oleh === me.id ? 1 : 0; } if (x.status === 'usulan') r.saran = tingkatSp_(saranSp_(peta[k.id], h).tingkat).n; if (x.status === 'ditolak') r.catatan = x.catatan || ''; daftar.push(r); });
+      });
+      var urus = levelFitur_(me, 'peringatan') === 'crud', usul = me.role === 'MANAGER';
+      // yang bisa dipilih saat membuat surat, beserta surat tertinggi yang masih berlaku
+      var pilihan = urus || usul ? DB.all('Karyawan').filter(function (k) { return bolehDiberiSp_(k) && lingkup(k); }).map(function (k) { var s = peta[k.id] ? saranSp_(peta[k.id], hariOrang(k)).dari : null; return { id: k.id, nama: k.nama, nik: k.nik, departemen: namaRef_('Departemen', k.id_departemen), berlaku: s ? tingkatSp_(s.tingkat).n : '' }; }).sort(function (a, b) { return a.nama < b.nama ? -1 : 1; }) : [];
+      return { urus: urus, usul: usul, pilihan: pilihan, daftar: daftar.sort(function (a, b) { return a.dibuat < b.dibuat ? 1 : -1; }) };
+    } },
+    'sp.detail': { roles: PELIHAT, fn: function (ctx, p) {
+      wajibModul_('PERINGATAN'); var s = surat(ctx, p.id), dok = modulAktif_('DOKUMEN') ? levelFitur_(ctx.me, 'dokumen') : 'tidak';
+      return Object.assign(kepalaSp_(s.k), rincianSp_(s.x, hariOrang(s.k), true), { usulanku: s.x.diusulkan_oleh === ctx.me.id ? 1 : 0, bisaUrus: urusSp_(ctx.me, s.k), bisaSalinan: dok === 'crud' && urusDokumen_(ctx.me, s.k), lihatSalinan: dok !== 'tidak' && lihatDokumen_(ctx.me, s.k) });
+    } },
+    /* surat satu orang, untuk data karyawan dan formulir. absen = sertakan hari alpa dan terlambat, form = pilihan yang dipakai formulir */
+    'sp.orang': { roles: PELIHAT, fn: function (ctx, p) {
+      wajibModul_('PERINGATAN'); var k = DB.get('Karyawan', p.id_karyawan); wajib_(k && !k.deleted_at && lihatSp_(ctx.me, k), 'Karyawan tidak ditemukan dalam cakupan Anda.');
+      var h = hariOrang(k), semua = suratDari_(k.id), o = { orang: Object.assign(kepalaSp_(k), { bisa: bolehDiberiSp_(k) ? 1 : 0 }), daftar: semua.filter(function (x) { return x.status !== 'ditolak'; }).sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; }).map(function (x) { return ringkasSp_(x, h); }), urus: urusSp_(ctx.me, k), usul: usulSp_(ctx.me, k), hariIni: h };
+      if (p.form) { var me = DB.get('Karyawan', ctx.me.id); o.absen = absenSp_(k); o.pelanggaran = JENIS_PELANGGARAN; o.tingkat = Object.keys(TINGKAT_SP).map(function (id) { return Object.assign({ id: id }, TINGKAT_SP[id]); }); o.bulan = bulanSp_(); o.ttd = { nama: me.nama, jabatan: me.jabatan || '' }; o.alamat = alamatSp_(k); }
+      return o;
+    } },
+
+    /* Atasan: melaporkan kejadian. Tingkat suratnya ditentukan HRD. */
+    'sp.usul': { tulis: true, roles: PELIHAT, fn: function (ctx, p) {
+      wajibModul_('PERINGATAN'); var k = tuju(ctx, p.id_karyawan, usulSp_), h = hariOrang(k), f = {}, isi = bacaIsi(p, h, f); periksa(f);
+      var dulu = suratDari_(k.id).filter(function (x) { return x.status === 'usulan' && x.diusulkan_oleh === ctx.me.id; })[0]; wajib_(!dulu || (dulu.uraian === isi.uraian && dulu.created_at >= baru10()), 'Usulan Anda untuk ' + k.nama + ' masih menunggu HRD. Tarik dulu bila ingin menggantinya.'); if (dulu) return { id: dulu.id, pesan: 'Usulan terkirim ke HRD.' };
+      var x = DB.insert('Surat_Peringatan', [Object.assign({ id_karyawan: k.id, status: 'usulan', diusulkan_oleh: ctx.me.id }, isi)])[0]; audit_(ctx, 'sp.usul', 'Surat_Peringatan', x.id, null, { karyawan: k.nama, pelanggaran: isi.pelanggaran });
+      kirimKeAdmin_('SP_USULAN', k, { nama_karyawan: k.nama, pengusul: ctx.me.nama, pelanggaran: isi.pelanggaran, link: tautan_('peringatan?tab=usulan') }, x.id); return { id: x.id, pesan: 'Usulan terkirim ke HRD.' };
+    } },
+    'sp.tarik': { tulis: true, roles: PELIHAT, fn: function (ctx, p) {
+      wajibModul_('PERINGATAN'); var s = surat(ctx, p.id); wajib_(s.x.diusulkan_oleh === ctx.me.id, 'Hanya yang mengusulkan yang bisa menariknya.'); wajib_(s.x.status === 'usulan', 'Usulan ini sudah diputuskan HRD.');
+      DB.update('Surat_Peringatan', s.x.id, { deleted_at: waktu_(), uraian: '' }); audit_(ctx, 'sp.tarik', 'Surat_Peringatan', s.x.id, { karyawan: s.k.nama, pelanggaran: s.x.pelanggaran }, null); return { pesan: 'Usulan ditarik.' };
+    } },
+    'sp.tolak': { tulis: true, roles: PENGURUS, fn: function (ctx, p) {
+      wajibModul_('PERINGATAN'); var s = surat(ctx, p.id, urusSp_), catatan = teks_(p.catatan, 300); wajib_(s.x.status === 'usulan', 'Usulan ini baru saja diputuskan atau ditarik. Muat ulang halaman ini.'); wajib_(catatan.length >= 5, 'Tuliskan alasannya untuk yang mengusulkan.', { catatan: 'Wajib diisi.' });
+      DB.update('Surat_Peringatan', s.x.id, { status: 'ditolak', catatan: catatan, diterbitkan_oleh: ctx.me.id }); audit_(ctx, 'sp.tolak', 'Surat_Peringatan', s.x.id, null, { karyawan: s.k.nama, catatan: catatan });
+      var o = DB.get('Karyawan', s.x.diusulkan_oleh); if (o && o.status === 'aktif') kirimNotif_('SP_USULAN_HASIL', [{ penerima: penerimaDari_(o), vars: { nama_karyawan: s.k.nama, keputusan: 'tidak dilanjutkan', catatan: catatan, link: tautan_('peringatan?tab=riwayat') }, refId: s.x.id }]);
+      return { pesan: 'Usulan tidak dilanjutkan. ' + (o ? o.nama : 'Pengusul') + ' diberi tahu.' };
+    } },
+
+    /* HRD: menerbitkan surat, dari usulan (id) atau langsung (id_karyawan) */
+    'sp.terbit': { tulis: true, roles: PENGURUS, fn: function (ctx, p) {
+      wajibModul_('PERINGATAN');
+      var s = p.id ? surat(ctx, p.id, urusSp_) : null, k = tuju(ctx, s ? s.k.id : p.id_karyawan, urusSp_), T = tingkatSp_(p.tingkat), h = hariOrang(k), f = {}, tgl = String(p.surat || h), bulan = T && T.urut ? num_(p.bulan, bulanSp_()) : 0, maks = Math.max(6, bulanSp_()), semua = suratDari_(k.id);
+      if (!T) f.tingkat = 'Pilih salah satu.'; if (!tglValid_(tgl) || tgl > h) f.surat = 'Paling akhir hari ini.'; else if (tgl < tambahHari_(h, -SP_MUNDUR)) f.surat = 'Paling lama setahun yang lalu.'; if (f.surat) tgl = h;
+      var isi = bacaIsi(p, tgl, f), dasar = teks_(p.dasar, 300), perbaikan = teks_(p.perbaikan, 600), alasan = teks_(p.alasan, 300), nomor = teks_(p.nomor, 60), ttd = teks_(p.ttd, 80), jab = teks_(p.jabatan_ttd, 80), saran = saranSp_(semua, tgl), lompat = !!T && (T.urut > saran.urut || p.tingkat === 'akhir');
+      if (T && T.urut && !(bulan >= 1 && bulan <= maks && bulan === Math.floor(bulan))) f.bulan = 'Antara 1 dan ' + maks + ' bulan.'; if (perbaikan.length < 5) f.perbaikan = 'Tuliskan yang harus diperbaiki.'; if (ttd.length < 2) f.ttd = 'Wajib diisi.';
+      if (lompat && alasan.length < 10) f.alasan = 'Tuliskan dasarnya di peraturan perusahaan atau perjanjian kerja.'; if (nomor && DB.find('Surat_Peringatan', function (x) { return String(x.nomor || '').toLowerCase() === nomor.toLowerCase(); })) f.nomor = 'Nomor ini sudah dipakai.';
+      // surat yang sama dalam 10 menit (jaringan putus lalu ditekan lagi) tidak terbit dua kali
+      var sama = T && semua.filter(function (x) { return x.status === 'terbit' && x.tingkat === p.tingkat && x.tanggal_surat === tgl && x.tanggal_kejadian === isi.tanggal_kejadian && x.uraian === isi.uraian && x.terbit_pada >= baru10(); })[0]; if (sama) return { id: sama.id, nomor: sama.nomor, pesan: T.n + ' untuk ' + k.nama + ' sudah terbit.' };
+      if (s) wajib_(s.x.status === 'usulan', 'Usulan ini baru saja diputuskan atau ditarik. Muat ulang halaman ini.'); periksa(f);
+      var no = nomor ? { nomor: nomor, urut: '' } : nomorSp_(p.tingkat, tgl), w = waktu_();
+      var baris = Object.assign(isi, { tingkat: p.tingkat, nomor: no.nomor, urut: no.urut, status: 'terbit', dasar: dasar, perbaikan: perbaikan, alasan_tingkat: lompat ? alasan : '', tanggal_surat: tgl, berlaku_sampai: T.urut ? tambahHari_(tambahBulan_(tgl, bulan), -1) : '', diterbitkan_oleh: ctx.me.id, terbit_pada: w,
+        kepala: JSON.stringify({ pt: setting_('NAMA_PERUSAHAAN'), alamat: alamatSp_(k), nama: k.nama, nik: k.nik, jabatan: k.jabatan || '', departemen: namaRef_('Departemen', k.id_departemen), ttd: ttd, jabatan_ttd: jab, bulan: bulan, sebelum: saran.dari && T.urut ? tingkatSp_(saran.dari.tingkat).n + ' nomor ' + saran.dari.nomor : '' }) });      // nama dan jabatan dibekukan: surat lama tidak ikut berubah bila orangnya pindah jabatan
+      var x = s ? DB.update('Surat_Peringatan', s.x.id, baris) : DB.insert('Surat_Peringatan', [Object.assign({ id_karyawan: k.id }, baris)])[0], id = s ? s.x.id : x.id;
+      audit_(ctx, 'sp.terbit', 'Surat_Peringatan', id, null, { karyawan: k.nama, tingkat: T.n, nomor: no.nomor, pelanggaran: isi.pelanggaran, berlaku_sampai: baris.berlaku_sampai, di_luar_urutan: lompat ? alasan : '' });
+      kirimNotif_('SP_TERBIT', [{ penerima: penerimaDari_(k), vars: { nomor: no.nomor, link: tautan_('surat') }, refId: id }]);
+      var o = s && DB.get('Karyawan', s.x.diusulkan_oleh); if (o && o.status === 'aktif' && o.id !== ctx.me.id) kirimNotif_('SP_USULAN_HASIL', [{ penerima: penerimaDari_(o), vars: { nama_karyawan: k.nama, keputusan: 'sudah ditindaklanjuti', catatan: T.n + ' terbit dengan nomor ' + no.nomor + '.', link: tautan_('peringatan?surat=' + id) }, refId: id }]);
+      return { id: id, nomor: no.nomor, pesan: T.n + ' untuk ' + k.nama + ' terbit.' };
+    } },
+    'sp.cabut': { tulis: true, roles: PENGURUS, fn: function (ctx, p) {
+      wajibModul_('PERINGATAN'); var s = surat(ctx, p.id, urusSp_), alasan = teks_(p.alasan, 300); wajib_(s.x.status === 'terbit', 'Surat ini sudah dicabut. Muat ulang halaman ini.'); wajib_(alasan.length >= 5, 'Tuliskan alasan pencabutannya.', { alasan: 'Wajib diisi.' });
+      DB.update('Surat_Peringatan', s.x.id, { status: 'dicabut', alasan_cabut: alasan, dicabut_oleh: ctx.me.id, dicabut_pada: waktu_() }); audit_(ctx, 'sp.cabut', 'Surat_Peringatan', s.x.id, { status: 'terbit' }, { karyawan: s.k.nama, nomor: s.x.nomor, alasan: alasan });
+      if (s.k.status === 'aktif') kirimNotif_('SP_CABUT', [{ penerima: penerimaDari_(s.k), vars: { nomor: s.x.nomor, alasan: alasan, link: tautan_('surat') }, refId: s.x.id }]); return { pesan: 'Surat nomor ' + s.x.nomor + ' dicabut. ' + s.k.nama + ' diberi tahu.' };
+    } }
+  };
+}
+/** salinan bertanda tangan yang diunggah ke dokumen karyawan dikaitkan ke suratnya (dipanggil dari dokumen.unggah) */
+function kaitkanSalinanSp_(idSurat, k, idDok) { var x = sp_(idSurat); if (x && x.id_karyawan === k.id && x.status !== 'usulan') DB.update('Surat_Peringatan', x.id, { salinan: idDok }); }
+
+/* ---------- Data contoh ----------
+ * isiContohPeringatan(): menambah surat contoh untuk karyawan contoh yang SUDAH ada. Jalankan dari editor bila perlu. Aman diulang. */
+function isiContohPeringatan() { pastikanSkema_(); var h = ''; kunci_(function () { h = contohPeringatan_(Date.now()); }); Logger.log('✅ Contoh: ' + h); return h; }
+function contohPeringatan_(now) {
+  var orang = DB.all('Karyawan').filter(penandaContoh_), idc = {}, hari = tanggal_(ZONA_DEFAULT, new Date(now)), hrd = orang.filter(function (k) { return k.role === 'HRD'; })[0], coba = cariAkun_('karyawan'), bos = cariAkun_('manager') || orang.filter(function (k) { return k.role === 'MANAGER' && k.status === 'aktif'; })[0], jumlah = 0; orang.forEach(function (k) { idc[k.id] = 1; });
+  if (!orang.length || !hrd) return 'belum ada karyawan contoh. Jalankan isiDataContoh() dulu.'; if (DB.all('Surat_Peringatan').some(function (x) { return idc[x.id_karyawan]; })) return 'surat contoh sudah ada.';
+  var pukul = function (lalu, jam) { return tambahHari_(hari, -lalu) + ' ' + jam + ':00'; }, biasa = orang.filter(function (k) { return k.role === 'KARYAWAN' && k.status === 'aktif' && !(coba && k.id === coba.id); }), tim = biasa.filter(function (k) { return bos && kelolaKaryawan_(bos, k); }), luar = biasa.filter(function (k) { return tim.indexOf(k) < 0; }), terpakai = {};
+  var ambil = function (dari) { var k = dari.concat(biasa).filter(function (o) { return !terpakai[o.id]; })[0]; if (k) terpakai[k.id] = 1; return k; };
+  var isi = function (k, lalu, a) { return { id_karyawan: k.id, pelanggaran: a[0], tanggal_kejadian: tambahHari_(hari, -lalu - a[1]), uraian: a[2], created_at: pukul(lalu, '09:20'), updated_at: pukul(lalu, '09:20') }; };
+  var terbit = function (k, tingkat, lalu, a, lain) {
+    if (!k) return; var tgl = tambahHari_(hari, -lalu), T = TINGKAT_SP[tingkat], no = nomorSp_(tingkat, tgl), cab = DB.get('Cabang', k.id_cabang); jumlah++;
+    DB.insert('Surat_Peringatan', [Object.assign(isi(k, lalu, a), { tingkat: tingkat, nomor: no.nomor, urut: no.urut, status: 'terbit', dasar: a[4] || '', perbaikan: a[3], tanggal_surat: tgl, berlaku_sampai: T.urut ? tambahHari_(tambahBulan_(tgl, 6), -1) : '', diterbitkan_oleh: hrd.id, terbit_pada: pukul(lalu, '09:20'), dibuka_pada: pukul(lalu, '10:05'), diterima_pada: pukul(lalu, '10:07'),
+      kepala: JSON.stringify({ pt: setting_('NAMA_PERUSAHAAN'), alamat: cab ? cab.alamat || '' : '', nama: k.nama, nik: k.nik, jabatan: k.jabatan || '', departemen: namaRef_('Departemen', k.id_departemen), ttd: hrd.nama, jabatan_ttd: hrd.jabatan || 'HRD', bulan: T.urut ? 6 : 0, sebelum: (lain || {}).sebelum || '' }) }, (lain || {}).kolom)]); return no.nomor;
+  };
+  var TELAT = function (n) { return ['Sering terlambat', 1, 'Terlambat masuk ' + n + ' kali dalam sebulan terakhir tanpa memberi kabar kepada atasan.', 'Datang sebelum jam masuk. Bila ada halangan, kabari atasan sebelum jam kerja dimulai.', 'Peraturan perusahaan tentang jam kerja']; },
+    ALPA = ['Tidak masuk tanpa keterangan', 2, 'Tidak masuk kerja selama dua hari tanpa kabar. Atasan sudah mencoba menghubungi, tetapi tidak dijawab.', 'Masuk kerja sesuai jadwal. Ajukan izin lewat aplikasi bila berhalangan.', 'Peraturan perusahaan tentang kehadiran'],
+    APD = ['Melanggar aturan keselamatan kerja', 1, 'Bekerja di area bongkar muat tanpa sepatu dan helm pelindung, padahal sudah diingatkan secara lisan.', 'Selalu memakai alat pelindung lengkap selama di area kerja.', 'Peraturan perusahaan tentang keselamatan kerja'];
+  if (coba) terbit(coba, 'teguran', 75, TELAT(4), { kolom: { tanggapan: 'Terima kasih sudah diingatkan. Saya sudah mengubah jam berangkat dan berjanji lebih tepat waktu.', tanggapan_pada: pukul(75, '13:30') } });
+  var a = ambil(tim), n1 = terbit(a, 'sp1', 140, TELAT(6)); terbit(a, 'sp2', 18, TELAT(5), { sebelum: 'SP 1 nomor ' + n1, kolom: { tanggapan: 'Dua dari lima hari itu saya mengantar anak ke rumah sakit dan sudah memberi tahu rekan satu tim. Mohon dipertimbangkan.', tanggapan_pada: pukul(18, '16:40') } });
+  terbit(ambil(luar), 'sp1', 4, ALPA, { kolom: { dibuka_pada: '', diterima_pada: '' } }); terbit(ambil(luar), 'sp1', 52, APD); terbit(ambil(luar), 'sp1', 205, ALPA);
+  terbit(ambil(tim), 'sp1', 33, ALPA, { kolom: { status: 'dicabut', alasan_cabut: 'Surat keterangan dokter menyusul. Ketidakhadirannya karena sakit.', dicabut_oleh: hrd.id, dicabut_pada: pukul(30, '14:10') } });
+  var usul = function (k, lalu, u, lain) { var o = k && DB.get('Karyawan', k.id_atasan); if (!o) o = bos || hrd; if (k) { jumlah++; DB.insert('Surat_Peringatan', [Object.assign(isi(k, lalu, u), { status: 'usulan', diusulkan_oleh: o.id }, lain)]); } };
+  usul(ambil(tim), 1, ['Meninggalkan pekerjaan tanpa izin', 1, 'Meninggalkan pos kerja sekitar dua jam pada jam sibuk tanpa memberi tahu siapa pun. Pekerjaan di bagiannya tertunda.']); usul(ambil(luar), 2, ALPA);
+  usul(ambil(tim), 21, TELAT(2), { status: 'ditolak', catatan: 'Baru dua kali terlambat. Cukup diingatkan langsung dulu.', diterbitkan_oleh: hrd.id });
+  return jumlah + ' surat peringatan.';
+}
+
   function __reset() { _JWT_HP = null; _DB = {}; _PEND = {}; _APP = {}; _NQ = 0; _PROP = null; _PROP_UBAH = {}; _PROP_HAPUS = {}; _VERS = null; _SS = null; _SH = {}; }
   function siap() {
     if (!G._state.props.SPREADSHEET_ID) { G._state.props.DEMO_MODE = '1'; __reset(); setupAppEnvironment(); __reset(); isiDataContoh(); __reset(); simpan(G._state); }
@@ -6683,6 +6941,7 @@ function gambarDokContoh_(nama) {
       });
       G._state.props.CUTI_CONTOH = '1'; __reset(); simpan(G._state);
     }
+    if (G._state.props.SP_CONTOH !== '1') { __reset(); pastikanSkema_(); __reset(); isiContohPeringatan(); G._state.props.SP_CONTOH = '1'; __reset(); simpan(G._state); }   // demo lama: tambah surat peringatan
     if (G._state.props.DOK_CONTOH !== '1') { __reset(); pastikanSkema_(); __reset(); isiContohDokumen(); G._state.props.DOK_CONTOH = '1'; __reset(); simpan(G._state); }   // demo lama: tambah dokumen dan kontak darurat
     return Promise.resolve();
   }

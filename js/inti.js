@@ -10,7 +10,7 @@ var ADA_SERVER = !!CFG.GAS_API_URL && !/^demo$/i.test(CFG.GAS_API_URL);
 /* TAB_DEMO: demo yang dibuka lewat tombol di halaman masuk. Hanya berlaku di tab itu (sessionStorage), server tidak dihubungi. */
 var TAB_DEMO = false; try { TAB_DEMO = ADA_SERVER && CFG.TOMBOL_DEMO !== false && sessionStorage.getItem('sa_demo') === '1'; } catch (e) { }
 var MODE_DEMO = !ADA_SERVER || TAB_DEMO;
-var VERSI_APP = '1.16.0';
+var VERSI_APP = '1.17.0';
 /* Penyimpanan data akun. Selama TAB_DEMO isinya dialihkan ke sessionStorage berawalan demo_, supaya token, antrean scan,
    dan nama perusahaan milik akun asli di perangkat ini tidak tertimpa data contoh. */
 var Gudang = {
@@ -264,7 +264,7 @@ var BACA = {};
 function aksiBaca(daftar) { daftar.split(/\s+/).forEach(function (a) { if (a) BACA[a] = 1; }); }
 aksiBaca('cuti.saldo cuti.kalender jadwal.riwayat auth.lupaInfo auth.boot badge.data beranda.data absen.mulai absen.riwayat absen.foto jadwal.saya profil.data pengajuan.saya pengajuan.lampiran tukar.pilih persetujuan.list dash.data monitor.list monitor.detail ' +
   'curiga.list karyawan.list org.list jadwal.list perangkat.list ref.data laporan.data scan.index scan.report blast.list set.get notif.get audit.list akses.get migrasi.pindai ' +
-  'kunjungan.saya kunjungan.foto kunjungan.list klaim.saya klaim.bukti klaim.list gaji.list gaji.detail gaji.thr gaji.kompensasi gaji.rekap slip.saya slip.detail pengumuman.saya blast.pembaca notif.belumHp dokumen.saya dokumen.berkas dokumen.list dokumen.orang kontak.orang kontak.list');
+  'kunjungan.saya kunjungan.foto kunjungan.list klaim.saya klaim.bukti klaim.list gaji.list gaji.detail gaji.thr gaji.kompensasi gaji.rekap slip.saya slip.detail pengumuman.saya blast.pembaca notif.belumHp dokumen.saya dokumen.berkas dokumen.list dokumen.orang kontak.orang kontak.list sp.saya sp.list sp.detail sp.orang');
 function ApiError(code, message, fields, reason) { this.code = code || 'SERVER'; this.message = message || 'Terjadi kesalahan.'; this.fields = fields || null; this.reason = reason || ''; }
 ApiError.prototype = Object.create(Error.prototype);
 /* Kode server (Apps Script) diperbarui terpisah dari tampilan, jadi bisa tertinggal. Jawaban server lama dilengkapi di sini
@@ -422,7 +422,7 @@ var Data = {
     if (segera) f(); else if (window.requestIdleCallback) requestIdleCallback(f, { timeout: 2500 }); else setTimeout(f, 900);
   },
   segarkan: function (daftar) { var self = this; daftar.forEach(function (x) { var k = self.kunci(x[0], x[1]); if (!self.inflight[k]) self._jaringan(x[0], x[1] || {}, k, true); }); },
-  TAK_DISIMPAN: /^(absen\.foto|pengajuan\.lampiran|kunjungan\.foto|klaim\.bukti|gaji\.|slip\.|dokumen\.|kontak\.)/,   // foto terlalu besar; data gaji, dokumen, dan kontak darurat tidak boleh tertinggal di perangkat
+  TAK_DISIMPAN: /^(absen\.foto|pengajuan\.lampiran|kunjungan\.foto|klaim\.bukti|gaji\.|slip\.|dokumen\.|kontak\.|sp\.)/,   // foto terlalu besar; data gaji, dokumen, kontak darurat, dan surat peringatan tidak boleh tertinggal di perangkat
   simpanSesi: debounce(function () { try { var o = {}; Object.keys(Data.c).sort(function (a, b) { return Data.c[b].t - Data.c[a].t; }).slice(0, 30).forEach(function (k) { if (!Data.TAK_DISIMPAN.test(k)) o[k] = Data.c[k]; }); sessionStorage.setItem('swr_' + Sesi.uid, JSON.stringify(o)); } catch (e) { } Luring.potret(); }, 1200),
   pulihkanSesi: function () { try { var o = JSON.parse(sessionStorage.getItem('swr_' + Sesi.uid) || '{}'); Object.keys(o).forEach(function (k) { o[k].basi = true; lengkapi(k.split('|')[0], { ok: true, data: o[k].d }); Data.c[k] = o[k]; }); } catch (e) { } }
 };
@@ -508,19 +508,19 @@ function halamanAwal(tebak) {
 var Halaman = {}, HST = {};
 var MENU_UI = {
   beranda: ['Beranda', 'home'], absen: ['Absen', 'scan-face'], riwayat: ['Riwayat', 'history'], jadwal: ['Jadwal Saya', 'calendar-days'], pengajuan: ['Pengajuan', 'file-text'], profil: ['Profil', 'circle-user-round'],
-  kunjungan: ['Kunjungan', 'route'], klaim: ['Klaim Biaya', 'receipt'], slip: ['Slip Gaji', 'wallet'], dokumen: ['Dokumen', 'folder-lock'], 'dokumen-tim': ['Dokumen Karyawan', 'folder-lock'], kabar: ['Pengumuman', 'megaphone'], 'kunjungan-tim': ['Kunjungan Tim', 'route'], 'klaim-tim': ['Klaim Tim', 'receipt'], penggajian: ['Penggajian', 'wallet'],
+  kunjungan: ['Kunjungan', 'route'], klaim: ['Klaim Biaya', 'receipt'], slip: ['Slip Gaji', 'wallet'], dokumen: ['Dokumen', 'folder-lock'], 'dokumen-tim': ['Dokumen Karyawan', 'folder-lock'], surat: ['Surat dari HRD', 'mail'], peringatan: ['Surat Peringatan', 'file-warning'], kabar: ['Pengumuman', 'megaphone'], 'kunjungan-tim': ['Kunjungan Tim', 'route'], 'klaim-tim': ['Klaim Tim', 'receipt'], penggajian: ['Penggajian', 'wallet'],
   dashboard: ['Dashboard', 'layout-dashboard'], monitoring: ['Monitoring Absensi', 'monitor-check'], kecurigaan: ['Pusat Kecurigaan', 'shield-alert'], persetujuan: ['Persetujuan', 'check-check'], 'kalender-tim': ['Kalender Cuti', 'calendar-range'],
   karyawan: ['Karyawan', 'users'], organisasi: ['Departemen & Cabang', 'building-2'], 'jadwal-kerja': ['Jadwal Kerja', 'calendar-clock'], perangkat: ['Perangkat & Wajah', 'smartphone'],
   laporan: ['Laporan', 'file-bar-chart'], scan: ['Pos Scan QR', 'scan-line'], 'rekap-scan': ['Rekap Scan QR', 'clipboard-list'], pengumuman: ['Kirim Pengumuman', 'send'],
   pengaturan: ['Pengaturan', 'settings'], 'hak-akses': ['Hak Akses', 'key-round'], audit: ['Audit Log', 'scroll-text'], migrasi: ['Migrasi Data', 'database']
 };
-var GRUP_UI = [['saya', 'Absensi Saya', ['beranda', 'riwayat', 'jadwal', 'pengajuan', 'kunjungan', 'klaim', 'slip', 'dokumen', 'kabar', 'profil']], ['pantau', 'Monitoring', ['dashboard', 'monitoring', 'kunjungan-tim', 'kecurigaan', 'persetujuan', 'kalender-tim']],
+var GRUP_UI = [['saya', 'Absensi Saya', ['beranda', 'riwayat', 'jadwal', 'pengajuan', 'kunjungan', 'klaim', 'slip', 'dokumen', 'surat', 'kabar', 'profil']], ['pantau', 'Monitoring', ['dashboard', 'monitoring', 'kunjungan-tim', 'kecurigaan', 'persetujuan', 'kalender-tim']],
   ['gaji', 'Biaya & Gaji', ['klaim-tim', 'penggajian']],
-  ['data', 'Data Master', ['karyawan', 'dokumen-tim', 'organisasi', 'jadwal-kerja', 'perangkat']], ['laporan', 'Laporan & Scan', ['laporan', 'scan', 'rekap-scan']], ['sistem', 'Sistem', ['pengumuman', 'pengaturan', 'hak-akses', 'audit', 'migrasi']]];
-var HAL_ADMIN = ['dashboard', 'monitoring', 'kecurigaan', 'persetujuan', 'karyawan', 'organisasi', 'jadwal-kerja', 'perangkat', 'laporan', 'rekap-scan', 'pengumuman', 'pengaturan', 'hak-akses', 'audit', 'migrasi', 'scan', 'kunjungan-tim', 'klaim-tim', 'penggajian', 'kalender-tim', 'dokumen-tim'];
-var HAL_OPERASIONAL = ['kunjungan', 'klaim', 'slip', 'kunjungan-tim', 'klaim-tim', 'penggajian'], HAL_DOKUMEN = ['dokumen', 'dokumen-tim'];
+  ['data', 'Data Master', ['karyawan', 'dokumen-tim', 'peringatan', 'organisasi', 'jadwal-kerja', 'perangkat']], ['laporan', 'Laporan & Scan', ['laporan', 'scan', 'rekap-scan']], ['sistem', 'Sistem', ['pengumuman', 'pengaturan', 'hak-akses', 'audit', 'migrasi']]];
+var HAL_ADMIN = ['dashboard', 'monitoring', 'kecurigaan', 'persetujuan', 'karyawan', 'organisasi', 'jadwal-kerja', 'perangkat', 'laporan', 'rekap-scan', 'pengumuman', 'pengaturan', 'hak-akses', 'audit', 'migrasi', 'scan', 'kunjungan-tim', 'klaim-tim', 'penggajian', 'kalender-tim', 'dokumen-tim', 'peringatan'];
+var HAL_OPERASIONAL = ['kunjungan', 'klaim', 'slip', 'kunjungan-tim', 'klaim-tim', 'penggajian'], HAL_DOKUMEN = ['dokumen', 'dokumen-tim'], HAL_PERINGATAN = ['surat', 'peringatan'];
 /* skrip yang masih perlu dimuat sebelum halaman ini bisa tampil; halaman tim memakai alat dari admin.js, jadi urutannya penting */
-function skripHalaman(id) { return [HAL_ADMIN.indexOf(id) > -1 && !window.HalAdmin && 'js/admin.js', HAL_OPERASIONAL.indexOf(id) > -1 && !window.HalOperasional && 'js/operasional.js', HAL_DOKUMEN.indexOf(id) > -1 && !window.HalDokumen && 'js/dokumen.js'].filter(Boolean); }
+function skripHalaman(id) { return [HAL_ADMIN.indexOf(id) > -1 && !window.HalAdmin && 'js/admin.js', HAL_OPERASIONAL.indexOf(id) > -1 && !window.HalOperasional && 'js/operasional.js', HAL_DOKUMEN.indexOf(id) > -1 && !window.HalDokumen && 'js/dokumen.js', HAL_PERINGATAN.indexOf(id) > -1 && !window.HalPeringatan && 'js/peringatan.js'].filter(Boolean); }
 /* dimuat saat senggang supaya ketukan pertama ke Kunjungan, Klaim, atau Slip langsung terbuka, dan tetap ada saat sinyal hilang */
 var siapkanOperasional = debounce(function (menu) {
   if (window.HalOperasional || (navigator.connection && navigator.connection.saveData) || !(menu || []).some(function (m) { return HAL_OPERASIONAL.indexOf(m) > -1; })) return;
@@ -701,7 +701,7 @@ var Shell = {
   },
   gambarMenu: function () {
     if (!this.terpasang || !Sesi.boot) return;
-    var b = Sesi.boot, me = b.me, menu = b.menu, badge = b.badge || {}, kabar = Kabar.belum().length, html = '', pd = $('#demo-peran'); if (pd) pd.value = Demo.peran();
+    var b = Sesi.boot, me = b.me, badge = b.badge || {}, menu = b.menu.filter(function (m) { return m !== 'surat' || badge.surat_ada; }), kabar = Kabar.belum().length, html = '', pd = $('#demo-peran'); if (pd) pd.value = Demo.peran();
     // Sandi awal belum diganti: menu belum bisa dipakai, jadi jangan ditampilkan sebagai tautan yang tidak berfungsi.
     var wajibSandi = !!((Sesi.me && Sesi.me.wajib_ganti_sandi) || me.wajib_ganti_sandi);
     $('#app').classList.toggle('mode-sandi', wajibSandi);
@@ -714,9 +714,9 @@ var Shell = {
     }
     GRUP_UI.forEach(function (g) {
       var isi = g[2].filter(function (m) { return menu.indexOf(m) > -1; });
-      if (!isi.length || (g[0] === 'saya' && !me.admin)) { if (g[0] === 'saya' && !me.admin) isi = g[2].filter(function (m) { return menu.indexOf(m) > -1 || (m !== 'kabar' && m !== 'dokumen' && HAL_OPERASIONAL.indexOf(m) < 0); }); else return; }
+      if (!isi.length || (g[0] === 'saya' && !me.admin)) { if (g[0] === 'saya' && !me.admin) isi = g[2].filter(function (m) { return menu.indexOf(m) > -1 || (m !== 'kabar' && m !== 'dokumen' && m !== 'surat' && HAL_OPERASIONAL.indexOf(m) < 0); }); else return; }
       html += '<div class="grup">' + g[1] + '</div>' + isi.map(function (m) {
-        var n = m === 'persetujuan' ? badge.persetujuan : m === 'kecurigaan' ? badge.kecurigaan : m === 'perangkat' ? badge.perangkat : m === 'klaim-tim' ? badge.klaim : m === 'penggajian' ? badge.gaji : m === 'kabar' ? kabar : m === 'pengajuan' ? badge.tukar : m === 'dokumen' ? badge.dokumen_ulang : m === 'dokumen-tim' ? badge.dokumen : 0;
+        var n = m === 'persetujuan' ? badge.persetujuan : m === 'kecurigaan' ? badge.kecurigaan : m === 'perangkat' ? badge.perangkat : m === 'klaim-tim' ? badge.klaim : m === 'penggajian' ? badge.gaji : m === 'kabar' ? kabar : m === 'pengajuan' ? badge.tukar : m === 'dokumen' ? badge.dokumen_ulang : m === 'dokumen-tim' ? badge.dokumen : m === 'surat' ? badge.surat : m === 'peringatan' ? badge.usulan_sp : 0;
         return '<a class="menu" href="#/' + m + (m === 'penggajian' && badge.gaji_periode ? '?periode=' + badge.gaji_periode : '') + '" data-m="' + m + '" title="' + MENU_UI[m][0] + '">' + ikon(MENU_UI[m][1]) + '<span class="teks-menu">' + MENU_UI[m][0] + '</span>' + (n ? '<span class="bdg">' + n + '</span>' : '') + '</a>';
       }).join('');
     });
@@ -725,14 +725,14 @@ var Shell = {
     $('#nav-samping [data-keluar]').onclick = function (e) { e.preventDefault(); Sesi.mintaKeluar(true); };
     var adaLain = me.admin;
     $('#bawahnav').innerHTML = [['beranda', 'Beranda', 'home'], ['riwayat', 'Riwayat', 'history'], ['pengajuan', 'Pengajuan', 'file-text'], adaLain ? ['lainnya', 'Menu', 'layout-grid'] : ['profil', 'Profil', 'circle-user-round']].map(function (x) {
-      var bdg = x[0] === 'lainnya' && (badge.persetujuan || badge.kecurigaan || badge.perangkat || badge.klaim || badge.gaji || badge.dokumen || badge.dokumen_ulang || kabar) || x[0] === 'pengajuan' && badge.tukar || x[0] === 'profil' && badge.dokumen_ulang ? '<span class="bdg" aria-hidden="true"></span>' : '', isi = '<span class="pil">' + ikon(x[2]) + bdg + '</span>' + x[1];
+      var bdg = x[0] === 'lainnya' && (badge.persetujuan || badge.kecurigaan || badge.perangkat || badge.klaim || badge.gaji || badge.dokumen || badge.dokumen_ulang || badge.surat || badge.usulan_sp || kabar) || x[0] === 'pengajuan' && badge.tukar || x[0] === 'profil' && (badge.dokumen_ulang || badge.surat) ? '<span class="bdg" aria-hidden="true"></span>' : '', isi = '<span class="pil">' + ikon(x[2]) + bdg + '</span>' + x[1];
       if (x[0] === 'lainnya') return '<button type="button" data-m="lainnya" aria-label="Menu lainnya' + (bdg ? ', ada tugas menunggu' : '') + '">' + isi + '</button>';
-      return '<a href="#/' + x[0] + '" data-m="' + x[0] + '">' + isi + (bdg ? '<span class="sr">, ' + (x[0] === 'profil' ? 'ada dokumen yang perlu diunggah ulang' : 'ada ajakan tukar shift') + '</span>' : '') + '</a>';
+      return '<a href="#/' + x[0] + '" data-m="' + x[0] + '">' + isi + (bdg ? '<span class="sr">, ' + (x[0] === 'profil' ? (badge.surat ? 'ada surat dari HRD' : 'ada dokumen yang perlu diunggah ulang') : 'ada ajakan tukar shift') + '</span>' : '') + '</a>';
     }).join('');
     var lain = $('#bawahnav [data-m=lainnya]'); if (lain) lain.onclick = function () { $('#app').classList.add('laci'); var m = $('#nav-samping .menu'); if (m) setTimeout(function () { m.focus(); }, 260); };
     $('#nama-pt').textContent = b.setting.NAMA_PERUSAHAAN || ''; try { Gudang.setItem('sa_pt', b.setting.NAMA_PERUSAHAAN || ''); } catch (e) { } $('#nama-kaki').textContent = me.nama; $('#peran-kaki').textContent = me.labelPeran + (me.departemen ? ' · ' + me.departemen : '');
     this.avatarKaki(me.nama);
-    var tot = (badge.persetujuan || 0) + (badge.kecurigaan || 0) + (badge.perangkat || 0) + (badge.klaim || 0) + (badge.gaji || 0) + (badge.tukar || 0) + (badge.dokumen || 0) + (badge.dokumen_ulang || 0) + kabar; $('#bdg-lonceng').hidden = !tot;
+    var tot = (badge.persetujuan || 0) + (badge.kecurigaan || 0) + (badge.perangkat || 0) + (badge.klaim || 0) + (badge.gaji || 0) + (badge.tukar || 0) + (badge.dokumen || 0) + (badge.dokumen_ulang || 0) + (badge.surat || 0) + (badge.usulan_sp || 0) + kabar; $('#bdg-lonceng').hidden = !tot;
     this.aktifkan(Router.kini);
   },
   avatarKaki: function (nama) { var e = $('#av-kaki'); e.dataset.n = nama; e.innerHTML = isiAvatar(nama); },
@@ -755,12 +755,14 @@ var Shell = {
   },
   panelNotif: function () {
     var b = (Sesi.boot && Sesi.boot.badge) || {}, baris = [];
+    if (b.surat) baris.push(['surat?buka=1', 'mail', b.surat > 1 ? b.surat + ' surat dari HRD belum Anda baca' : 'Ada surat dari HRD untuk Anda', 'u-oranye']);
     if (b.tukar) baris.push(['pengajuan', 'repeat', b.tukar + ' ajakan tukar shift menunggu jawaban Anda', 'u-kuning']);
     if (b.persetujuan) baris.push(['persetujuan', 'check-check', b.persetujuan + ' pengajuan menunggu keputusan Anda', 'u-kuning']);
     if (b.klaim) baris.push(['klaim-tim', 'receipt', b.klaim + ' klaim biaya menunggu keputusan Anda', 'u-kuning']);
     if (b.gaji) baris.push(['penggajian?periode=' + b.gaji_periode, 'wallet', 'Gaji ' + bulanIndo(b.gaji_periode) + (['OWNER', 'SUPERADMIN'].indexOf(Sesi.me.role) > -1 ? ' menunggu persetujuan Anda' : ' dikembalikan Owner') + (b.gaji > 1 ? ', dan ' + (b.gaji - 1) + ' bulan lain' : ''), 'u-kuning']);
     if (b.kecurigaan) baris.push(['kecurigaan', 'shield-alert', b.kecurigaan + ' absensi ditandai perlu ditinjau', 'u-oranye']);
     if (b.perangkat) baris.push(['perangkat', 'smartphone', b.perangkat + ' perangkat menunggu persetujuan', 'u-biru']);
+    if (b.usulan_sp) baris.push(['peringatan?tab=usulan', 'file-warning', b.usulan_sp + ' usulan surat peringatan menunggu keputusan', 'u-kuning']);
     if (b.dokumen) baris.push(['dokumen-tim?tab=periksa', 'folder-lock', b.dokumen + ' dokumen karyawan perlu diperiksa', 'u-biru']);
     if (b.dokumen_ulang) baris.push(['dokumen', 'rotate-ccw', b.dokumen_ulang + ' dokumen Anda perlu diunggah ulang', 'u-oranye']);
     var kb = Kabar.belum(), satu = kb.length === 1 && Kabar.cari(kb[0]);

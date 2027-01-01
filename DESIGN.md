@@ -290,3 +290,16 @@ Semua halaman diperiksa di lebar 280–430 px (tegak), HP mendatar, dan tablet. 
 - **PDF dibuka lewat tautan, foto diperbesar di tempat.** Jendela PDF yang dibuka sesudah menunggu server sering ditahan peramban HP. Tautan yang diketuk orangnya tidak.
 - **Kontak darurat punya tombol Telepon, bukan hanya nomor.** Halaman ini dibuka saat orang sedang panik.
 - **Siapa yang bisa melihat ditulis di halamannya**, termasuk bahwa setiap pembukaan dicatat. Orang lebih mau mengunggah KTP bila tahu siapa yang membacanya.
+
+## Tambahan 1.17.0: surat peringatan
+
+- **Kata "peringatan" tidak muncul sebelum suratnya dibuka.** Notifikasi, lonceng, kotak di Beranda, dan menu karyawan memakai "Surat dari HRD". Layar HP sering terbaca orang di sebelahnya.
+- **Menu karyawan baru ada setelah ada suratnya.** Menu kosong bernama "Surat dari HRD" membuat orang bertanya-tanya.
+- **"Saya sudah membaca", bukan "Saya setuju".** Di bawahnya tertulis bahwa menandai bukan berarti menyetujui isinya. Orang yang keberatan punya tempat menulis tanggapan, dan tanggapannya ikut tercetak di surat.
+- **Pratinjau adalah konfirmasinya.** Surat yang terbit tidak bisa diubah, jadi langkah terakhir menampilkan surat utuh seperti yang akan dibaca karyawan, bukan pertanyaan "Anda yakin?".
+- **Satu sumber isi untuk layar dan PDF.** Yang dilihat di pratinjau, dibaca karyawan, dan dicetak tidak mungkin berbeda.
+- **Tingkat disarankan, tidak dipaksakan.** SP berikutnya dihitung dari surat yang masih berlaku. Bila HRD memilih di luar urutan, kolom dasarnya muncul dan wajib diisi.
+- **Tanggal alpa dan terlambat diambil dari catatan absensi dengan satu ketukan.** Surat yang menyebut tanggal lebih sulit dibantah daripada "sering terlambat", dan HRD tidak perlu membuka laporan lain.
+- **SP 3 yang masih berlaku berhenti di sana.** Aplikasi menyebut bahwa langkah berikutnya diputuskan di luar aplikasi. Tombol untuk memberhentikan orang tidak disediakan.
+- **Dicabut, bukan dihapus.** Surat yang keliru tetap terlihat beserta alasan pencabutannya, di layar maupun di PDF.
+- **Di Beranda paling banyak dua kotak.** Surat dari HRD didahulukan, pengumuman mengalah.

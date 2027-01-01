@@ -10,7 +10,7 @@ Panduan ini ditulis untuk orang yang belum pernah memakai Apps Script maupun Git
 
 | Berkas | Isi | Dipakai di |
 |---|---|---|
-| `appsscript.json` + 18 berkas `.gs` (diberikan satu per satu) | Backend: server API, database, keamanan | Google Apps Script (Tahap A) |
+| `appsscript.json` + 19 berkas `.gs` (diberikan satu per satu) | Backend: server API, database, keamanan | Google Apps Script (Tahap A) |
 | `smart-attendance-v1.1.0.zip` | Frontend: tampilan aplikasi (PWA) | GitHub Pages (Tahap B) |
 | `PANDUAN-INSTALASI.md` | Dokumen ini (salinannya juga ada di dalam ZIP) | Dibaca lebih dulu |
 
@@ -48,7 +48,7 @@ Kunci rahasia (kunci sesi, kunci enkripsi biometrik, token Fonnte) hanya tersimp
 
 > Bila Apps Script Anda berbahasa Inggris: **Project Settings** → **Show "appsscript.json" manifest file in editor**. Berkas bawaannya bernama `Code.gs`.
 
-### A3. Tempel 19 berkas backend
+### A3. Tempel 20 berkas backend
 Urutan yang disarankan (urutan sebenarnya bebas, karena semua berkas dibaca bersamaan):
 
 | No | Berkas | Isi |
@@ -72,6 +72,7 @@ Urutan yang disarankan (urutan sebenarnya bebas, karena semua berkas dibaca bers
 | 17 | `16_Operasional.gs` | Kunjungan, klaim biaya, izin per jam, penggajian |
 | 18 | `17_NotifikasiHP.gs` | Notifikasi langsung ke HP |
 | 19 | `18_Dokumen.gs` | Dokumen karyawan dan kontak darurat |
+| 20 | `19_Peringatan.gs` | Surat teguran dan surat peringatan |
 
 Cara menempel:
 - **`appsscript.json`** sudah ada. Klik berkas itu, tekan **Ctrl+A**, lalu tempel isi berkas `appsscript.json` dari paket dan tekan **Ctrl+S**.
@@ -331,7 +332,7 @@ Catatan:
 | Mencoba data contoh | Jalankan `isiDataContoh`, lalu hapus dengan `hapusDataContoh` sebelum dipakai sungguhan. Lihat bagian F |
 | Naik dari versi 1.0.x ke 1.1.0 | Lihat bagian **G2** di bawah tabel ini |
 | Naik dari versi 1.1.0 ke 1.2.0 | Lihat bagian **G3** |
-| Naik dari versi 1.2.0 ke 1.12.0 | Lihat bagian **G4**, atau pasang otomatis lewat **G14** |
+| Naik dari versi 1.2.0 ke 1.13.0 | Lihat bagian **G4**, atau pasang otomatis lewat **G14** |
 | Memasang server dari GitHub tanpa menempel berkas | Lihat bagian **G14** |
 | Menghitung dan menerbitkan gaji | Lihat bagian **G5** |
 | Absen saat HP tidak ada sinyal | Lihat bagian **G7** |
@@ -341,6 +342,7 @@ Catatan:
 | Karyawan bertukar shift dengan rekan | Lihat bagian **G12** |
 | Melihat siapa saja yang cuti sebelum menyetujui | Lihat bagian **G13** |
 | Mengumpulkan KTP, ijazah, kontrak, dan kontak darurat karyawan | Lihat bagian **G15** |
+| Memberi surat teguran atau surat peringatan | Lihat bagian **G16** |
 
 ### G2. Naik dari versi 1.0.x ke 1.1.0
 
@@ -368,21 +370,24 @@ Tidak ada tab atau kolom baru, dan data lama tidak berubah. Yang berubah adalah 
 - Karyawan tanpa jadwal (fleksibel) tidak pernah dihitung alpa atau terlambat.
 - Saat server ramai, absen yang dikirim ulang otomatis langsung tercatat tanpa pindai wajah ulang.
 
-### G4. Naik dari versi 1.2.0 ke 1.12.0
+### G4. Naik dari versi 1.2.0 ke 1.13.0
 
-Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, tanggal terakhir bekerja, upah minimum per cabang, uang kompensasi kontrak, absen tanpa sinyal, lupa sandi mandiri, pengingat absen masuk dan pulang menurut shift tiap orang, pengingat untuk atasan yang belum memutuskan pengajuan, notifikasi langsung ke HP, pengumuman yang tersimpan di aplikasi, tukar shift antar karyawan, kalender cuti tim untuk atasan dan HRD, serta dokumen karyawan dan kontak darurat.
+Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, tanggal terakhir bekerja, upah minimum per cabang, uang kompensasi kontrak, absen tanpa sinyal, lupa sandi mandiri, pengingat absen masuk dan pulang menurut shift tiap orang, pengingat untuk atasan yang belum memutuskan pengajuan, notifikasi langsung ke HP, pengumuman yang tersimpan di aplikasi, tukar shift antar karyawan, kalender cuti tim untuk atasan dan HRD, dokumen karyawan dan kontak darurat, serta surat peringatan.
 
 1. Di aplikasi, buka **Pengaturan** → **Sistem & backup** → **Backup sekarang**.
-2. Di Apps Script, klik **+** → **Skrip**, beri nama `18_Dokumen`, lalu tempel isinya. Ulangi untuk `17_NotifikasiHP` dan `16_Operasional`. Bila berkasnya sudah ada, ganti isinya.
+2. Di Apps Script, klik **+** → **Skrip**, beri nama `19_Peringatan`, lalu tempel isinya. Ulangi untuk `18_Dokumen`, `17_NotifikasiHP`, dan `16_Operasional`. Bila berkasnya sudah ada, ganti isinya.
 3. Ganti isi **13 berkas** berikut dengan urutan ini, lalu simpan satu per satu: `01_Inti`, `03_Akses`, `04_Kode`, `05_Auth`, `06_Absensi`, `08_Pengajuan`, `09_Admin`, `10_Laporan`, `11_ScanQR`, `12_Notifikasi`, `13_Migrasi`, `14_Setup`, dan **terakhir** `00_Config`. Kerjakan sekaligus sampai selesai, jangan ditinggal di tengah.
 4. Pilih fungsi **cekNotifikasiHP**, klik **▷ Jalankan**, lalu lihat hasilnya di Log eksekusi (penjelasannya di **G9**).
 5. **Deploy** → **Kelola deployment** → ikon pensil → **Versi: Versi baru** → **Deploy**.
-6. Buka aplikasi dan muat ulang. Delapan tab baru (`Kunjungan`, `Klaim`, `Komponen_Gaji`, `Slip_Gaji`, `LanggananHP`, `Baca_Pengumuman`, `Dokumen_Karyawan`, `Kontak_Darurat`) dibuat otomatis, dan kolom baru ditambahkan di ujung tab `Karyawan`, `Cabang`, `Pengajuan`, `BlastWA`, dan `AntrianNotif`. Data lama tidak berubah.
+6. Buka aplikasi dan muat ulang. Sembilan tab baru (`Kunjungan`, `Klaim`, `Komponen_Gaji`, `Slip_Gaji`, `LanggananHP`, `Baca_Pengumuman`, `Dokumen_Karyawan`, `Kontak_Darurat`, `Surat_Peringatan`) dibuat otomatis, dan kolom baru ditambahkan di ujung tab `Karyawan`, `Cabang`, `Pengajuan`, `BlastWA`, dan `AntrianNotif`. Data lama tidak berubah.
 
 Naik dari 1.3.0 sampai 1.8.1 memakai langkah yang sama. Dari versi yang lebih baru, cukup ganti isi berkas berikut dengan urutan ini, lalu lanjut ke langkah 5:
 
-- **Dari 1.11.0** (10 berkas): `18_Dokumen` (berkas baru), `05_Auth`, `06_Absensi`, `09_Admin`, `12_Notifikasi`, `13_Migrasi`, `14_Setup`, `17_NotifikasiHP`, `04_Kode`, dan terakhir `00_Config`.
-- **Dari 1.9.0 atau 1.10.0** (11 berkas): sama seperti di atas, ditambah `08_Pengajuan` sebelum `04_Kode`.
+- **Dari 1.12.0** (10 berkas): `19_Peringatan` (berkas baru), `05_Auth`, `06_Absensi`, `09_Admin`, `13_Migrasi`, `14_Setup`, `17_NotifikasiHP`, `18_Dokumen`, `04_Kode`, dan terakhir `00_Config`.
+- **Dari 1.11.0** (11 berkas): sama seperti di atas, ditambah `12_Notifikasi` sebelum `04_Kode`. Di sini `18_Dokumen` juga berkas baru.
+- **Dari 1.9.0 atau 1.10.0** (12 berkas): sama seperti dari 1.11.0, ditambah `08_Pengajuan` sebelum `04_Kode`.
+
+**Yang berubah sendiri di 1.13.0:** Super Admin, Owner, HRD, dan Manager melihat menu **Surat Peringatan** (lihat **G16**). Karyawan tidak melihat perubahan apa pun sampai ada surat untuknya. Bila belum ingin dipakai, pilih **Tidak** di **Pengaturan** → **Surat peringatan** → **Pakai menu Surat peringatan**.
 
 **Yang berubah sendiri di 1.12.0:** semua karyawan melihat menu **Dokumen**, dan di Beranda diajak melengkapi KTP, Kartu Keluarga, dan kontak darurat. HRD, Owner, dan Super Admin melihat menu **Dokumen Karyawan** (lihat **G15**). Bila belum ingin dipakai, pilih **Tidak** di **Pengaturan** → **Dokumen & kontak darurat** → **Pakai menu Dokumen**.
 
@@ -707,6 +712,43 @@ HRD juga bisa mengunggah atas nama karyawan: buka namanya di tab **Kelengkapan**
 - Manager hanya melihat kontak darurat timnya, tidak melihat dokumennya. Ini bisa diubah di **Hak Akses**.
 
 **Batasnya:** paling banyak 40 dokumen per orang, dan isinya memakai ruang Google Drive pemilik aplikasi. Dokumen yang dihapus masuk Sampah Google Drive dan hilang permanen setelah 30 hari. Aplikasi tidak membaca isi dokumen dan tidak memeriksa keasliannya.
+
+### G16. Surat peringatan
+
+Butuh server 1.13.0 dan aplikasi 1.17.0. Langsung aktif setelah naik versi.
+
+**Mengatur lebih dulu (Super Admin):** buka **Pengaturan** → **Surat peringatan**.
+
+| Pengaturan | Bawaan | Keterangan |
+|---|---|---|
+| **Pakai menu Surat peringatan** | Ya | Pilih **Tidak** bila belum ingin dipakai. Surat yang sudah ada tetap tersimpan |
+| **Lama surat peringatan berlaku (bulan)** | 6 | Ubah hanya bila peraturan perusahaan atau perjanjian kerja menentukan lain |
+| **Pola nomor surat peringatan** | `{urut}/{tingkat}/HRD/{bulan}/{tahun}` | Menjadi `001/SP1/HRD/I/2027`. Harus memuat `{urut}`. Nomor tiap surat juga bisa diketik sendiri |
+
+**Jenis surat:** teguran tertulis (tidak dihitung sebagai SP dan tidak punya masa berlaku), SP 1, SP 2, SP 3, serta surat peringatan pertama dan terakhir.
+
+**Atasan, di menu Surat Peringatan:** tekan **Usulkan**, pilih anggota tim, lalu ceritakan kejadiannya. HRD yang memutuskan. Usulan bisa ditarik selama belum diputuskan.
+
+**HRD, di menu Surat Peringatan:**
+
+1. Tekan **Buat surat** lalu pilih karyawannya, atau buka usulan atasan di tab **Usulan** → **Buat suratnya**.
+2. Periksa jenis suratnya. Aplikasi menyarankan tingkat berikutnya dari surat yang masih berlaku. Bila Anda memilih di luar urutan, dasarnya wajib ditulis.
+3. Isi pelanggaran, tanggal, dan uraiannya. Bila ada hari tanpa keterangan atau terlambat dalam 60 hari terakhir, tanggalnya bisa dimasukkan dengan satu ketukan.
+4. Tekan **Lihat suratnya**, baca sekali lagi, lalu **Terbitkan**. Surat yang sudah terbit tidak bisa diubah.
+5. Bila perlu tanda tangan basah, tekan **Unduh PDF**, cetak, lalu tekan **Unggah salinan** dan foto surat yang sudah ditandatangani. Salinannya tersimpan di **Dokumen Karyawan**.
+
+Bila suratnya keliru, buka suratnya lalu tekan **Cabut surat** dan tulis alasannya. Setelah itu buat surat yang baru.
+
+**Karyawan:** mendapat notifikasi "Ada surat dari HRD untuk Anda" dan kotak di Beranda. Di dalam surat ada tombol **Saya sudah membaca**, yang berarti sudah membaca dan bukan menyetujui. Karyawan juga bisa menulis satu tanggapan untuk HRD. Bila suratnya belum dibaca, karyawan diingatkan pada hari ke-2 dan ke-5, dan HRD diberi tahu pada hari ke-3.
+
+**Siapa melihat apa:**
+
+- Karyawan hanya melihat suratnya sendiri. Rekan kerja tidak bisa melihatnya.
+- Atasan melihat surat anggota timnya, tetapi tidak bisa menerbitkan atau mencabut.
+- HRD dan Super Admin membuat dan mencabut surat. Owner melihat semuanya. Ini bisa diubah di **Hak Akses**.
+- Tidak ada yang bisa membuat surat untuk dirinya sendiri, dan surat tidak bisa dibuat untuk Owner atau Super Admin.
+
+**Batasnya:** aplikasi mencatat surat, bukan memutuskan pemutusan hubungan kerja. Setelah SP 3, langkah berikutnya mengikuti peraturan perusahaan dan aturan ketenagakerjaan. Tuliskan pasal peraturan perusahaan di kolom **Aturan yang dilanggar**, dan minta penasihat hukum memeriksa bila suratnya akan dipakai sebagai dasar pemutusan hubungan kerja.
 
 ---
 
