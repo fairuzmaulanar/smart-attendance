@@ -23,6 +23,7 @@ Sistem absensi online dan manajemen karyawan. Absensi memakai **verifikasi wajah
 index.html              kerangka aplikasi
 manifest.webmanifest    identitas PWA (pasang di layar utama HP)
 DESIGN.md               arahan desain: dial, alasan tiap keputusan, catatan antislop
+.github/                memasang server Apps Script dari GitHub (PANDUAN-INSTALASI.md bagian G14)
 sw.js                   service worker: cache aset (API tidak pernah di-cache) dan menampilkan notifikasi HP
 css/app.css             sistem desain berbasis token (navy #0F2A4A + emas #C9A227), tema terang & gelap
 js/tema.js              tema Terang / Gelap / Ikuti sistem (dimuat lebih dulu agar tanpa kedipan)

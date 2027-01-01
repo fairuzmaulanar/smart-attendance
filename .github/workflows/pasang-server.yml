@@ -1,0 +1,37 @@
+# Memasang server Google Apps Script dari GitHub. Penjelasan dan cara menyiapkannya: PANDUAN-INSTALASI.md bagian G14.
+name: Pasang server
+
+on:
+  push:
+    branches: [main]
+    paths: ['demo/demo.js']          # kode server disimpan di berkas ini
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: Yang dikerjakan
+        type: choice
+        options: [periksa, pasang, kembalikan]
+        default: periksa
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pasang-server
+  cancel-in-progress: false
+
+jobs:
+  server:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Jalankan
+        run: node .github/server/pasang.js
+        env:
+          MODE: ${{ github.event_name == 'push' && 'pasang' || inputs.mode }}
+          IZIN_APPS_SCRIPT: ${{ secrets.IZIN_APPS_SCRIPT }}
+          PROYEK_APPS_SCRIPT: ${{ secrets.PROYEK_APPS_SCRIPT }}

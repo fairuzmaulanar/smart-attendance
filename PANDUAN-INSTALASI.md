@@ -320,7 +320,7 @@ Catatan:
 
 | Kebutuhan | Caranya |
 |---|---|
-| Mengubah kode backend | Simpan, lalu **Deploy** → **Kelola deployment** → ikon pensil → **Versi: Versi baru** → **Deploy**. URL `/exec` tetap sama |
+| Mengubah kode backend langsung di Apps Script | Simpan, lalu **Deploy** → **Kelola deployment** → ikon pensil → **Versi: Versi baru** → **Deploy**. URL `/exec` tetap sama. Bila memakai pemasangan otomatis (**G14**), jangan lakukan ini: perubahannya akan diganti oleh kode dari GitHub |
 | Mengedit data langsung di spreadsheet | Hasilnya terlihat di aplikasi dalam ≤ 1 jam. Bila ingin segera: menu **Pengaturan** → tab **Sistem & backup** → **Bersihkan cache server**, atau jalankan `bersihkanCache` dari editor |
 | Backup | Otomatis tiap hari pukul 01:00 ke folder `Backup` (jumlah salinan diatur di Pengaturan). Backup manual: **Pengaturan** → tab **Sistem & backup** → **Backup sekarang** |
 | Cek kesehatan sistem | Jalankan `cekKesehatan` dari editor: versi, pemicu aktif, sisa kuota email |
@@ -330,7 +330,8 @@ Catatan:
 | Mencoba data contoh | Jalankan `isiDataContoh`, lalu hapus dengan `hapusDataContoh` sebelum dipakai sungguhan. Lihat bagian F |
 | Naik dari versi 1.0.x ke 1.1.0 | Lihat bagian **G2** di bawah tabel ini |
 | Naik dari versi 1.1.0 ke 1.2.0 | Lihat bagian **G3** |
-| Naik dari versi 1.2.0 ke 1.11.0 | Lihat bagian **G4** |
+| Naik dari versi 1.2.0 ke 1.11.0 | Lihat bagian **G4**, atau pasang otomatis lewat **G14** |
+| Memasang server dari GitHub tanpa menempel berkas | Lihat bagian **G14** |
 | Menghitung dan menerbitkan gaji | Lihat bagian **G5** |
 | Absen saat HP tidak ada sinyal | Lihat bagian **G7** |
 | Notifikasi langsung ke HP | Lihat bagian **G9** |
@@ -614,6 +615,58 @@ Butuh server 1.11.0 dan aplikasi 1.15.0. Langsung aktif, tidak ada yang perlu di
 - Cuti haid dan keguguran tertulis **Cuti khusus** di kalender. Rinciannya hanya ada di pengajuannya.
 - Untuk menyembunyikan kalender dari sebuah peran, buka **Hak Akses** dan matikan fitur persetujuan untuk peran itu. Menu **Persetujuan** ikut hilang.
 
+### G14. Memasang server otomatis dari GitHub
+
+Setelah disiapkan sekali, GitHub yang mengganti isi berkas di Apps Script dan menerbitkan versi barunya. Tidak ada lagi berkas yang ditempel. Alamat `/exec`, data, dan kata sandi tidak berubah.
+
+**Yang diberikan kepada GitHub:** izin mengubah proyek Apps Script dan izin menerbitkannya. Email, Google Drive, dan data lain di akun Google tidak termasuk. Namun orang yang bisa mengubah server bisa membaca data absensi dan gaji lewat kode, jadi jaga akun GitHub dengan verifikasi dua langkah.
+
+**Menyiapkan (sekali, di laptop Windows):**
+
+1. Di aplikasi, buka **Pengaturan** → **Sistem & backup** → **Backup sekarang**.
+2. Buka [script.google.com/home/usersettings](https://script.google.com/home/usersettings) dengan akun Google pemilik aplikasi. Klik **Google Apps Script API**, lalu nyalakan.
+3. Pasang [Node.js](https://nodejs.org/en/download) versi LTS, lalu buka **PowerShell** yang baru.
+4. Siapkan folder sementara:
+   ```powershell
+   New-Item -ItemType Directory -Force "$HOME\izin-server" | Out-Null; cd "$HOME\izin-server"; '{"scriptId":"izin"}' | Set-Content .clasp.json; '{"oauthScopes":["https://www.googleapis.com/auth/script.projects","https://www.googleapis.com/auth/script.deployments"]}' | Set-Content appsscript.json
+   ```
+5. Login dengan akun Google **pemilik aplikasi**. Browser terbuka sendiri. Centang semua izin yang diminta (hanya dua):
+   ```powershell
+   npx.cmd -y "@google/clasp@3.4.1" -A izin.json login --use-project-scopes
+   ```
+   Tulisan `You are logged in as an unknown user.` itu wajar, karena izin melihat email memang tidak diminta.
+6. Di GitHub, buka **Settings** → **Secrets and variables** → **Actions** → **New repository secret**, lalu isi **Name** dengan `IZIN_APPS_SCRIPT`. Kembali ke PowerShell dan salin izinnya (isinya tidak ditampilkan di layar):
+   ```powershell
+   Get-Content izin.json -Raw | Set-Clipboard
+   ```
+   Tempel di kotak **Secret**, lalu **Add secret**.
+7. Buat satu rahasia lagi bernama `PROYEK_APPS_SCRIPT`. Isinya alamat proyek Apps Script dari kolom alamat browser (`https://script.google.com/…/projects/…/edit`).
+8. Hapus salinan izin dari laptop:
+   ```powershell
+   cd $HOME; Remove-Item izin-server -Recurse -Force; Set-Clipboard " "
+   ```
+
+**Jangan** mengirim isi `izin.json` lewat chat, email, atau menaruhnya di dalam repositori.
+
+**Menjalankan:** di GitHub, buka **Actions** → **Pasang server** → **Run workflow**, lalu pilih:
+
+| Pilihan | Yang terjadi |
+|---|---|
+| **periksa** | Mencoba sambungan dan menyebut berkas mana yang akan berubah. Server tidak diubah |
+| **pasang** | Mengganti isi berkas, menerbitkan versi baru, lalu memastikan server menjawab dengan versi baru dan bisa membaca data |
+| **kembalikan** | Memakai lagi versi sebelum pemasangan otomatis yang terakhir. Data tidak ikut mundur |
+
+Setelah disiapkan, **pasang** juga berjalan sendiri setiap kali kode server di cabang `main` berubah.
+
+**Pengamannya:**
+
+- Bila satu langkah saja gagal, isi berkas dan alamat server dikembalikan seperti semula.
+- Server tidak pernah diganti dengan versi yang lebih lama, kecuali lewat **kembalikan**.
+- `appsscript.json`, `15_Foto_Contoh`, dan berkas tambahan buatan Anda tidak dihapus.
+- Berkas Smart Attendance yang Anda ubah langsung di Apps Script akan diganti dengan kode dari GitHub.
+
+**Mencabut izinnya:** buka [myaccount.google.com/connections](https://myaccount.google.com/connections) → **clasp** → hapus aksesnya, lalu hapus kedua rahasia di GitHub. Izin juga berhenti sendiri bila 6 bulan tidak dipakai. Untuk menyambung lagi, ulangi langkah 3 sampai 8.
+
 ---
 
 ## H. Kuota Google Apps Script (penting)
@@ -658,6 +711,7 @@ Kuota bergantung pada jenis akun pemilik:
 - **Liveness berbasis tantangan** menolak foto diam (sudah diuji: foto statis tertahan di tahap tantangan). Namun video rekaman, atau orang lain yang hadir bersama pemilik akun, masih bisa lolos. Peninjauan HRD atas absensi yang ditandai tetap diperlukan.
 - Kecocokan wajah bisa keliru, terutama pada cahaya buruk atau kembar. Ambangnya bisa diatur di **Pengaturan**.
 - Pemilik akun Google dan siapa pun yang memiliki akses edit ke proyek Apps Script dapat membaca Script Properties. Batasi akses edit proyek dan spreadsheet hanya untuk orang yang berwenang.
+- Bila pemasangan otomatis (**G14**) dipakai, siapa pun yang boleh mengubah repositori GitHub juga bisa mengubah server. Nyalakan verifikasi dua langkah di GitHub, dan jangan menambah kolaborator yang tidak perlu.
 
 ---
 
@@ -677,6 +731,7 @@ Kuota bergantung pada jenis akun pemilik:
 | Notifikasi WA tidak terkirim | Cek saklar WhatsApp dan token Fonnte di **Pengaturan → Notifikasi**, perangkat Fonnte harus tersambung, lalu coba **Kirim uji**. Bagian **Antrean terakhir** di tab yang sama menampilkan pesan yang antre, terkirim, dan gagal |
 | Pengingat absen masuk tidak datang | Periksa jadwal orang itu di menu **Jadwal Kerja**: yang libur, cuti, atau tanpa jadwal memang tidak diingatkan. Lalu periksa kolom WA, Email, dan HP pada baris **Pengingat belum absen** di **Pengaturan → Notifikasi**. Antrean dikirim bertahap, jadi pesannya bisa datang sedikit lebih lambat dari menit yang diatur |
 | Notifikasi HP tidak muncul | Buka **Profil** → **Notifikasi di HP ini**. Bila tertulis **Diblokir**, izinkan notifikasi di setelan situs. Bila **Menyala**, tekan **Kirim uji**. Bila uji pun tidak muncul, periksa mode Jangan Ganggu dan penghemat baterai di HP. Bila semua HP tidak menerima, jalankan `cekNotifikasiHP` dari editor |
+| **Pasang server** di GitHub bertanda merah | Buka catatannya. Baris merah menyebut sebab dan perbaikannya, misalnya Apps Script API belum dinyalakan atau izin sudah tidak berlaku. Server tetap memakai versi lama (lihat **G14**) |
 | Mengubah kode backend tapi tidak berubah | Buat **Versi baru** pada deployment (lihat Bagian G) |
 | Tampilan masih versi lama | Tekan **Ctrl+Shift+R** di laptop. Di HP, tutup aplikasi lalu buka lagi. Bila Anda mengubah berkas frontend, naikkan `VERSI` di `sw.js` |
 
