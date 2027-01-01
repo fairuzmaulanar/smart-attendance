@@ -13,7 +13,7 @@ const API = E.UJI_API || 'https://script.googleapis.com', TOKEN = E.UJI_TOKEN ||
 const MODE = (E.MODE || 'periksa').trim(), OTOMATIS = E.GITHUB_EVENT_NAME === 'push', JEJAK = /\[sebelumnya v(\d+)\]/;
 const jeda = ms => new Promise(r => setTimeout(r, ms)), tulis = t => console.log(t), samarkan = t => { if (E.GITHUB_ACTIONS && t) tulis('::add-mask::' + t); };   // GitHub mengganti nilai ini dengan *** di seluruh log
 class Henti extends Error { }
-const henti = t => { throw new Henti(t); };
+const henti = (t, ditolak) => { const e = new Henti(t); e.ditolak = !!ditolak; throw e; };   // ditolak = Google menolak permintaannya (4xx), jadi tidak ada yang berubah karenanya
 
 /* ---------- kode di repositori */
 function berkasRepo() {
@@ -56,11 +56,11 @@ function klien(token, proyek) {
       let r = null, o = {}; try { r = await fetch(API + '/v1/projects/' + proyek + alamat, { method: cara, headers: Object.assign({ authorization: 'Bearer ' + token }, isi ? { 'content-type': 'application/json' } : {}), body: isi ? JSON.stringify(isi) : undefined }); o = await r.json().catch(() => ({})); } catch (e) { }
       if (r && r.ok) return o;
       if (ulang !== false && n < 3 && (!r || r.status === 429 || r.status >= 500)) { await jeda(JEDA * (n + 1)); continue; }
-      const p = String(o.error && o.error.message || '');
-      if (/has not enabled the Apps Script API/i.test(p)) henti('Apps Script API belum dinyalakan. Buka script.google.com/home/usersettings dengan akun pemilik aplikasi, nyalakan, tunggu beberapa menit, lalu coba lagi.');
-      if (r && r.status === 404) henti('Proyek Apps Script tidak ditemukan. Periksa rahasia PROYEK_APPS_SCRIPT.');
-      if (r && r.status === 403) henti(/insufficient|scope/i.test(p) ? 'Izin login kurang lengkap. Ulangi langkah login dan centang semua izin yang diminta.' : 'Akun yang login tidak boleh mengubah proyek ini. Login dengan akun Google pemilik aplikasi.');
-      henti('Apps Script menolak ' + cara + ' ' + alamat.replace(/\/deployments\/.*/, '/deployments/…') + (r ? ' (kode ' + r.status + ', ' + String(o.error && o.error.status || 'tanpa keterangan') + ').' : ': tidak tersambung.'));
+      const p = String(o.error && o.error.message || ''), tolak = !!r && r.status >= 400 && r.status < 500;
+      if (/has not enabled the Apps Script API/i.test(p)) henti('Apps Script API belum dinyalakan. Buka script.google.com/home/usersettings dengan akun pemilik aplikasi, nyalakan, tunggu beberapa menit, lalu coba lagi.', tolak);
+      if (r && r.status === 404) henti('Proyek Apps Script tidak ditemukan. Periksa rahasia PROYEK_APPS_SCRIPT.', tolak);
+      if (r && r.status === 403) henti(/insufficient|scope/i.test(p) ? 'Izin login kurang lengkap. Ulangi langkah login dan centang semua izin yang diminta.' : 'Akun yang login tidak boleh mengubah proyek ini. Login dengan akun Google pemilik aplikasi.', tolak);
+      henti('Apps Script menolak ' + cara + ' ' + alamat.replace(/\/deployments\/.*/, '/deployments/…') + (r ? ' (kode ' + r.status + ', ' + String(o.error && o.error.status || 'tanpa keterangan') + ').' : ': tidak tersambung.'), tolak);
     }
   };
 }
@@ -110,19 +110,19 @@ async function jalan() {
   const ubah = baru.filter(f => !punya(f.name) || !sama(punya(f.name).source, f.source));
   tulis('Berkas yang berubah   : ' + (ubah.length || 'tidak ada')); ubah.forEach(f => tulis('  ' + (punya(f.name) ? 'ganti  ' : 'tambah ') + f.name));
   const diam = baru.filter(f => ubah.indexOf(f) < 0), asing = diam.filter(f => !repo[f.name] && ['appsscript', '15_Foto_Contoh'].indexOf(f.name) < 0); tulis('Berkas yang dibiarkan : ' + diam.length + (asing.length ? ', termasuk ' + asing.length + ' berkas di luar Smart Attendance' : ''));
-  if (MODE === 'periksa') { tulis('SELESAI: sambungan berfungsi. Server tidak diubah.'); return; }
+  if (MODE === 'periksa') { tulis('SELESAI: sambungan berfungsi. Server tidak diubah. Sakelar Apps Script API baru terbaca saat pasang.'); return; }
 
   if (tayang && banding(vRepo, tayang) < 0) henti('Kode di GitHub (' + vRepo + ') lebih lama daripada yang tayang (' + tayang + '). Server tidak diubah.');
   if (!ubah.length && tayang === vRepo) { tulis('SELESAI: server sudah ' + vRepo + ', tidak ada yang perlu dipasang.'); return; }
   let ditulis = false, diarahkan = false, nomor;
   try {
-    ditulis = true; await api('PUT', '/content', { files: baru });
+    await api('PUT', '/content', { files: baru }).catch(e => { ditulis = !e.ditolak; throw e; }); ditulis = true;
     const cek = (await api('GET', '/content')).files || []; baru.forEach(f => { const x = cek.filter(y => y.name === f.name)[0]; if (!x || (f.type === 'SERVER_JS' && !sama(x.source, f.source))) henti('Isi ' + f.name + ' di Apps Script tidak sama dengan yang dikirim.'); });
     nomor = (await api('POST', '/versions', { description: 'Smart Attendance ' + vRepo }, false)).versionNumber; if (!nomor) henti('Versi baru tidak terbentuk.');
     diarahkan = true; const w = await arahkan(nomor, 'Smart Attendance ' + vRepo + ' [sebelumnya v' + vLama + ']'); if (!w || (wa.url && w.url && w.url !== wa.url)) henti('Alamat aplikasi web berubah setelah diterbitkan.');
     const v = await tungguVersi(situs.url, vRepo); if (v !== vRepo) henti('Server baru tidak menjawab dengan benar (menjawab ' + (v || 'kosong') + ').');
     if (!await bisaBacaData(situs.url)) henti('Server baru tidak bisa membaca data. Pastikan login memakai akun Google pemilik aplikasi.');
-  } catch (e) { henti((e instanceof Henti ? e.message : 'Kesalahan tak terduga.') + await pulihkan(ditulis, diarahkan)); }
+  } catch (e) { henti((e instanceof Henti ? e.message : 'Kesalahan tak terduga.') + (ditulis ? await pulihkan(true, diarahkan) : ' Server tidak diubah.')); }
   tulis('SELESAI: server ' + vRepo + ' sudah tayang (versi Apps Script nomor ' + nomor + ', sebelumnya nomor ' + vLama + ').');
 }
 jalan().catch(e => { tulis((E.GITHUB_ACTIONS ? '::error::' : 'GAGAL: ') + (e instanceof Henti ? e.message : 'Kesalahan tak terduga di skrip pemasangan (' + e.name + ').')); process.exit(1); });
