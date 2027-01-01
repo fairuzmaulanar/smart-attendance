@@ -33,6 +33,8 @@ js/luring.js            absen tanpa sinyal: bekal dari server, antrean di HP, ki
 js/karyawan.js          beranda, absen (kamera+liveness+GPS), riwayat, jadwal, pengajuan, profil
 js/wajah.js             face-api.js: deteksi, landmark, ekspresi, deskriptor 128-d (dimuat saat absen)
 js/admin.js             dashboard & halaman admin (dimuat hanya untuk peran admin)
+js/operasional.js       kunjungan, klaim biaya, slip gaji, dan penggajian (dimuat saat dibuka)
+js/dokumen.js           dokumen karyawan dan kontak darurat (dimuat saat dibuka)
 js/orang-contoh.js      ilustrasi orang tanpa wajah untuk karyawan contoh (dimuat hanya bila ada)
 js/ikon.js              sprite ikon Lucide (dibangun otomatis)
 demo/demo.js            mode demo: backend yang sama berjalan di peramban (boleh dihapus setelah TOMBOL_DEMO: false)
@@ -53,6 +55,7 @@ gambar/                 foto halaman login (sumber dan lisensi: gambar/LISENSI.m
 - Server memberi **skor risiko** dari sinyal tidak langsung: selisih jam HP, akurasi GPS janggal, lompatan lokasi, koordinat identik, perangkat baru, peramban otomatis, dan kecocokan wajah di batas. Absensi berisiko ditandai untuk ditinjau HRD.
 - **Batasan:** peramban dan Apps Script **tidak dapat** mendeteksi root, emulator, atau Fake GPS secara tegas. Itu memerlukan aplikasi Android native + Google Play Integrity API (fase berikutnya). Tidak ada klaim keamanan 100%.
 - Tidak ada rahasia di frontend. Token dan kunci enkripsi hanya ada di **Script Properties** backend.
+- Dokumen karyawan (KTP, ijazah, kontrak) tersimpan di Google Drive pemilik aplikasi tanpa tautan berbagi, tidak pernah disimpan di HP, dan setiap pembukaan oleh orang lain dicatat.
 
 ## Lisensi pihak ketiga
 

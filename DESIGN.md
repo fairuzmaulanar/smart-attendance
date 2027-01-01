@@ -277,3 +277,16 @@ Semua halaman diperiksa di lebar 280–430 px (tegak), HP mendatar, dan tablet. 
 - **Isi panel dikelompokkan, bukan diberi lencana.** Judul "Disetujui" dan "Menunggu keputusan" cukup sekali, tidak diulang di setiap orang.
 - **Sebab yang pribadi tidak dibuka di kalender.** Haid dan keguguran tertulis "Cuti khusus". Kalender dilihat lebih banyak orang daripada pengajuannya.
 - **Saringan yang hanya punya satu pilihan tidak ditampilkan.** Kantor dengan satu cabang tidak melihat pilihan cabang.
+
+## Tambahan 1.16.0: dokumen karyawan dan kontak darurat
+
+- **Yang kurang disebut namanya, bukan persentasenya.** "Belum ada: KTP, kontak darurat" bisa langsung dikerjakan. "Profil 60% lengkap" tidak.
+- **Ajakan di Beranda hanya muncul bila tidak ada hal lain, dan bisa ditunda seminggu.** Beranda dibuka untuk absen. Paling banyak dua kotak di atas kartu absen, sisanya cukup titik di menu Profil dan lonceng. Ajakan menyalakan notifikasi didahulukan, karena cukup sekali ketuk dan pengingat dokumen juga lewat sana.
+- **Permintaan unggah ulang selalu membawa alasannya.** HRD memilih "Buram" atau "Terpotong" dan kalimatnya terisi, karena permintaan tanpa alasan menghasilkan foto yang sama.
+- **Memeriksa berjalan beruntun.** Setelah diputuskan, dokumen berikutnya terbuka sendiri. HRD yang memeriksa 40 KTP tidak perlu kembali ke daftar 40 kali.
+- **Yang menunggu diperiksa tidak ditulis lengkap.** Karyawannya sudah selesai, HRD belum. Keduanya membaca status yang berbeda: "Menunggu HRD" dan "Perlu diperiksa".
+- **Di tabel, tanda dan kata berwarna, bukan lencana.** Tiga kolom lencana di tiga puluh baris membuat semuanya tampak penting.
+- **Isi dokumen baru dimuat setelah diminta**, kecuali saat HRD memeriksa. Membuka rincian KTP sendiri di tempat umum tidak langsung menampilkan KTP-nya.
+- **PDF dibuka lewat tautan, foto diperbesar di tempat.** Jendela PDF yang dibuka sesudah menunggu server sering ditahan peramban HP. Tautan yang diketuk orangnya tidak.
+- **Kontak darurat punya tombol Telepon, bukan hanya nomor.** Halaman ini dibuka saat orang sedang panik.
+- **Siapa yang bisa melihat ditulis di halamannya**, termasuk bahwa setiap pembukaan dicatat. Orang lebih mau mengunggah KTP bila tahu siapa yang membacanya.

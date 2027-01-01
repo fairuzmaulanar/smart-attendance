@@ -762,3 +762,13 @@ label.btn:focus-within { outline: 2px solid var(--fokus); outline-offset: 2px; }
   .kepala-kal { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; } .kepala-kal > .grup-btn { display: contents; } .kepala-kal .tbl-saring.buka { grid-column: 1 / -1; }
 }
 @media (max-width: 350px) { .kt-jml .kt-n { min-width: 15px; padding: 0 2px; font-size: 11px; } .kt-bulan { gap: 6px; } }
+
+/* ---------- Dokumen karyawan & kontak darurat (1.16.0) ---------- */
+.tautan-dok { margin-bottom: 16px; } .tautan-dok .isi b { font-size: 15px; } .dok-privasi { display: flex; gap: 8px; margin: 16px 4px 0; max-width: 68ch; } .dok-privasi .ik { flex: none; margin-top: 1px; }
+.dok-isi { margin-bottom: 16px; } .dok-bingkai { overflow: auto; max-height: 62vh; border: 1px solid var(--garis); border-radius: 12px; background: var(--surface-2); overscroll-behavior: contain; } .dok-bingkai img { display: block; width: 100%; height: auto; } .dok-bingkai:not(.besar) img { max-height: 62vh; object-fit: contain; } .dok-bingkai.besar img { width: 240%; max-width: none; }
+.dok-alat { margin-top: 10px; } .dok-pdf { display: flex; gap: 14px; padding: 16px; border: 1px solid var(--garis); border-radius: 12px; background: var(--surface-2); } .dok-pdf > .ik { width: 32px; height: 32px; flex: none; color: var(--tautan); } .dok-pdf .grup-btn { margin-top: 10px; }
+.dok-judul { margin: 20px 0 8px; align-items: center; } .dok-judul h3 { font-size: 15px; } .dok-sisa { margin: -4px 0 14px; } .dok-sel { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; white-space: nowrap; background: none !important; padding: 0; } .dok-sel.l-valid { color: var(--sukses-t); } .dok-sel.l-netral { color: var(--teks-3); }
+.kontak-isi { border: 0; margin: 0 0 8px; padding: 0 0 4px; min-width: 0; } .kontak-isi + .kontak-isi { border-top: 1px solid var(--garis-2); padding-top: 14px; } .kontak-isi legend { width: 100%; padding: 0; margin-bottom: 10px; float: left; align-items: center; min-height: 36px; } .kontak-isi legend + * { clear: both; }
+.bidang-penuh { grid-column: 1 / -1; border: 0; padding: 0; margin: 0 0 8px; min-width: 0; } .bidang-penuh legend { padding: 0; margin-bottom: 8px; font-size: 13px; font-weight: 600; } .grup-wajib { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 16px; } @media (max-width: 480px) { .grup-wajib { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+.kotak-dok p { margin: 2px 0 0; } .tab-garis.tab-geser > button { flex: 0 0 auto; } #kar-kontak .daftar > * { padding-left: 0; padding-right: 0; }
+@media (max-width: 640px) { #dok-ingat { order: 5; flex: 1 0 100%; min-height: 44px; } }

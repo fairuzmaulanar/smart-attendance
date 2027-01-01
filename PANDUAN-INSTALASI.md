@@ -10,7 +10,7 @@ Panduan ini ditulis untuk orang yang belum pernah memakai Apps Script maupun Git
 
 | Berkas | Isi | Dipakai di |
 |---|---|---|
-| `appsscript.json` + 17 berkas `.gs` (diberikan satu per satu) | Backend: server API, database, keamanan | Google Apps Script (Tahap A) |
+| `appsscript.json` + 18 berkas `.gs` (diberikan satu per satu) | Backend: server API, database, keamanan | Google Apps Script (Tahap A) |
 | `smart-attendance-v1.1.0.zip` | Frontend: tampilan aplikasi (PWA) | GitHub Pages (Tahap B) |
 | `PANDUAN-INSTALASI.md` | Dokumen ini (salinannya juga ada di dalam ZIP) | Dibaca lebih dulu |
 
@@ -48,7 +48,7 @@ Kunci rahasia (kunci sesi, kunci enkripsi biometrik, token Fonnte) hanya tersimp
 
 > Bila Apps Script Anda berbahasa Inggris: **Project Settings** → **Show "appsscript.json" manifest file in editor**. Berkas bawaannya bernama `Code.gs`.
 
-### A3. Tempel 18 berkas backend
+### A3. Tempel 19 berkas backend
 Urutan yang disarankan (urutan sebenarnya bebas, karena semua berkas dibaca bersamaan):
 
 | No | Berkas | Isi |
@@ -71,6 +71,7 @@ Urutan yang disarankan (urutan sebenarnya bebas, karena semua berkas dibaca bers
 | 16 | `14_Setup.gs` | Setup awal, pemicu, backup |
 | 17 | `16_Operasional.gs` | Kunjungan, klaim biaya, izin per jam, penggajian |
 | 18 | `17_NotifikasiHP.gs` | Notifikasi langsung ke HP |
+| 19 | `18_Dokumen.gs` | Dokumen karyawan dan kontak darurat |
 
 Cara menempel:
 - **`appsscript.json`** sudah ada. Klik berkas itu, tekan **Ctrl+A**, lalu tempel isi berkas `appsscript.json` dari paket dan tekan **Ctrl+S**.
@@ -330,7 +331,7 @@ Catatan:
 | Mencoba data contoh | Jalankan `isiDataContoh`, lalu hapus dengan `hapusDataContoh` sebelum dipakai sungguhan. Lihat bagian F |
 | Naik dari versi 1.0.x ke 1.1.0 | Lihat bagian **G2** di bawah tabel ini |
 | Naik dari versi 1.1.0 ke 1.2.0 | Lihat bagian **G3** |
-| Naik dari versi 1.2.0 ke 1.11.0 | Lihat bagian **G4**, atau pasang otomatis lewat **G14** |
+| Naik dari versi 1.2.0 ke 1.12.0 | Lihat bagian **G4**, atau pasang otomatis lewat **G14** |
 | Memasang server dari GitHub tanpa menempel berkas | Lihat bagian **G14** |
 | Menghitung dan menerbitkan gaji | Lihat bagian **G5** |
 | Absen saat HP tidak ada sinyal | Lihat bagian **G7** |
@@ -339,6 +340,7 @@ Catatan:
 | Mengirim pengumuman dan melihat siapa yang sudah membaca | Lihat bagian **G11** |
 | Karyawan bertukar shift dengan rekan | Lihat bagian **G12** |
 | Melihat siapa saja yang cuti sebelum menyetujui | Lihat bagian **G13** |
+| Mengumpulkan KTP, ijazah, kontrak, dan kontak darurat karyawan | Lihat bagian **G15** |
 
 ### G2. Naik dari versi 1.0.x ke 1.1.0
 
@@ -366,21 +368,23 @@ Tidak ada tab atau kolom baru, dan data lama tidak berubah. Yang berubah adalah 
 - Karyawan tanpa jadwal (fleksibel) tidak pernah dihitung alpa atau terlambat.
 - Saat server ramai, absen yang dikirim ulang otomatis langsung tercatat tanpa pindai wajah ulang.
 
-### G4. Naik dari versi 1.2.0 ke 1.11.0
+### G4. Naik dari versi 1.2.0 ke 1.12.0
 
-Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, tanggal terakhir bekerja, upah minimum per cabang, uang kompensasi kontrak, absen tanpa sinyal, lupa sandi mandiri, pengingat absen masuk dan pulang menurut shift tiap orang, pengingat untuk atasan yang belum memutuskan pengajuan, notifikasi langsung ke HP, pengumuman yang tersimpan di aplikasi, tukar shift antar karyawan, dan kalender cuti tim untuk atasan dan HRD.
+Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, tanggal terakhir bekerja, upah minimum per cabang, uang kompensasi kontrak, absen tanpa sinyal, lupa sandi mandiri, pengingat absen masuk dan pulang menurut shift tiap orang, pengingat untuk atasan yang belum memutuskan pengajuan, notifikasi langsung ke HP, pengumuman yang tersimpan di aplikasi, tukar shift antar karyawan, kalender cuti tim untuk atasan dan HRD, serta dokumen karyawan dan kontak darurat.
 
 1. Di aplikasi, buka **Pengaturan** → **Sistem & backup** → **Backup sekarang**.
-2. Di Apps Script, klik **+** → **Skrip**, beri nama `17_NotifikasiHP`, lalu tempel isinya. Ulangi untuk `16_Operasional`. Bila berkasnya sudah ada, ganti isinya.
+2. Di Apps Script, klik **+** → **Skrip**, beri nama `18_Dokumen`, lalu tempel isinya. Ulangi untuk `17_NotifikasiHP` dan `16_Operasional`. Bila berkasnya sudah ada, ganti isinya.
 3. Ganti isi **13 berkas** berikut dengan urutan ini, lalu simpan satu per satu: `01_Inti`, `03_Akses`, `04_Kode`, `05_Auth`, `06_Absensi`, `08_Pengajuan`, `09_Admin`, `10_Laporan`, `11_ScanQR`, `12_Notifikasi`, `13_Migrasi`, `14_Setup`, dan **terakhir** `00_Config`. Kerjakan sekaligus sampai selesai, jangan ditinggal di tengah.
 4. Pilih fungsi **cekNotifikasiHP**, klik **▷ Jalankan**, lalu lihat hasilnya di Log eksekusi (penjelasannya di **G9**).
 5. **Deploy** → **Kelola deployment** → ikon pensil → **Versi: Versi baru** → **Deploy**.
-6. Buka aplikasi dan muat ulang. Enam tab baru (`Kunjungan`, `Klaim`, `Komponen_Gaji`, `Slip_Gaji`, `LanggananHP`, `Baca_Pengumuman`) dibuat otomatis, dan kolom baru ditambahkan di ujung tab `Karyawan`, `Cabang`, `Pengajuan`, `BlastWA`, dan `AntrianNotif`. Data lama tidak berubah.
+6. Buka aplikasi dan muat ulang. Delapan tab baru (`Kunjungan`, `Klaim`, `Komponen_Gaji`, `Slip_Gaji`, `LanggananHP`, `Baca_Pengumuman`, `Dokumen_Karyawan`, `Kontak_Darurat`) dibuat otomatis, dan kolom baru ditambahkan di ujung tab `Karyawan`, `Cabang`, `Pengajuan`, `BlastWA`, dan `AntrianNotif`. Data lama tidak berubah.
 
 Naik dari 1.3.0 sampai 1.8.1 memakai langkah yang sama. Dari versi yang lebih baru, cukup ganti isi berkas berikut dengan urutan ini, lalu lanjut ke langkah 5:
 
-- **Dari 1.10.0** (3 berkas): `08_Pengajuan`, `04_Kode`, dan terakhir `00_Config`.
-- **Dari 1.9.0** (9 berkas): `08_Pengajuan`, `06_Absensi`, `05_Auth`, `09_Admin`, `12_Notifikasi`, `14_Setup`, `17_NotifikasiHP`, `04_Kode`, dan terakhir `00_Config`.
+- **Dari 1.11.0** (10 berkas): `18_Dokumen` (berkas baru), `05_Auth`, `06_Absensi`, `09_Admin`, `12_Notifikasi`, `13_Migrasi`, `14_Setup`, `17_NotifikasiHP`, `04_Kode`, dan terakhir `00_Config`.
+- **Dari 1.9.0 atau 1.10.0** (11 berkas): sama seperti di atas, ditambah `08_Pengajuan` sebelum `04_Kode`.
+
+**Yang berubah sendiri di 1.12.0:** semua karyawan melihat menu **Dokumen**, dan di Beranda diajak melengkapi KTP, Kartu Keluarga, dan kontak darurat. HRD, Owner, dan Super Admin melihat menu **Dokumen Karyawan** (lihat **G15**). Bila belum ingin dipakai, pilih **Tidak** di **Pengaturan** → **Dokumen & kontak darurat** → **Pakai menu Dokumen**.
 
 **Yang berubah sendiri di 1.11.0:** Super Admin, Owner, HRD, dan Manager melihat menu **Kalender Cuti** (lihat **G13**). Karyawan tidak melihat perubahan apa pun, dan tidak ada aturan cuti yang berubah.
 
@@ -394,7 +398,7 @@ Fitur yang tidak dipakai bisa dimatikan di **Pengaturan**, bagian **Kunjungan & 
 
 Karyawan yang sering bekerja di luar kantor: buka **Karyawan** → ubah datanya → centang **Karyawan lapangan**. Absennya tetap memakai wajah dan GPS, tetapi tidak ditolak karena jauh dari kantor.
 
-Bila data contoh Anda dibuat sebelum versi ini, jalankan `isiContohOperasional` sekali dari editor untuk menambah contoh kunjungan, klaim, dan gaji.
+Bila data contoh Anda dibuat sebelum versi ini, jalankan `isiContohOperasional` sekali dari editor untuk menambah contoh kunjungan, klaim, dan gaji. Untuk contoh dokumen dan kontak darurat, jalankan `isiContohDokumen`.
 
 ### G5. Menghitung dan menerbitkan gaji
 
@@ -667,6 +671,43 @@ Setelah disiapkan, **pasang** juga berjalan sendiri setiap kali kode server di c
 
 **Mencabut izinnya:** buka [myaccount.google.com/connections](https://myaccount.google.com/connections) → **clasp** → hapus aksesnya, lalu hapus kedua rahasia di GitHub. Izin juga berhenti sendiri bila 6 bulan tidak dipakai. Untuk menyambung lagi, ulangi langkah 3 sampai 8.
 
+### G15. Dokumen karyawan dan kontak darurat
+
+Butuh server 1.12.0 dan aplikasi 1.16.0. Langsung aktif setelah naik versi.
+
+**Mengatur lebih dulu (Super Admin):** buka **Pengaturan** → **Dokumen & kontak darurat**. Centang dokumen yang wajib dimiliki setiap karyawan. Bawaannya KTP, Kartu Keluarga, dan kontak darurat. Minta hanya yang benar-benar dipakai perusahaan, karena dokumen yang tersimpan juga harus dijaga.
+
+**Karyawan:**
+
+1. Buka **Profil** → **Dokumen & kontak darurat**. Di laptop, ada menu **Dokumen**.
+2. Ketuk baris di **Perlu dilengkapi**, lalu foto dokumennya atau pilih PDF (paling besar 3 MB). Foto dikecilkan otomatis.
+3. Isi **Kontak darurat**, paling banyak tiga orang. Yang ini tidak perlu diperiksa HRD.
+
+Status dokumen: **Menunggu HRD**, **Diterima**, atau **Unggah ulang** beserta alasannya. Dokumen lama tetap dipakai sampai penggantinya diterima.
+
+**HRD, di menu Dokumen Karyawan:**
+
+| Tab | Gunanya |
+|---|---|
+| **Perlu diperiksa** | Membuka dokumen satu per satu, lalu **Terima** atau **Minta ulang**. Setelah diputuskan, dokumen berikutnya terbuka sendiri |
+| **Kelengkapan** | Melihat siapa yang kurang dan apa yang kurang, mengirim pengingat ke semuanya sekaligus, dan mengunduh daftarnya |
+| **Segera habis** | SIM, sertifikat, dan surat lain yang habis dalam 60 hari atau sudah lewat |
+| **Sudah keluar** | Karyawan nonaktif yang dokumennya masih tersimpan, dengan tombol untuk menghapus semuanya |
+
+HRD juga bisa mengunggah atas nama karyawan: buka namanya di tab **Kelengkapan** → **Unggah**. Perjanjian kerja dan surat dari perusahaan hanya bisa diunggah HRD, dan karyawannya bisa membacanya.
+
+**Saat keadaan darurat:** buka **Karyawan** → tab **Kontak darurat**, cari namanya, lalu tekan **Telepon**.
+
+**Pengingat otomatis:** karyawan dan HRD diberi tahu 30 dan 7 hari sebelum masa berlaku dokumen habis. Harinya bisa diubah di **Pengaturan**, dan isian kosong berarti tidak ada pengingat. Pesannya bisa diubah di **Pengaturan** → **Notifikasi**.
+
+**Siapa melihat apa:**
+
+- Karyawan hanya melihat miliknya sendiri.
+- HRD, Owner, dan Super Admin melihat dokumen semua karyawan. HRD yang dibatasi per cabang hanya melihat cabangnya.
+- Manager hanya melihat kontak darurat timnya, tidak melihat dokumennya. Ini bisa diubah di **Hak Akses**.
+
+**Batasnya:** paling banyak 40 dokumen per orang, dan isinya memakai ruang Google Drive pemilik aplikasi. Dokumen yang dihapus masuk Sampah Google Drive dan hilang permanen setelah 30 hari. Aplikasi tidak membaca isi dokumen dan tidak memeriksa keasliannya.
+
 ---
 
 ## H. Kuota Google Apps Script (penting)
@@ -703,6 +744,7 @@ Kuota bergantung pada jenis akun pemilik:
 
   Absensi berisiko berstatus **ditandai** dan masuk menu **Pusat Kecurigaan** untuk ditinjau HRD.
 - Data biometrik disimpan sebagai deskriptor terenkripsi (HMAC-SHA256 mode CTR + tanda MAC), bukan sebagai foto template. Apps Script tidak menyediakan AES, jadi dipakai konstruksi standar dari HMAC. Persetujuan karyawan dicatat, dan data biometrik bisa dihapus (sesuai UU PDP No. 27/2022). Foto bukti absensi dihapus otomatis setelah masa simpan.
+- Dokumen karyawan disimpan di folder `Dokumen_Karyawan` di Google Drive pemilik aplikasi, tanpa tautan berbagi. Aplikasi memeriksa hak akses setiap kali berkas dibuka, tidak menyimpannya di HP, dan mencatat di Audit Log bila dibuka oleh orang lain. Nomor KTP dan NPWP tidak ditulis di spreadsheet.
 - Isi notifikasi HP dienkripsi di server Anda dan hanya bisa dibuka oleh HP tujuannya. Google, Apple, atau Mozilla yang meneruskannya tidak bisa membacanya. Kunci pengirimnya disimpan di Script Properties.
 - Audit log mencatat setiap perubahan data penting, dengan rahasia disamarkan.
 
@@ -711,6 +753,7 @@ Kuota bergantung pada jenis akun pemilik:
 - **Liveness berbasis tantangan** menolak foto diam (sudah diuji: foto statis tertahan di tahap tantangan). Namun video rekaman, atau orang lain yang hadir bersama pemilik akun, masih bisa lolos. Peninjauan HRD atas absensi yang ditandai tetap diperlukan.
 - Kecocokan wajah bisa keliru, terutama pada cahaya buruk atau kembar. Ambangnya bisa diatur di **Pengaturan**.
 - Pemilik akun Google dan siapa pun yang memiliki akses edit ke proyek Apps Script dapat membaca Script Properties. Batasi akses edit proyek dan spreadsheet hanya untuk orang yang berwenang.
+- Orang yang diberi akses ke folder Google Drive atau akun Google pemilik aplikasi bisa membuka dokumen karyawan langsung dari Drive, dan itu tidak tercatat di Audit Log. Jangan membagikan folder itu.
 - Bila pemasangan otomatis (**G14**) dipakai, siapa pun yang boleh mengubah repositori GitHub juga bisa mengubah server. Nyalakan verifikasi dua langkah di GitHub, dan jangan menambah kolaborator yang tidak perlu.
 
 ---

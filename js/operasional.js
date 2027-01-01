@@ -298,7 +298,6 @@ function rentangKunjungan(q) {
   return { dari: tambahHari(t, -6), sampai: t };
 }
 /* bahan berkas unduhan yang sama untuk ketiga halaman tim */
-function bahanUnduh(o) { return Object.assign({ perusahaan: (Sesi.boot && Sesi.boot.setting.NAMA_PERUSAHAAN) || '', oleh: Sesi.me.nama, dibuat: waktuIndo(tglLokal(Jam.sekarang(), Jam.zona) + ' ' + jamLokal(Jam.sekarang(), Jam.zona)) }, o); }
 Router.daftar('kunjungan-tim', {
   judul: 'Kunjungan tim', kerangka: 'tabel', polling: true,
   muat: function (q) { return [['kunjungan.list', rentangKunjungan(q)]]; },
