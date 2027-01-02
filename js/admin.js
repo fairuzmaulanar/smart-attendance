@@ -40,6 +40,7 @@ var Ekspor = {
       var ws = XLSX.utils.aoa_to_sheet(data); ws['!cols'] = lap.kolom.map(function (k) { return { wch: Math.max(10, Math.min(40, k[1].length + 4)) }; });
       ws['!merges'] = [0, 1, 2, 3].map(function (r) { return { s: { r: r, c: 0 }, e: { r: r, c: Math.max(0, lap.kolom.length - 1) } }; });
       var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, ws, 'Data');
+      (lap.lembar || []).forEach(function (l) { XLSX.utils.book_append_sheet(wb, l[1](), l[0]); });
       if (lap.ringkas) XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([['Ringkasan', '']].concat(Object.keys(lap.ringkas).map(function (k) { return [k, lap.ringkas[k]]; })).concat(lap.catatan ? [[], [lap.catatan]] : [])), 'Ringkasan');
       XLSX.writeFile(wb, Ekspor.nama(lap, 'xlsx'));
     });

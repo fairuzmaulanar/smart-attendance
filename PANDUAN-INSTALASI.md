@@ -866,7 +866,10 @@ Butuh server 1.16.0 dan aplikasi 1.20.0. Menu **Lapor Pajak & BPJS** mengumpulka
 | **BPJS Kes** | Nomor kartu, upah, dan iuran, serta karyawan yang masuk dan keluar | e-Dabu | Tanggal 10 |
 
 1. Pilih bulannya, lalu baca peringatan di atas. Slip yang belum terbit belum ikut dihitung.
-2. Tekan **Unduh Excel**, lalu masukkan ke situsnya. Urutan kolomnya tidak sama dengan templat SIPP dan e-Dabu, jadi salin per kolom.
+2. Tekan **Unduh Excel**, lalu masukkan ke situsnya.
+   - **BPMP:** lembar **Converter BPMP** sudah berurutan seperti lembar DATA di converter *BPMP Excel to XML* dari situs DJP. Cocokkan judul kolomnya, salin kolom A sampai M sekaligus, lalu ekspor XML dari converter dan impor ke Coretax. Karyawan asing: ganti *Resident* menjadi *Foreign* dan isi nomor paspornya.
+   - **BPA1 dan BP21:** belum ada lembar khususnya. Isi dari lembar Data, dan untuk BPA1 dari unduhan tab **Setahun**.
+   - **BPJS:** urutan kolomnya tidak sama dengan templat SIPP dan e-Dabu, jadi salin per kolom.
 3. Setelah selesai, tekan **Tandai sudah dilaporkan** atau **Tandai sudah disetor**. Bila slipnya berubah sesudah itu, tandanya berganti menjadi **Perlu pembetulan** dengan angka lama dan barunya.
 
 **Setahun:** tab **Setahun** menghitung isi bukti potong tahunan (BPA1) untuk tiap orang: penghasilan, biaya jabatan, iuran JHT dan JP, PTKP, penghasilan kena pajak, dan pajaknya. Yang berhenti di tengah tahun siap sejak slip terakhirnya terbit. Karyawan melihat angka miliknya sendiri di menu **Slip Gaji** → **Pajak setahun**, dan bisa mengunduh ringkasannya sebagai PDF.
