@@ -782,7 +782,7 @@ Yang juga bisa dilakukan HRD pada pinjaman yang berjalan:
 
 - **Ubah satu bulan**: melewati satu bulan, atau memotong lebih besar atau lebih kecil di bulan itu. Alasannya dibaca karyawan, dan bulan lunasnya dihitung ulang.
 - **Catat pembayaran**: untuk uang yang dibayar langsung, termasuk pelunasan. Catatan yang keliru bisa dibatalkan dengan alasan.
-- **Catat pinjaman lama**: untuk pinjaman yang sudah berjalan sebelum memakai aplikasi. Bila cicilannya selama ini ditulis sebagai potongan rutin di data gaji, hapus dari sana supaya tidak dipotong dua kali. Aplikasi menandai slip yang mungkin memotong dobel.
+- **Catat pinjaman lama** (di HP tertulis **Catat**): untuk pinjaman yang sudah berjalan sebelum memakai aplikasi. Bila cicilannya selama ini ditulis sebagai potongan rutin di data gaji, hapus dari sana supaya tidak dipotong dua kali. Aplikasi menandai slip yang mungkin memotong dobel.
 - **Unduh surat persetujuan**: PDF satu halaman untuk ditandatangani karyawan dan perusahaan.
 
 **Supaya potongan tidak berlebihan:** bila cicilan membuat jumlah semua potongan di satu slip melewati separuh upah, cicilannya dikurangi sendiri, slipnya ditandai, dan kekurangannya ditagih di bulan berikutnya.
