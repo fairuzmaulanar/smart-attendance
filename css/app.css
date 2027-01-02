@@ -766,6 +766,13 @@ label.btn:focus-within { outline: 2px solid var(--fokus); outline-offset: 2px; }
 @media (max-width: 350px) { .kt-jml .kt-n { min-width: 15px; padding: 0 2px; font-size: 11px; } .kt-bulan { gap: 6px; } }
 
 /* ---------- Dokumen karyawan & kontak darurat (1.16.0) ---------- */
+/* lapor pajak dan BPJS */
+.lp-kabar { margin-bottom: 12px; } .lp-kabar p + p { margin-top: 8px; }
+.lp-kartu .mentah-lipat { margin: -6px 0 -10px; } .lp-cara { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 8px; max-width: 72ch; } .lp-cara li::marker { color: var(--teks-2); font-weight: 700; }
+.lp-kepala { align-items: flex-start; gap: 12px; } .lp-chip { padding: 0 var(--isi) 12px; } .lp-saya { margin-top: 16px; } .lp-kaki { margin: 0; padding: 10px var(--isi) 14px; }
+.lp-jumlah :is(th, td) { font-weight: 700; } .lp-tahun .lp-jumlah :is(th, td) { background: var(--surface-2); } .lp-tahun :is(th, td):first-child { padding-left: 10px; } .lp-tahun td { padding-right: 10px; }
+.lp-atas { align-items: flex-start; margin-bottom: 6px; } .lp-atas .btn { flex: none; } .lp-langkah li { align-items: flex-start; } .lp-langkah .btn { margin-top: 8px; } .tab-angka .lencana .ik { display: block; }
+.lp-contoh dd { flex: 1 1 auto; max-width: 68%; display: grid; gap: 2px; } .lp-contoh dd small { font-weight: 400; color: var(--teks-2); }
 .tautan-dok { margin-bottom: 16px; } .tautan-dok .isi b { font-size: 15px; } .dok-privasi { display: flex; gap: 8px; margin: 16px 4px 0; max-width: 68ch; } .dok-privasi .ik { flex: none; margin-top: 1px; }
 .dok-isi { margin-bottom: 16px; } .dok-bingkai { overflow: auto; max-height: 62vh; border: 1px solid var(--garis); border-radius: 12px; background: var(--surface-2); overscroll-behavior: contain; } .dok-bingkai img { display: block; width: 100%; height: auto; } .dok-bingkai:not(.besar) img { max-height: 62vh; object-fit: contain; } .dok-bingkai.besar img { width: 240%; max-width: none; }
 .dok-alat { margin-top: 10px; } .dok-pdf { display: flex; gap: 14px; padding: 16px; border: 1px solid var(--garis); border-radius: 12px; background: var(--surface-2); } .dok-pdf > .ik { width: 32px; height: 32px; flex: none; color: var(--tautan); } .dok-pdf .grup-btn { margin-top: 10px; }

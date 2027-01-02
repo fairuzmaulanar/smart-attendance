@@ -208,6 +208,7 @@ function detailKlaim(x) {
 Router.daftar('slip', {
   judul: 'Slip gaji', kerangka: 'kartu', tanpaPrefetch: true,
   muat: function () { return [['slip.saya', {}]]; },
+  susulan: function () { return serverSebelum('1.16.0') ? [] : [['lapor.saya', {}]]; },
   render: function (ctx) {
     var st = ctx.st;                                                        // nominal disembunyikan dulu: HP sering dibuka di tempat ramai
     return ctx.data().then(function (h) {
@@ -216,8 +217,11 @@ Router.daftar('slip', {
       ctx.el.innerHTML = '<div class="hal-sempit"><div class="kepala-hal sejajar"><div><h1>Slip gaji</h1><p>Hanya Anda dan bagian penggajian yang bisa melihatnya</p></div>' + (d.length ? '<button class="btn btn-garis" data-aksi="lihat" aria-pressed="' + !!st.lihat + '">' + ikon('eye') + (st.lihat ? 'Sembunyikan' : 'Tampilkan') + '</button>' : '') + '</div>' +
         '<div class="kartu"><div class="daftar">' + (d.length ? d.map(function (x) {
           return '<button type="button" class="baris-klik" data-aksi="detail" data-id="' + esc(x.id) + '"><span class="avatar w-hijau">' + ikon('wallet') + '</span><span class="isi"><b>' + esc(x.nama) + '</b><small>Terbit ' + tglIndo(x.terbit) + '</small></span><span class="ujung"><b class="num">' + (st.lihat ? rp(x.bersih) : '<span aria-hidden="true">Rp •••••</span><span class="sr">Nominal disembunyikan</span>') + '</b>' + (x.dilihat ? '' : '<span class="lencana l-info" data-baru>' + ikon('circle-dot') + 'Baru</span>') + '</span></button>';
-        }).join('') : kosong('wallet', 'Belum ada slip gaji', 'Slip akan muncul di sini setelah diterbitkan bagian penggajian.')) + '</div></div></div>';
-      ctx.aksi({ lihat: function () { st.lihat = !st.lihat; Router.tampilkan({ diam: true }); }, detail: function (b) {
+        }).join('') : kosong('wallet', 'Belum ada slip gaji', 'Slip akan muncul di sini setelah diterbitkan bagian penggajian.')) + '</div></div><div id="slip-lapor"></div></div>';
+      // pajak setahun dan data BPJS (js/lapor.js) menyusul: slipnya tetap tampil walau bagian ini gagal dimuat
+      var tombolLp = {}, tekan = function (b) { tombolLp[b.dataset.aksi](b); }, isiLp = function () { var e = $('#slip-lapor', ctx.el); if (e && window.HalLapor && st.lapor && st.pemilik === Sesi.uid) tombolLp = bagianSlipLp(e, st.lapor, st.lihat, Router.muatUlang.bind(Router)); };
+      isiLp(); ctx.nanti(function () { ctx.susulan().then(function (s) { if (s[0]) return muatSkrip('js/lapor.js').then(function () { if (ctx.basi()) return; st.lapor = s[0]; st.pemilik = Sesi.uid; isiLp(); }); }).catch(function () { }); });
+      ctx.aksi({ 'lp-tahun': tekan, 'lp-isi': tekan, lihat: function () { st.lihat = !st.lihat; Router.tampilkan({ diam: true }); }, detail: function (b) {
         var x = d.filter(function (y) { return y.id === b.dataset.id; })[0], s = null;
         var lc = Laci.buka({ judul: 'Slip gaji ' + x.nama, lebar: 'lebar', isi: kerangka('kartu'), kaki: '<button class="btn btn-garis" data-tutup>Tutup</button><button class="btn btn-primer" data-aksi="pdf" disabled>' + ikon('download') + 'Unduh PDF</button>', aksi: { pdf: function (t) { unduhSlip(t, s); } } });
         Q('slip.detail', { id: x.id }).then(function (r) { if (lc.ditutup) return; s = r; lc.isi.innerHTML = slipHtml(r); $('[data-aksi=pdf]', lc.el).disabled = false; if (!x.dilihat) { x.dilihat = r.dilihat || '1'; var l = $('[data-baru]', b); if (l) l.remove(); } },

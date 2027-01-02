@@ -48,7 +48,7 @@ Kunci rahasia (kunci sesi, kunci enkripsi biometrik, token Fonnte) hanya tersimp
 
 > Bila Apps Script Anda berbahasa Inggris: **Project Settings** → **Show "appsscript.json" manifest file in editor**. Berkas bawaannya bernama `Code.gs`.
 
-### A3. Tempel 22 berkas backend
+### A3. Tempel 23 berkas backend
 Urutan yang disarankan (urutan sebenarnya bebas, karena semua berkas dibaca bersamaan):
 
 | No | Berkas | Isi |
@@ -75,6 +75,7 @@ Urutan yang disarankan (urutan sebenarnya bebas, karena semua berkas dibaca bers
 | 20 | `19_Peringatan.gs` | Surat teguran dan surat peringatan |
 | 21 | `20_Pinjaman.gs` | Pinjaman karyawan dan cicilannya |
 | 22 | `21_Istirahat.gs` | Absen istirahat dan laporannya |
+| 23 | `22_Lapor.gs` | Bahan lapor pajak dan BPJS |
 
 Cara menempel:
 - **`appsscript.json`** sudah ada. Klik berkas itu, tekan **Ctrl+A**, lalu tempel isi berkas `appsscript.json` dari paket dan tekan **Ctrl+S**.
@@ -334,7 +335,7 @@ Catatan:
 | Mencoba data contoh | Jalankan `isiDataContoh`, lalu hapus dengan `hapusDataContoh` sebelum dipakai sungguhan. Lihat bagian F |
 | Naik dari versi 1.0.x ke 1.1.0 | Lihat bagian **G2** di bawah tabel ini |
 | Naik dari versi 1.1.0 ke 1.2.0 | Lihat bagian **G3** |
-| Naik dari versi 1.2.0 ke 1.15.0 | Lihat bagian **G4**, atau pasang otomatis lewat **G14** |
+| Naik dari versi 1.2.0 ke 1.16.0 | Lihat bagian **G4**, atau pasang otomatis lewat **G14** |
 | Memasang server dari GitHub tanpa menempel berkas | Lihat bagian **G14** |
 | Menghitung dan menerbitkan gaji | Lihat bagian **G5** |
 | Absen saat HP tidak ada sinyal | Lihat bagian **G7** |
@@ -347,6 +348,7 @@ Catatan:
 | Memberi surat teguran atau surat peringatan | Lihat bagian **G16** |
 | Memberi pinjaman yang dicicil lewat potongan gaji | Lihat bagian **G17** |
 | Mencatat jam istirahat dan melihat siapa yang lewat batas | Lihat bagian **G18** |
+| Menyiapkan laporan PPh 21 dan BPJS tiap bulan | Lihat bagian **G19** |
 
 ### G2. Naik dari versi 1.0.x ke 1.1.0
 
@@ -374,22 +376,25 @@ Tidak ada tab atau kolom baru, dan data lama tidak berubah. Yang berubah adalah 
 - Karyawan tanpa jadwal (fleksibel) tidak pernah dihitung alpa atau terlambat.
 - Saat server ramai, absen yang dikirim ulang otomatis langsung tercatat tanpa pindai wajah ulang.
 
-### G4. Naik dari versi 1.2.0 ke 1.15.0
+### G4. Naik dari versi 1.2.0 ke 1.16.0
 
-Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, tanggal terakhir bekerja, upah minimum per cabang, uang kompensasi kontrak, absen tanpa sinyal, lupa sandi mandiri, pengingat absen masuk dan pulang menurut shift tiap orang, pengingat untuk atasan yang belum memutuskan pengajuan, notifikasi langsung ke HP, pengumuman yang tersimpan di aplikasi, tukar shift antar karyawan, kalender cuti tim untuk atasan dan HRD, dokumen karyawan dan kontak darurat, surat peringatan, pinjaman karyawan dengan cicilan otomatis, serta absen istirahat.
+Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, tanggal terakhir bekerja, upah minimum per cabang, uang kompensasi kontrak, absen tanpa sinyal, lupa sandi mandiri, pengingat absen masuk dan pulang menurut shift tiap orang, pengingat untuk atasan yang belum memutuskan pengajuan, notifikasi langsung ke HP, pengumuman yang tersimpan di aplikasi, tukar shift antar karyawan, kalender cuti tim untuk atasan dan HRD, dokumen karyawan dan kontak darurat, surat peringatan, pinjaman karyawan dengan cicilan otomatis, absen istirahat, serta bahan lapor PPh 21 dan BPJS.
 
 1. Di aplikasi, buka **Pengaturan** → **Sistem & backup** → **Backup sekarang**.
-2. Di Apps Script, klik **+** → **Skrip**, beri nama `21_Istirahat`, lalu tempel isinya. Ulangi untuk `20_Pinjaman`, `19_Peringatan`, `18_Dokumen`, `17_NotifikasiHP`, dan `16_Operasional`. Bila berkasnya sudah ada, ganti isinya.
+2. Di Apps Script, klik **+** → **Skrip**, beri nama `22_Lapor`, lalu tempel isinya. Ulangi untuk `21_Istirahat`, `20_Pinjaman`, `19_Peringatan`, `18_Dokumen`, `17_NotifikasiHP`, dan `16_Operasional`. Bila berkasnya sudah ada, ganti isinya.
 3. Ganti isi **13 berkas** berikut dengan urutan ini, lalu simpan satu per satu: `01_Inti`, `03_Akses`, `04_Kode`, `05_Auth`, `06_Absensi`, `08_Pengajuan`, `09_Admin`, `10_Laporan`, `11_ScanQR`, `12_Notifikasi`, `13_Migrasi`, `14_Setup`, dan **terakhir** `00_Config`. Kerjakan sekaligus sampai selesai, jangan ditinggal di tengah.
 4. Pilih fungsi **cekNotifikasiHP**, klik **▷ Jalankan**, lalu lihat hasilnya di Log eksekusi (penjelasannya di **G9**).
 5. **Deploy** → **Kelola deployment** → ikon pensil → **Versi: Versi baru** → **Deploy**.
-6. Buka aplikasi dan muat ulang. Dua belas tab baru (`Kunjungan`, `Klaim`, `Komponen_Gaji`, `Slip_Gaji`, `LanggananHP`, `Baca_Pengumuman`, `Dokumen_Karyawan`, `Kontak_Darurat`, `Surat_Peringatan`, `Pinjaman`, `Bayar_Pinjaman`, dan `Istirahat_` diikuti tahun dan bulan) dibuat otomatis, dan kolom baru ditambahkan di ujung tab `Karyawan`, `Cabang`, `Jadwal`, `Versi_Shift`, `Pengajuan`, `BlastWA`, dan `AntrianNotif`. Data lama tidak berubah.
+6. Buka aplikasi dan muat ulang. Empat belas tab baru (`Kunjungan`, `Klaim`, `Komponen_Gaji`, `Slip_Gaji`, `LanggananHP`, `Baca_Pengumuman`, `Dokumen_Karyawan`, `Kontak_Darurat`, `Surat_Peringatan`, `Pinjaman`, `Bayar_Pinjaman`, `Data_Lapor`, `Lapor_Bulanan`, dan `Istirahat_` diikuti tahun dan bulan) dibuat otomatis, dan kolom baru ditambahkan di ujung tab `Karyawan`, `Cabang`, `Jadwal`, `Versi_Shift`, `Pengajuan`, `BlastWA`, dan `AntrianNotif`. Data lama tidak berubah.
 
 Naik dari 1.3.0 sampai 1.8.1 memakai langkah yang sama. Dari versi yang lebih baru, cukup ganti isi berkas berikut dengan urutan ini, lalu lanjut ke langkah 5:
 
-- **Dari 1.14.0** (9 berkas): `21_Istirahat` (berkas baru), `06_Absensi`, `09_Admin`, `10_Laporan`, `13_Migrasi`, `14_Setup`, `17_NotifikasiHP`, `04_Kode`, dan terakhir `00_Config`.
-- **Dari 1.13.0** (14 berkas): sama seperti di atas, ditambah `20_Pinjaman` (berkas baru), `05_Auth`, `08_Pengajuan`, `12_Notifikasi`, dan `16_Operasional` sebelum `04_Kode`.
-- **Dari 1.9.0 sampai 1.12.0** (16 berkas): sama seperti dari 1.13.0, ditambah `18_Dokumen` dan `19_Peringatan` sebelum `04_Kode`. Yang belum ada dibuat sebagai berkas baru.
+- **Dari 1.15.0** (6 berkas): `22_Lapor` (berkas baru), `09_Admin`, `14_Setup`, `17_NotifikasiHP`, `04_Kode`, dan terakhir `00_Config`.
+- **Dari 1.14.0** (10 berkas): `22_Lapor` dan `21_Istirahat` (berkas baru), `06_Absensi`, `09_Admin`, `10_Laporan`, `13_Migrasi`, `14_Setup`, `17_NotifikasiHP`, `04_Kode`, dan terakhir `00_Config`.
+- **Dari 1.13.0** (15 berkas): sama seperti di atas, ditambah `20_Pinjaman` (berkas baru), `05_Auth`, `08_Pengajuan`, `12_Notifikasi`, dan `16_Operasional` sebelum `04_Kode`.
+- **Dari 1.9.0 sampai 1.12.0** (17 berkas): sama seperti dari 1.13.0, ditambah `18_Dokumen` dan `19_Peringatan` sebelum `04_Kode`. Yang belum ada dibuat sebagai berkas baru.
+
+**Yang berubah sendiri di 1.16.0:** HRD, Owner, dan Super Admin melihat menu **Lapor Pajak & BPJS** (lihat **G19**), dan HRD diingatkan 3 hari sebelum tenggat setor atau lapor. Di menu **Slip Gaji**, karyawan melihat pajak yang dipotong setahun dan diminta mengisi NIK KTP serta nomor BPJS. Hitungan gaji, pajak, dan iuran tidak berubah. Menu ini ikut hilang bila Penggajian dimatikan.
 
 **Yang berubah sendiri di 1.15.0:** setelah absen masuk, karyawan melihat tombol **Istirahat** di samping **Absen pulang**. Jatahnya 60 menit sehari dengan toleransi 5 menit. HRD dan atasan melihat kolom **Istirahat** di **Monitoring Absensi** (lihat **G18**). Karyawan yang tidak menekannya tetap bisa absen pulang seperti biasa, dan gaji tidak berubah. Bila belum ingin dipakai, pilih **Tidak** di **Pengaturan** → **Absen istirahat** → **Karyawan mencatat istirahat**.
 
@@ -411,7 +416,7 @@ Fitur yang tidak dipakai bisa dimatikan di **Pengaturan**, bagian **Kunjungan & 
 
 Karyawan yang sering bekerja di luar kantor: buka **Karyawan** → ubah datanya → centang **Karyawan lapangan**. Absennya tetap memakai wajah dan GPS, tetapi tidak ditolak karena jauh dari kantor.
 
-Bila data contoh Anda dibuat sebelum versi ini, jalankan `isiContohOperasional` sekali dari editor untuk menambah contoh kunjungan, klaim, dan gaji. Untuk contoh dokumen dan kontak darurat, jalankan `isiContohDokumen`. Untuk contoh pinjaman, jalankan `isiContohPinjaman`. Untuk contoh istirahat, jalankan `isiContohIstirahat`.
+Bila data contoh Anda dibuat sebelum versi ini, jalankan `isiContohOperasional` sekali dari editor untuk menambah contoh kunjungan, klaim, dan gaji. Untuk contoh dokumen dan kontak darurat, jalankan `isiContohDokumen`. Untuk contoh pinjaman, jalankan `isiContohPinjaman`. Untuk contoh istirahat, jalankan `isiContohIstirahat`. Untuk contoh data pajak dan BPJS, jalankan `isiContohLapor`.
 
 ### G5. Menghitung dan menerbitkan gaji
 
@@ -839,6 +844,40 @@ Saat tidak ada sinyal, tombolnya tetap bisa ditekan. Jamnya jam saat ditekan, da
 - Tablet di **Pos Scan QR** belum bisa mencatat istirahat. Karyawan yang hanya absen di sana bisa memakai tombol di HP-nya, atau HRD menambahkannya.
 
 ---
+
+### G19. Lapor pajak dan BPJS
+
+Butuh server 1.16.0 dan aplikasi 1.20.0. Menu **Lapor Pajak & BPJS** mengumpulkan angka dari slip gaji yang sudah terbit, supaya HRD tidak menyalinnya satu per satu. Laporannya sendiri tetap dibuat di Coretax DJP, SIPP Online, dan e-Dabu. Aplikasi ini tidak tersambung ke ketiganya.
+
+**Mengatur lebih dulu (Super Admin):** buka **Pengaturan** → **Nomor perusahaan untuk lapor**. Isi NPWP (16 angka), NITKU, nomor pendaftaran BPJS Ketenagakerjaan (NPP), dan kode badan usaha BPJS Kesehatan. Semuanya opsional. Yang terisi ikut tertulis di berkas Excel. NITKU kantor pusat yang dikosongkan diisi NPWP ditambah `000000`.
+
+**Melengkapi data karyawan (sekali saja):** tab **Data** menampilkan siapa yang belum punya NIK KTP, tanggal lahir, atau nomor BPJS. Ada tiga cara:
+
+1. **Ingatkan**: karyawan mengisi sendiri di menu **Slip Gaji** → **Data pajak dan BPJS**.
+2. **Impor**: unduh templatnya, isi di Excel, lalu unggah lagi. Pakai templat dari aplikasi, karena Excel membulatkan nomor 16 angka di berkas biasa. Nomor yang sudah dibulatkan ditolak dengan alasannya.
+3. Tekan nama orangnya, lalu isi langsung.
+
+**Setiap bulan, sesudah slip gaji terbit:**
+
+| Tab | Isinya | Dipakai di | Tenggat |
+|---|---|---|---|
+| **PPh 21** | Satu baris untuk satu bukti potong: BPMP (bulan biasa), BPA1 (Desember atau bulan terakhir bekerja), BP21 (pekerja harian) | Coretax DJP, menu e-Bupot | Setor tanggal 15, lapor tanggal 20 bulan berikutnya |
+| **BPJS TK** | Nomor peserta, upah, dan iuran JHT, JP, JKK, JKM, serta karyawan yang masuk dan keluar | SIPP Online | Tanggal 15 bulan berikutnya |
+| **BPJS Kes** | Nomor kartu, upah, dan iuran, serta karyawan yang masuk dan keluar | e-Dabu | Tanggal 10 |
+
+1. Pilih bulannya, lalu baca peringatan di atas. Slip yang belum terbit belum ikut dihitung.
+2. Tekan **Unduh Excel**, lalu masukkan ke situsnya. Urutan kolomnya tidak sama dengan templat SIPP dan e-Dabu, jadi salin per kolom.
+3. Setelah selesai, tekan **Tandai sudah dilaporkan** atau **Tandai sudah disetor**. Bila slipnya berubah sesudah itu, tandanya berganti menjadi **Perlu pembetulan** dengan angka lama dan barunya.
+
+**Setahun:** tab **Setahun** menghitung isi bukti potong tahunan (BPA1) untuk tiap orang: penghasilan, biaya jabatan, iuran JHT dan JP, PTKP, penghasilan kena pajak, dan pajaknya. Yang berhenti di tengah tahun siap sejak slip terakhirnya terbit. Karyawan melihat angka miliknya sendiri di menu **Slip Gaji** → **Pajak setahun**, dan bisa mengunduh ringkasannya sebagai PDF.
+
+**Yang perlu diketahui:**
+
+- PDF ringkasan itu **bukan bukti potong pajak**. Bukti potong yang sah dibuat perusahaan di Coretax. Setelah jadi, unggah berkasnya di **Dokumen Karyawan**, jenis **Bukti potong pajak**, supaya karyawan mengunduhnya sendiri.
+- HRD yang hanya memegang sebagian cabang bisa mengunduh data cabangnya, tetapi tidak bisa menandai laporan, karena laporannya dibuat untuk seluruh perusahaan.
+- Pajak yang dikembalikan di Desember tampil sebagai angka minus.
+- NIK KTP dan nomor BPJS tidak tampil untuk Manager. Setiap unduhan dicatat di Audit Log, tanpa nomornya.
+- Berkas Excel berisi data pribadi dan gaji. Simpan di tempat yang aman, dan hapus dari komputer bersama setelah dipakai.
 
 ## H. Kuota Google Apps Script (penting)
 

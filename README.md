@@ -37,6 +37,7 @@ js/operasional.js       kunjungan, klaim biaya, slip gaji, dan penggajian (dimua
 js/dokumen.js           dokumen karyawan dan kontak darurat (dimuat saat dibuka)
 js/peringatan.js        surat teguran dan surat peringatan, termasuk PDF-nya (dimuat saat dibuka)
 js/pinjaman.js          pinjaman karyawan dan surat persetujuan potongan gajinya (dimuat saat dibuka)
+js/lapor.js             bahan lapor PPh 21 dan BPJS, serta data pajak karyawan (dimuat saat dibuka)
 js/orang-contoh.js      ilustrasi orang tanpa wajah untuk karyawan contoh (dimuat hanya bila ada)
 js/ikon.js              sprite ikon Lucide (dibangun otomatis)
 demo/demo.js            mode demo: backend yang sama berjalan di peramban (boleh dihapus setelah TOMBOL_DEMO: false)
@@ -61,6 +62,7 @@ gambar/                 foto halaman login (sumber dan lisensi: gambar/LISENSI.m
 - Surat peringatan hanya bisa dibaca karyawannya, atasannya, dan peran yang diberi hak. Isinya tidak disimpan di HP, dan notifikasinya tidak menyebut kata peringatan.
 - Pinjaman hanya bisa dilihat karyawannya, HRD, Owner, dan Super Admin. Atasan langsung tidak bisa melihatnya. Datanya tidak disimpan di HP.
 - Ketukan istirahat yang belum terkirim disimpan di HP (`istirahat_<akun>`) sampai server menerimanya. Jamnya dihitung server dari selisih jam HP saat ditekan dan saat dikirim, lalu ditandai "Tanpa sinyal".
+- NIK KTP dan nomor BPJS hanya bisa dilihat karyawannya, HRD, Owner, dan Super Admin. Manager tidak bisa melihatnya. Datanya tidak disimpan di HP, di Audit Log hanya tertulis 4 angka terakhir, dan setiap unduhan dicatat.
 
 ## Lisensi pihak ketiga
 

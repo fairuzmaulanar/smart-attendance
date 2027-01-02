@@ -327,3 +327,15 @@ Semua halaman diperiksa di lebar 280–430 px (tegak), HP mendatar, dan tablet. 
 - **Lupa menekan selesai tidak dihitung sebagai istirahat lima jam.** Ditulis "Tidak diakhiri" dan menitnya dikosongkan. Angka yang mustahil membuat orang tidak percaya pada angka lain di sebelahnya.
 - **Di tabel tertulis "Lewat 10 mnt", di HP "Istirahat lewat 10 mnt".** Di HP tidak ada judul kolom, jadi lencananya harus bisa dibaca sendiri.
 - **Menitnya bertambah sendiri di Monitoring.** Halaman ini sering dibiarkan terbuka di layar HRD.
+
+## Tambahan 1.20.0: lapor pajak dan BPJS
+
+- **Satu tab untuk satu laporan, dengan keadaannya di judul tab.** HRD membuka halaman ini untuk satu pertanyaan: mana yang belum. Jawabannya terbaca sebelum tab mana pun dibuka.
+- **Angka besar, tenggat, lalu tombol.** Daftar orang di bawahnya hanya untuk mencocokkan. Yang bermasalah diurutkan paling atas, karena yang lengkap tidak perlu dilihat.
+- **Peringatan digabung dalam satu kotak per tingkat.** Lima kotak berurutan membuat angkanya terdorong ke luar layar HP, dan semuanya jadi tampak sama pentingnya.
+- **"Siap disalin", bukan "siap diunggah".** Berkasnya tidak mengaku sebagai format resmi SIPP atau e-Dabu. Langkah memakainya ada di bawah tombol, dengan nama menu di situsnya.
+- **Tanda "sudah dilaporkan" mengingat angkanya.** Kalau slip berubah sesudah itu, tandanya berubah menjadi "Perlu pembetulan" dan menyebut angka lama serta barunya. Tanda yang tetap hijau padahal angkanya sudah lain lebih berbahaya daripada tidak ada tanda.
+- **"Bukan bukti potong pajak" ditulis di dalam PDF-nya.** Berkas dikirim ulang lewat WhatsApp tanpa penjelasan dari halaman asalnya.
+- **Karyawan mengisi datanya di Slip Gaji, bukan di menu baru.** Di situlah karyawan melihat pajaknya dipotong, jadi alasan mengisinya sudah jelas.
+- **Nomornya disamarkan di HP karyawan.** Cukup empat angka terakhir untuk mengenali nomor sendiri.
+- **Nomor yang sudah dibulatkan Excel ditolak dengan menyebut sebabnya.** "NIK salah" membuat HRD mengetik ulang berkas yang sama. "Diubah Excel, pakai templat" menyelesaikannya.
