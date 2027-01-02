@@ -36,6 +36,7 @@ js/admin.js             dashboard & halaman admin (dimuat hanya untuk peran admi
 js/operasional.js       kunjungan, klaim biaya, slip gaji, dan penggajian (dimuat saat dibuka)
 js/dokumen.js           dokumen karyawan dan kontak darurat (dimuat saat dibuka)
 js/peringatan.js        surat teguran dan surat peringatan, termasuk PDF-nya (dimuat saat dibuka)
+js/pinjaman.js          pinjaman karyawan dan surat persetujuan potongan gajinya (dimuat saat dibuka)
 js/orang-contoh.js      ilustrasi orang tanpa wajah untuk karyawan contoh (dimuat hanya bila ada)
 js/ikon.js              sprite ikon Lucide (dibangun otomatis)
 demo/demo.js            mode demo: backend yang sama berjalan di peramban (boleh dihapus setelah TOMBOL_DEMO: false)
@@ -58,6 +59,7 @@ gambar/                 foto halaman login (sumber dan lisensi: gambar/LISENSI.m
 - Tidak ada rahasia di frontend. Token dan kunci enkripsi hanya ada di **Script Properties** backend.
 - Dokumen karyawan (KTP, ijazah, kontrak) tersimpan di Google Drive pemilik aplikasi tanpa tautan berbagi, tidak pernah disimpan di HP, dan setiap pembukaan oleh orang lain dicatat.
 - Surat peringatan hanya bisa dibaca karyawannya, atasannya, dan peran yang diberi hak. Isinya tidak disimpan di HP, dan notifikasinya tidak menyebut kata peringatan.
+- Pinjaman hanya bisa dilihat karyawannya, HRD, Owner, dan Super Admin. Atasan langsung tidak bisa melihatnya. Datanya tidak disimpan di HP.
 
 ## Lisensi pihak ketiga
 

@@ -239,8 +239,8 @@ window.DEMO = (function () {
  *  di tingkat atas berkas mana pun.
  * ============================================================
  */
-var APP_VERSION = '1.13.0';
-var SKEMA_VERSI = '10';                                            // naik bila ada tab/kolom baru → skema ditambah otomatis (lihat pastikanSkema_)
+var APP_VERSION = '1.14.0';
+var SKEMA_VERSI = '11';                                            // naik bila ada tab/kolom baru → skema ditambah otomatis (lihat pastikanSkema_)
 var APP_NAMA = 'Smart Attendance';
 var ZONA_DEFAULT = 'Asia/Jakarta';
 
@@ -306,7 +306,10 @@ var SKEMA = {
   Kontak_Darurat: ['id', 'id_karyawan', 'urutan', 'nama', 'hubungan', 'no_hp', 'catatan', 'created_at', 'updated_at', 'deleted_at'],
   // kepala = JSON nama, jabatan, dan penanda tangan saat surat terbit. salinan = id di Dokumen_Karyawan untuk pindaian yang sudah ditandatangani
   Surat_Peringatan: ['id', 'id_karyawan', 'tingkat', 'nomor', 'urut', 'status', 'pelanggaran', 'tanggal_kejadian', 'uraian', 'dasar', 'perbaikan', 'alasan_tingkat', 'tanggal_surat', 'berlaku_sampai', 'kepala', 'diusulkan_oleh', 'diterbitkan_oleh', 'terbit_pada',
-    'dibuka_pada', 'diterima_pada', 'tanggapan', 'tanggapan_pada', 'catatan', 'salinan', 'dicabut_oleh', 'dicabut_pada', 'alasan_cabut', 'created_at', 'updated_at', 'deleted_at']
+    'dibuka_pada', 'diterima_pada', 'tanggapan', 'tanggapan_pada', 'catatan', 'salinan', 'dicabut_oleh', 'dicabut_pada', 'alasan_cabut', 'created_at', 'updated_at', 'deleted_at'],
+  // mulai = periode gaji pertama yang dipotong. asal = JSON yang diajukan karyawan bila keputusannya berbeda. ubah = JSON {periode: {j: potongan bulan itu, a: alasan}}. Sisanya tidak disimpan, dihitung dari Bayar_Pinjaman
+  Pinjaman: ['id', 'id_karyawan', 'nominal', 'kali', 'cicilan', 'mulai', 'keperluan', 'status', 'tahap', 'id_penyetuju', 'tanggal_keputusan', 'catatan_penyetuju', 'asal', 'setuju_pada', 'setuju_isi', 'cair_pada', 'cair_tanggal', 'cara_cair', 'dibayar_awal', 'ubah', 'lunas_pada', 'dibuat_oleh', 'created_at', 'updated_at', 'deleted_at'],
+  Bayar_Pinjaman: ['id', 'id_pinjaman', 'id_karyawan', 'periode', 'tanggal', 'nominal', 'cara', 'id_slip', 'dicatat_oleh', 'catatan', 'created_at', 'updated_at', 'deleted_at']
 };
 var TAB_LOG = { Audit_Log: 1, Scan_Log: 1, AntrianNotif: 1 };   // hanya-tambah
 var TAB_PARTISI = { Absensi: 1 };                                 // dipartisi per bulan
@@ -375,6 +378,13 @@ var PENGATURAN_DEFAULT = {
   MODUL_DOKUMEN: ['ya', 'ya = menu Dokumen tampil: karyawan mengunggah dokumen dan mengisi kontak darurat, HRD memeriksa kelengkapannya'],
   DOKUMEN_WAJIB: ['ktp,kk,kontak', 'Yang wajib dilengkapi setiap karyawan. Yang belum lengkap tampil di Beranda karyawan dan di daftar HRD'],
   DOKUMEN_INGAT_HARI: ['30,7', 'Karyawan dan HRD diingatkan sekian hari sebelum masa berlaku dokumen habis, mis. SIM atau sertifikat (pisahkan dengan koma). Tanda hubung (-) = mati'],
+  MODUL_PINJAMAN: ['ya', 'ya = karyawan bisa mengajukan pinjaman dan cicilannya dipotong otomatis di slip gaji. tidak = menunya hilang dan cicilannya berhenti dipotong'],
+  PINJAMAN_AJUKAN: ['ya', 'ya = karyawan bisa mengajukan lewat aplikasi, tidak = hanya HRD yang mencatat pinjaman'],
+  PINJAMAN_MAKS_GAJI: ['1', 'Pinjaman paling banyak sekian kali gaji pokok dan tunjangan tetap, 0 = tanpa batas'],
+  PINJAMAN_MAKS_KALI: ['12', 'Cicilan paling lama sekian bulan saat karyawan mengajukan. HRD bisa memberi lebih lama'],
+  PINJAMAN_MASA_KERJA: ['6', 'Karyawan bisa mengajukan setelah bekerja sekian bulan, 0 = tanpa syarat'],
+  PINJAMAN_SATU: ['ya', 'ya = pinjaman baru hanya bisa diajukan setelah yang lama lunas'],
+  OWNER_AMBANG_PINJAMAN: ['5000000', 'Pinjaman di atas nominal ini (Rp) juga harus disetujui Owner. 0 = tidak pernah'],
   MODUL_PERINGATAN: ['ya', 'ya = HRD bisa membuat surat teguran dan surat peringatan, atasan bisa mengusulkan, dan karyawan membacanya di aplikasi'],
   SP_BERLAKU_BULAN: ['6', 'Lama berlaku surat peringatan (bulan). Menurut aturan ketenagakerjaan paling lama 6 bulan, kecuali peraturan perusahaan atau perjanjian kerja menentukan lain'],
   SP_NOMOR: ['{urut}/{tingkat}/HRD/{bulan}/{tahun}', 'Bentuk nomor surat otomatis. {urut} wajib ada dan mulai dari 001 setiap tahun, {tingkat} = SP1, {bulan} = angka romawi'],
@@ -402,7 +412,7 @@ var SETTING_ANGKA = { WAJAH_AMBANG: [0.3, 0.7], WAJAH_AMBANG_TANDAI: [0.2, 0.7],
   BUKA_SEBELUM_MENIT: [0, 600], SKOR_TANDAI: [10, 100], OWNER_AMBANG_CUTI_HARI: [0, 60], OWNER_AMBANG_LEMBUR_JAM: [0, 24],
   JATAH_CUTI_TAHUNAN: [12, 60], CUTI_BAWA_MAKS: [0, 60], SAKIT_LAMPIRAN_HARI: [1, 30], LEMBUR_MAKS_HARI: [1, 4], LEMBUR_MAKS_MINGGU: [1, 18],
   KOREKSI_MAKS_HARI: [0, 62], KOREKSI_MAKS_BULAN: [0, 31], RETENSI_FOTO_BULAN: [1, 120], BACKUP_SIMPAN: [1, 60], PENGINGAT_PULANG_MENIT: [0, 240], PENGINGAT_MASUK_MENIT: [0, 120], SETUJU_INGAT_HARI: [0, 14], SETUJU_HRD_HARI: [0, 30],
-  SP_BERLAKU_BULAN: [1, 24], TUKAR_JEDA_JAM: [0, 16], TUKAR_MAKS_BULAN: [1, 31], IZIN_JAM_MAKS: [0.5, 12], KLAIM_MAKS_HARI: [1, 365], KLAIM_BUKTI_MULAI: [0, 1e9], OWNER_AMBANG_KLAIM: [0, 1e9], GAJI_TUTUP_BUKU: [0, 27], GAJI_HARI_PEMBAGI: [0, 31],
+  PINJAMAN_MAKS_GAJI: [0, 24], PINJAMAN_MAKS_KALI: [1, 60], PINJAMAN_MASA_KERJA: [0, 120], OWNER_AMBANG_PINJAMAN: [0, 1e9], SP_BERLAKU_BULAN: [1, 24], TUKAR_JEDA_JAM: [0, 16], TUKAR_MAKS_BULAN: [1, 31], IZIN_JAM_MAKS: [0.5, 12], KLAIM_MAKS_HARI: [1, 365], KLAIM_BUKTI_MULAI: [0, 1e9], OWNER_AMBANG_KLAIM: [0, 1e9], GAJI_TUTUP_BUKU: [0, 27], GAJI_HARI_PEMBAGI: [0, 31],
   DENDA_TERLAMBAT: [0, 1e6], BPJS_KES_PERSEN: [0, 5], BPJS_KES_BATAS: [0, 1e9], BPJS_JHT_PERSEN: [0, 6], BPJS_JP_PERSEN: [0, 3], BPJS_JP_BATAS: [0, 1e9],
   BPJS_KES_PERUSAHAAN: [0, 10], BPJS_JHT_PERUSAHAAN: [0, 10], BPJS_JP_PERUSAHAAN: [0, 5], BPJS_JKK_PERSEN: [0, 3], BPJS_JKM_PERSEN: [0, 2] };
 
@@ -433,6 +443,12 @@ var NOTIF_EVENTS = {
     pesan: 'Halo {nama},\nAbsensi {jenis} Anda tanggal {tanggal} perlu diulang. Catatan HRD: {catatan}\nBuka: {link}\n\n{institusi}' },
   KONTRAK_BERAKHIR: { label: 'Kontrak karyawan akan berakhir (ke HRD)', wa: true, email: true, hp: '{sisa} hari lagi. Ketuk untuk membuka data karyawan.', subjek: 'Kontrak {nama_karyawan} berakhir {tanggal}',
     pesan: 'Halo {nama},\nKontrak *{nama_karyawan}* ({jabatan}) berakhir pada {tanggal}, {sisa} hari lagi.\nBila akan diperpanjang, beri tahu karyawan secara tertulis paling lambat 7 hari sebelum berakhir.\nBuka data karyawan: {link}\n\n{institusi}' },
+  PINJAMAN_BARU: { label: 'Pengajuan pinjaman baru (ke HRD atau Owner)', wa: true, email: true, hp: '{rincian}. Ketuk untuk memeriksa.', subjek: '{nama_pengaju} mengajukan pinjaman',
+    pesan: 'Halo {nama},\n*{nama_pengaju}* mengajukan pinjaman {rincian}.\nPeriksa di menu Pinjaman Karyawan: {link}\n\n{institusi}' },
+  PINJAMAN_KABAR: { label: 'Kabar pinjaman: diputuskan, dicairkan, diubah, lunas (ke karyawan)', wa: true, email: true, hp: '{singkat}', subjek: '{judul}',
+    pesan: 'Halo {nama},\n*{judul}*\n{isi}\nLihat di aplikasi: {link}\n\n{institusi}' },
+  PINJAMAN_HRD: { label: 'Kabar pinjaman karyawan: siap dicairkan, dibatalkan, belum lunas saat berhenti (ke HRD)', wa: true, email: true, hp: '{singkat}', subjek: '{judul}',
+    pesan: 'Halo {nama},\n*{judul}*\n{isi}\nLihat di menu Pinjaman Karyawan: {link}\n\n{institusi}' },
   SP_TERBIT: { label: 'Surat teguran atau peringatan terbit (ke karyawan)', wa: true, email: true, hp: 'Ketuk untuk membacanya.', subjek: 'Ada surat dari HRD untuk Anda',
     pesan: 'Halo {nama},\nAda surat dari HRD untuk Anda, nomor {nomor}. Mohon dibaca, lalu tandai sudah membaca.\nBuka di aplikasi: {link}\n\n{institusi}' },
   SP_INGAT: { label: 'Surat dari HRD belum dibaca (ke karyawan)', wa: true, email: true, hp: 'Nomor {nomor}. Ketuk untuk membacanya.', subjek: 'Surat dari HRD belum Anda baca',
@@ -479,6 +495,7 @@ var FITUR = [
   { id: 'persetujuan', label: 'Persetujuan izin, cuti, lembur, koreksi, tukar shift & kalender cuti', icon: 'check-check', menu: ['persetujuan', 'kalender-tim'], baca: ['persetujuan.list', 'cuti.kalender'], tulis: ['persetujuan.putus', 'tukar.batalkan'] },
   { id: 'kunjungan', label: 'Kunjungan klien (tim)', icon: 'route', menu: ['kunjungan-tim'], baca: ['kunjungan.list'], tulis: [] },
   { id: 'klaim', label: 'Klaim biaya (tim)', icon: 'receipt', menu: ['klaim-tim'], baca: ['klaim.list'], tulis: ['klaim.putus'] },
+  { id: 'pinjaman', label: 'Pinjaman karyawan', icon: 'hand-coins', menu: ['pinjaman-tim'], baca: ['pinjaman.list', 'pinjaman.detail'], tulis: ['pinjaman.putus', 'pinjaman.cair', 'pinjaman.bayar', 'pinjaman.hapusBayar', 'pinjaman.atur', 'pinjaman.tutup', 'pinjaman.catat'] },
   { id: 'penggajian', label: 'Penggajian & pembayaran klaim', icon: 'wallet', menu: ['penggajian'], baca: ['gaji.list', 'gaji.detail', 'gaji.rekap', 'gaji.thr', 'gaji.kompensasi'],
     tulis: ['gaji.komponenSimpan', 'gaji.impor', 'gaji.imporTambahan', 'gaji.thrSimpan', 'gaji.kompensasiSimpan', 'gaji.hitung', 'gaji.simpanSlip', 'gaji.ajukan', 'gaji.kembalikan', 'gaji.terbit', 'gaji.tarik', 'klaim.bayar'] },
   { id: 'karyawan', label: 'Data karyawan', icon: 'users', menu: ['karyawan'], baca: ['karyawan.list', 'cuti.saldo', 'kontak.list', 'kontak.orang'],
@@ -504,7 +521,7 @@ var PERAN_KEBAL = ['SUPERADMIN'];
 var MENU_DEF = [
   // Absensi saya — semua peran
   { id: 'beranda', grup: 'saya' }, { id: 'absen', grup: 'saya' }, { id: 'riwayat', grup: 'saya' }, { id: 'jadwal', grup: 'saya' },
-  { id: 'pengajuan', grup: 'saya' }, { id: 'kunjungan', grup: 'saya', modul: 'KUNJUNGAN' }, { id: 'klaim', grup: 'saya', modul: 'KLAIM' }, { id: 'slip', grup: 'saya', modul: 'GAJI' }, { id: 'dokumen', grup: 'saya', modul: 'DOKUMEN' },
+  { id: 'pengajuan', grup: 'saya' }, { id: 'kunjungan', grup: 'saya', modul: 'KUNJUNGAN' }, { id: 'klaim', grup: 'saya', modul: 'KLAIM' }, { id: 'pinjaman', grup: 'saya', modul: 'PINJAMAN' }, { id: 'slip', grup: 'saya', modul: 'GAJI' }, { id: 'dokumen', grup: 'saya', modul: 'DOKUMEN' },
   { id: 'surat', grup: 'saya', modul: 'PERINGATAN' },                                     // aplikasi hanya menampilkan menunya bila orangnya memang punya surat
   { id: 'kabar', grup: 'saya' }, { id: 'profil', grup: 'saya' },
   // Admin
@@ -515,6 +532,7 @@ var MENU_DEF = [
   { id: 'kalender-tim', grup: 'pantau', fitur: 'persetujuan', roles: ['SUPERADMIN', 'OWNER', 'HRD', 'MANAGER'] },   // cuti tim: karyawan biasa tidak pernah melihatnya
   { id: 'kunjungan-tim', grup: 'pantau', fitur: 'kunjungan', roles: ['SUPERADMIN', 'OWNER', 'HRD', 'MANAGER'], modul: 'KUNJUNGAN' },
   { id: 'klaim-tim', grup: 'gaji', fitur: 'klaim', roles: ['SUPERADMIN', 'OWNER', 'HRD', 'MANAGER'], modul: 'KLAIM' },
+  { id: 'pinjaman-tim', grup: 'gaji', fitur: 'pinjaman', roles: ['SUPERADMIN', 'OWNER', 'HRD'], modul: 'PINJAMAN' },
   { id: 'penggajian', grup: 'gaji', fitur: 'penggajian', roles: ['SUPERADMIN', 'OWNER', 'HRD'], modul: 'GAJI' },
   { id: 'karyawan', grup: 'data', fitur: 'karyawan', roles: ['SUPERADMIN', 'OWNER', 'HRD', 'MANAGER'] },
   { id: 'dokumen-tim', grup: 'data', fitur: 'dokumen', roles: ['SUPERADMIN', 'OWNER', 'HRD'], modul: 'DOKUMEN' },
@@ -1165,7 +1183,7 @@ function registry_() {
   if (_REG) return _REG;
   _REG = {};
   [aksiAuth_(), aksiAkses_(), aksiAbsensi_(), aksiWajah_(), aksiPengajuan_(), aksiAdmin_(), aksiLaporan_(),
-    aksiScan_(), aksiNotifikasi_(), aksiMigrasi_(), aksiOperasional_(), aksiNotifHp_(), aksiDokumen_(), aksiPeringatan_()].forEach(function (m) { Object.keys(m).forEach(function (k) { _REG[k] = m[k]; }); });
+    aksiScan_(), aksiNotifikasi_(), aksiMigrasi_(), aksiOperasional_(), aksiNotifHp_(), aksiDokumen_(), aksiPeringatan_(), aksiPinjaman_()].forEach(function (m) { Object.keys(m).forEach(function (k) { _REG[k] = m[k]; }); });
   return _REG;
 }
 function aksi_(nama) { return registry_()[nama]; }
@@ -1175,7 +1193,7 @@ var CACHE_AKSI = {
   'auth.boot': 1, 'beranda.data': 1, 'absen.riwayat': 1, 'jadwal.saya': 1, 'pengajuan.saya': 1, 'profil.data': 1, 'badge.data': 1, 'pengumuman.saya': 1,
   'dash.data': 1, 'monitor.list': 1, 'monitor.detail': 1, 'curiga.list': 1, 'persetujuan.list': 1, 'karyawan.list': 1, 'org.list': 1,
   'jadwal.list': 1, 'jadwal.riwayat': 1, 'cuti.saldo': 1, 'cuti.kalender': 1, 'perangkat.list': 1, 'laporan.data': 1, 'scan.report': 1, 'scan.index': 1, 'ref.data': 1, 'akses.get': 1,
-  'set.get': 1, 'notif.get': 1, 'kunjungan.saya': 1, 'kunjungan.list': 1, 'klaim.saya': 1, 'klaim.list': 1, 'gaji.list': 1, 'gaji.detail': 1, 'gaji.rekap': 1, 'slip.saya': 1, 'dokumen.saya': 1, 'dokumen.list': 1, 'dokumen.orang': 1, 'kontak.orang': 1, 'kontak.list': 1, 'sp.saya': 1, 'sp.list': 1
+  'set.get': 1, 'notif.get': 1, 'kunjungan.saya': 1, 'kunjungan.list': 1, 'klaim.saya': 1, 'klaim.list': 1, 'gaji.list': 1, 'gaji.detail': 1, 'gaji.rekap': 1, 'slip.saya': 1, 'dokumen.saya': 1, 'dokumen.list': 1, 'dokumen.orang': 1, 'kontak.orang': 1, 'kontak.list': 1, 'sp.saya': 1, 'sp.list': 1, 'pinjaman.saya': 1, 'pinjaman.list': 1
 };     // dokumen.berkas sengaja tidak ada di sini: isi KTP dan ijazah tidak boleh tersimpan di cache
 
 function doGet(e) {
@@ -1286,7 +1304,7 @@ function hangatkan_(lingkup) {
   if (c.get(flag)) return 'lewati'; c.put(flag, '1', lingkup === 'tick' ? 50 : 60);
   if (!prop_('SPREADSHEET_ID')) return 'belum-setup';
   try { pastikanSkema_(); } catch (e) { return 'sibuk'; }
-  ['Karyawan', 'Pengaturan', 'Cabang', 'Departemen', 'Jadwal', 'Riwayat_Jadwal', 'Versi_Shift', 'Hari_Libur', 'Saldo_Cuti', 'Perangkat', 'Pengajuan', 'Klaim', 'LanggananHP', 'BlastWA', 'Baca_Pengumuman', 'Dokumen_Karyawan', 'Kontak_Darurat', 'Surat_Peringatan', tabAbsensi_(tanggal_())].forEach(function (t) { muatTabel_(t); });
+  ['Karyawan', 'Pengaturan', 'Cabang', 'Departemen', 'Jadwal', 'Riwayat_Jadwal', 'Versi_Shift', 'Hari_Libur', 'Saldo_Cuti', 'Perangkat', 'Pengajuan', 'Klaim', 'LanggananHP', 'BlastWA', 'Baca_Pengumuman', 'Dokumen_Karyawan', 'Kontak_Darurat', 'Surat_Peringatan', 'Pinjaman', 'Bayar_Pinjaman', tabAbsensi_(tanggal_())].forEach(function (t) { muatTabel_(t); });
   return 'ok';
 }
 
@@ -1309,8 +1327,9 @@ function badge_(me) {
   var b = { persetujuan: 0, kecurigaan: 0, perangkat: 0, klaim: 0, gaji: 0, tukar: ajakanTukar_(DB.get('Karyawan', me.id)).length, kabar: kabarBaru_(DB.get('Karyawan', me.id)).map(function (x) { return x.b.id; }) };
   if (modulAktif_('DOKUMEN')) b.dokumen_ulang = DB.all('Dokumen_Karyawan').filter(function (d) { return d.status === 'ulang' && d.id_karyawan === me.id; }).length;
   if (modulAktif_('PERINGATAN')) { b.surat = suratBelum_(me.id).length; b.surat_ada = suratSaya_(me.id).length; }
+  lencanaPinjaman_(me, b);
   if (PERAN_ADMIN.indexOf(me.role) === -1) return b;
-  var lingkup = cakupan_(me);
+  var lingkup = cakupan_(me); lencanaPinjaman_(me, b, lingkup);
   if (modulAktif_('PERINGATAN') && levelFitur_(me, 'peringatan') === 'crud') { var lingkupSp = cakupanSp_(me); b.usulan_sp = DB.all('Surat_Peringatan').filter(function (x) { return x.status === 'usulan' && lingkupSp(DB.get('Karyawan', x.id_karyawan)); }).length; }
   if (modulAktif_('DOKUMEN') && levelFitur_(me, 'dokumen') === 'crud') b.dokumen = DB.all('Dokumen_Karyawan').filter(function (d) { return d.status === 'menunggu' && lingkup(DB.get('Karyawan', d.id_karyawan)) && DB.get('Karyawan', d.id_karyawan).status === 'aktif'; }).length;
   if (levelFitur_(me, 'persetujuan') !== 'tidak') b.persetujuan = DB.all('Pengajuan').filter(function (p) { return p.status === 'menunggu' && bolehPutus_(me, p, lingkup); }).length;
@@ -1919,7 +1938,7 @@ function aksiAbsensi_() {
         lupaPulang: lupaPulang_(k, tgl, tanggal_(tz, new Date(now)), libur),
         kabar: kabarBaru_(k).map(function (x) { return { id: x.b.id, judul: x.b.judul, penting: num_(x.b.penting), tanggal: x.b.tanggal }; }),
         ajakan: ajakanTukar_(k).map(function (x) { return ringkasPengajuan_(x, null); }),
-        dokumen: tugasDokumen_(k), surat: modulAktif_('PERINGATAN') ? suratBelum_(k.id).length : 0
+        dokumen: tugasDokumen_(k), surat: modulAktif_('PERINGATAN') ? suratBelum_(k.id).length : 0, pinjaman: pinjamanJawab_(k.id)
       };
     } },
 
@@ -2390,7 +2409,7 @@ function bahanTunggu_() {
 /** Pengajuan atau klaim x yang masih menunggu: atasan yang harus memutuskan (null = HRD), owner = sudah di tahap Owner, dan sudah berapa hari kerja sejak langkah terakhir.
  *  Atasan tanpa hak memutuskan (misalnya haknya dicabut di Hak akses) dianggap tidak ada, jadi HRD yang diingatkan. */
 function tungguPutusan_(x, b) {
-  var k = DB.get('Karyawan', x.id_karyawan), owner = num_(x.tahap, 1) >= 2, a = owner ? null : managerDari_(k), n = 0, i = 0;
+  var k = DB.get('Karyawan', x.id_karyawan), owner = num_(x.tahap, 1) >= 2, a = owner || x.cicilan !== undefined ? null : managerDari_(k), n = 0, i = 0;      // pinjaman (punya kolom cicilan) tidak lewat atasan
   if (a) { var me = b.me[a.id] = b.me[a.id] || meDari_(a); if (levelFitur_(me, x.jenis ? 'persetujuan' : 'klaim') !== 'crud' || !bolehPutus_(me, x)) a = null; }
   var sejak = String(b.terakhir[x.id] || x.created_at || b.hari).slice(0, 10), batas = tambahHari_(b.hari, -90), t = sejak < batas ? batas : sejak;     // cukup 90 hari ke belakang
   for (t = tambahHari_(t, 1); t <= b.hari && i < 100; t = tambahHari_(t, 1), i++) { var key = (a ? a.id : '') + '|' + t; if (b.kerja[key] === undefined) b.kerja[key] = hariKerjaOrang_(a, t, b.libur); if (b.kerja[key]) n++; }
@@ -4126,7 +4145,7 @@ function ingatkanPersetujuan_() {
       if (cuti[o.id] || !hariKerjaOrang_(o, hari, b.libur)) return;
       var t = tuju[o.id] = tuju[o.id] || { o: o, isi: [], ada: {} }; if (!t.ada[x.id]) { t.ada[x.id] = 1; t.isi.push({ x: x, w: w, menunggu: menunggu }); }
     }); };
-    DB.all('Pengajuan').concat(modulAktif_('KLAIM') ? DB.all('Klaim') : []).forEach(function (x) {
+    DB.all('Pengajuan').concat(modulAktif_('KLAIM') ? DB.all('Klaim') : [], modulAktif_('PINJAMAN') ? DB.all('Pinjaman') : []).forEach(function (x) {
       var k = x.status === 'menunggu' ? DB.get('Karyawan', x.id_karyawan) : null; if (!k || lewatiNotif_(k)) return;
       var w = tungguPutusan_(x, b), a = w.atasan, dekat = !!x.jenis && x.jenis !== 'koreksi' && x.tanggal_mulai >= hari && x.tanggal_mulai <= besok; if (w.hari < 1) return;
       var ingat = batas > 0 && w.hari >= batas, naik = batasHrd > 0 && (w.hari >= batasHrd || dekat || !!(a && cuti[a.id]));
@@ -4136,10 +4155,10 @@ function ingatkanPersetujuan_() {
     });
     var link = setting_('APP_URL') ? { link: setting_('APP_URL').replace(/\/+$/, '') + '/#/persetujuan' } : {}, tglPendek = function (t) { return tglIndo_(t).replace(/ \d{4}$/, ''); };
     Object.keys(tuju).forEach(function (id) {
-      var t = tuju[id], isi = t.isi.sort(function (p, q) { return p.w.sejak < q.w.sejak ? -1 : p.w.sejak > q.w.sejak ? 1 : 0; }), sebut = function (i) { return (i.x.jenis ? labelJenis_(i.x.jenis) : 'Klaim biaya') + ' ' + DB.get('Karyawan', i.x.id_karyawan).nama; };
-      var r = kirimNotif_('PENGAJUAN_TERTAHAN', [{ penerima: penerimaDari_(t.o), refId: isi.some(function (i) { return i.x.jenis; }) ? 'pengajuan' : 'klaim', vars: Object.assign({ jumlah: isi.length,
+      var t = tuju[id], isi = t.isi.sort(function (p, q) { return p.w.sejak < q.w.sejak ? -1 : p.w.sejak > q.w.sejak ? 1 : 0; }), macam = function (x) { return x.jenis ? 'pengajuan' : x.cicilan !== undefined ? 'pinjaman' : 'klaim'; }, semua = function (m) { return isi.every(function (i) { return macam(i.x) === m; }); }, sebut = function (i) { return (i.x.jenis ? labelJenis_(i.x.jenis) : macam(i.x) === 'klaim' ? 'Klaim biaya' : 'Pinjaman') + ' ' + DB.get('Karyawan', i.x.id_karyawan).nama; };
+      var r = kirimNotif_('PENGAJUAN_TERTAHAN', [{ penerima: penerimaDari_(t.o), refId: semua('pinjaman') ? 'pinjaman' : semua('klaim') ? 'klaim' : 'pengajuan', vars: Object.assign({ jumlah: isi.length,
         ringkas: isi.slice(0, 2).map(function (i) { return sebut(i) + ' sejak ' + tglPendek(i.w.sejak); }).join(', ') + (isi.length > 2 ? ', dan ' + (isi.length - 2) + ' lainnya' : '') + '.',
-        daftar: isi.slice(0, 8).map(function (i) { return '- ' + sebut(i) + ', ' + (i.x.jenis ? periodeTeks_(i.x) : klaimTeks_(i.x)) + '. Sejak ' + tglPendek(i.w.sejak) + ' (' + i.w.hari + ' hari kerja)' + (i.menunggu ? ', ' + i.menunggu : ''); }).join('\n') + (isi.length > 8 ? '\n- dan ' + (isi.length - 8) + ' lainnya' : '') }, link) }]);
+        daftar: isi.slice(0, 8).map(function (i) { return '- ' + sebut(i) + ', ' + (i.x.jenis ? periodeTeks_(i.x) : macam(i.x) === 'klaim' ? klaimTeks_(i.x) : pinjamanTeks_(i.x)) + '. Sejak ' + tglPendek(i.w.sejak) + ' (' + i.w.hari + ' hari kerja)' + (i.menunggu ? ', ' + i.menunggu : ''); }).join('\n') + (isi.length > 8 ? '\n- dan ' + (isi.length - 8) + ' lainnya' : '') }, link, semua('pinjaman') ? { link: tautan_('pinjaman-tim?tab=menunggu') } : {}) }]);
       if (r) { n += r; orang++; }
     });
     setProp_('SETUJU_TGL', hari); if (n) audit_(null, 'notif.ingatkanPersetujuan', '', '', null, { penerima: orang });
@@ -4525,7 +4544,7 @@ function skemaUpgrade_(ss) {
 function eksporSkemaPostgres() {
   var out = ['-- Smart Attendance ' + APP_VERSION + ': skema PostgreSQL (Absensi_YYYYMM digabung menjadi satu tabel absensi)'];
   Object.keys(SKEMA).forEach(function (t) {
-    var kol = SKEMA[t].map(function (c) { var tipe = /^(lat|lng|akurasi_gps|skor_wajah|skor_risiko|jarak_ke_kantor|durasi|total_jam|jatah|terpakai|sisa|radius_meter|toleransi_menit|telat_menit|skor|ts|percobaan|total|terkirim|gagal|ukuran_batch|jeda_detik|ukuran|urutan|urut)$/.test(c) ? 'numeric' : /(^|_)(at|tanggal|waktu)$|^tanggal_/.test(c) ? 'text' : 'text';
+    var kol = SKEMA[t].map(function (c) { var tipe = /^(lat|lng|akurasi_gps|skor_wajah|skor_risiko|jarak_ke_kantor|durasi|total_jam|jatah|terpakai|sisa|radius_meter|toleransi_menit|telat_menit|skor|ts|percobaan|total|terkirim|gagal|ukuran_batch|jeda_detik|ukuran|urutan|urut|nominal|kali|cicilan|dibayar_awal)$/.test(c) ? 'numeric' : /(^|_)(at|tanggal|waktu)$|^tanggal_/.test(c) ? 'text' : 'text';
       return '  ' + c + ' ' + (c === 'id' ? 'text primary key' : tipe); });
     out.push('create table if not exists ' + t.toLowerCase() + ' (\n' + kol.join(',\n') + '\n);');
   });
@@ -4558,7 +4577,7 @@ function aksiMigrasi_() {
  *  Jalankan setupAppEnvironment() SEKALI dari editor (aman diulang).
  * ============================================================
  */
-/* Pastikan ke-19 berkas .gs lain sudah ditempel dan disimpan, SEBELUM membuat apa pun di Drive.
+/* Pastikan ke-20 berkas .gs lain sudah ditempel dan disimpan, SEBELUM membuat apa pun di Drive.
    Setiap berkas diperiksa lewat nama yang ada di bagian akhir isinya, jadi isi yang terpotong juga ketahuan. */
 function cekBerkas_() {
   // typeof aman untuk nama yang belum pernah dideklarasikan (tidak melempar ReferenceError)
@@ -4568,7 +4587,7 @@ function cekBerkas_() {
     '04_Kode': typeof hangatkan_ === 'function', '05_Auth': typeof aksiAuth_ === 'function', '06_Absensi': typeof aksiAbsensi_ === 'function',
     '07_Wajah': typeof aksiWajah_ === 'function', '08_Pengajuan': typeof selesaiHari_ === 'function', '09_Admin': typeof aksiAdmin_ === 'function',
     '10_Laporan': typeof aksiLaporan_ === 'function', '11_ScanQR': typeof aksiScan_ === 'function', '12_Notifikasi': typeof aksiNotifikasi_ === 'function',
-    '13_Migrasi': typeof aksiMigrasi_ === 'function', '16_Operasional': typeof isiContohOperasional === 'function', '17_NotifikasiHP': typeof aksiNotifHp_ === 'function', '18_Dokumen': typeof gambarDokContoh_ === 'function', '19_Peringatan': typeof contohPeringatan_ === 'function'
+    '13_Migrasi': typeof aksiMigrasi_ === 'function', '16_Operasional': typeof isiContohOperasional === 'function', '17_NotifikasiHP': typeof aksiNotifHp_ === 'function', '18_Dokumen': typeof gambarDokContoh_ === 'function', '19_Peringatan': typeof contohPeringatan_ === 'function', '20_Pinjaman': typeof contohPinjaman_ === 'function'
   };
   var kurang = Object.keys(ada).filter(function (k) { return !ada[k]; }).map(function (k) { return k + '.gs'; });
   if (kurang.length) throw new Error('Berkas belum lengkap: ' + kurang.join(', ') + '. Buka berkas itu di Apps Script, klik area kode, tekan Ctrl+A lalu Ctrl+V dengan isi dari tombol "Salin isi" di panduan, tekan Ctrl+S, lalu jalankan setupAppEnvironment lagi. Belum ada yang dibuat di Drive.');
@@ -4670,9 +4689,9 @@ function pekerjaanHarian_() {
     if (tglValid_(String(k.tanggal_keluar || '').slice(0, 10)) && String(k.tanggal_keluar).slice(0, 10) < hariIni) { DB.update('Karyawan', k.id, { status: 'nonaktif', sesi_ver: num_(k.sesi_ver, 0) + 1 }); keluar++; return; }   // hari terakhir bekerja sudah lewat
     if (selaraskanJadwal_(k)) pindah++;
   });
-  var saldo = siapkanSaldo_(), kontrak = ingatkanKontrak_(), tukar = typeof rapikanTukar_ === 'function' ? rapikanTukar_() : 0, dokumen = typeof ingatkanDokumen_ === 'function' ? ingatkanDokumen_() : 0, surat = typeof ingatkanPeringatan_ === 'function' ? ingatkanPeringatan_() : 0;     // pemicu memakai kode terbaru: aman walau berkas 08, 18, atau 19 belum ditempel
-  if (pindah || keluar || saldo || kontrak || tukar || dokumen || surat) audit_(null, 'sistem.pekerjaanHarian', '', '', null, { gantiShift: pindah, dinonaktifkan: keluar, saldoCutiDibuat: saldo, pengingatKontrak: kontrak, tukarDibatalkan: tukar, pengingatDokumen: dokumen, pengingatSurat: surat });
-  return { gantiShift: pindah, dinonaktifkan: keluar, saldoCutiDibuat: saldo, pengingatKontrak: kontrak, tukarDibatalkan: tukar, pengingatDokumen: dokumen, pengingatSurat: surat };
+  var saldo = siapkanSaldo_(), kontrak = ingatkanKontrak_(), tukar = typeof rapikanTukar_ === 'function' ? rapikanTukar_() : 0, dokumen = typeof ingatkanDokumen_ === 'function' ? ingatkanDokumen_() : 0, surat = typeof ingatkanPeringatan_ === 'function' ? ingatkanPeringatan_() : 0, pinjaman = typeof ingatkanPinjaman_ === 'function' ? ingatkanPinjaman_() : 0;     // pemicu memakai kode terbaru: aman walau berkas 08, 18, 19, atau 20 belum ditempel
+  if (pindah || keluar || saldo || kontrak || tukar || dokumen || surat || pinjaman) audit_(null, 'sistem.pekerjaanHarian', '', '', null, { gantiShift: pindah, dinonaktifkan: keluar, saldoCutiDibuat: saldo, pengingatKontrak: kontrak, tukarDibatalkan: tukar, pengingatDokumen: dokumen, pengingatSurat: surat, pengingatPinjaman: pinjaman });
+  return { gantiShift: pindah, dinonaktifkan: keluar, saldoCutiDibuat: saldo, pengingatKontrak: kontrak, tukarDibatalkan: tukar, pengingatDokumen: dokumen, pengingatSurat: surat, pengingatPinjaman: pinjaman };
 }
 function buatBackup_() {
   var folder = DriveApp.getFolderById(prop_('FOLDER_BACKUP')), nama = 'Backup Smart Attendance ' + fmt_(new Date(), ZONA_DEFAULT, 'yyyy-MM-dd HHmm');
@@ -5042,7 +5061,7 @@ function hapusDataContoh() {
     ['Departemen', 'Cabang', 'Jadwal', 'Hari_Libur'].forEach(function (t) { (ref[t] || []).forEach(function (id) { refSet[t + '|' + id] = 1; }); });
     if (!Object.keys(ids).length && !Object.keys(refSet).length) { Logger.log('Tidak ada data contoh.'); return { dihapus: 0 }; }
     // pengajuan milik karyawan contoh (untuk riwayat persetujuan)
-    var idAju = {}; ['Pengajuan', 'Klaim'].forEach(function (t) {
+    var idAju = {}; ['Pengajuan', 'Klaim', 'Pinjaman'].forEach(function (t) {
       var shP = ss.getSheetByName(t), tp = shP && baca(shP);
       if (tp) tp.vals.forEach(function (r) { if (ids[String(r[tp.head.indexOf('id_karyawan')])]) idAju[String(r[tp.head.indexOf('id')])] = 1; });
     });
@@ -5404,7 +5423,7 @@ function pajakSlip_(k, kg, per, kx, bruto, iuran, keluar) {
 /* ---- Bahan hitung yang dipakai bersama satu putaran, disusun sekali ---- */
 function konteksGaji_(per, punya) { var kx = konteksHari_(per.dari, per.sampai, function (r) { return punya[r.id_karyawan]; }); kx.punya = punya; kx.per = per; return kx; }
 function bahanGaji_(kx) {
-  if (kx.slip) return kx; var sejak = kx.per ? [geserPeriode_(kx.per.id, -6), kx.per.id.slice(0, 4) + '-01'].sort()[0] : '', masukkan = function (m, id, x) { (m[id] = m[id] || []).push(x); }; kx.slip = {}; kx.lembur = {}; kx.klaim = {}; kx.lama = {};
+  if (kx.slip) return kx; var sejak = kx.per ? [geserPeriode_(kx.per.id, -6), kx.per.id.slice(0, 4) + '-01'].sort()[0] : '', masukkan = function (m, id, x) { (m[id] = m[id] || []).push(x); }; kx.slip = {}; kx.lembur = {}; kx.klaim = {}; kx.lama = {}; kx.pinjaman = bahanPinjaman_(kx.punya);
   DB.all('Rekap_Lembur').forEach(function (r) { if (num_(r.total_jam) > 0) masukkan(kx.lembur, r.id_karyawan, r); });
   DB.all('Slip_Gaji').forEach(function (s) { if (s.status === 'terbit' && s.periode >= sejak && (!kx.punya || kx.punya[s.id_karyawan])) masukkan(kx.slip, s.id_karyawan, { id: s.id, periode: s.periode, dari: s.dari, sampai: s.sampai, r: parseJson_(s.rincian, {}) }); });
   if (settingYa_('KLAIM_LEWAT_GAJI') && modulAktif_('KLAIM')) DB.all('Klaim').forEach(function (x) { if (x.status === 'disetujui') masukkan(kx.klaim, x.id_karyawan, x); });
@@ -5494,10 +5513,15 @@ function hitungSlip_(k, per, kx, manual) {
   kg.potongan.forEach(function (x) { var ke = cicilanKe_(x, per.id); if (ke) tambah(potong, 'tetap', x.n, x.j, ke > 0 ? 'Cicilan ke-' + ke + ' dari ' + x.x : ''); });
   manual.forEach(function (x) { if (x.t === '-') tambah(potong, x.k || (isiPph.indexOf(x) > -1 ? 'pph' : 'manual'), x.n, x.j); });
   // batas potongan: denda, cicilan, dan potongan lain paling banyak separuh upah (PP 36/2021 Pasal 65). Iuran, pajak, dan hari tidak bekerja tidak ikut dihitung.
-  var a = jumlahDaftar_(masuk), b = jumlahDaftar_(potong), jumlahKode = function (arr, kode) { return arr.reduce(function (n, x) { return n + (kode.indexOf(x.k) > -1 ? x.j : 0); }, 0); }, upahJadi = a - jumlahKode(masuk, ['klaim', 'pph_kembali', 'thr', 'kompensasi']) - jumlahKode(potong, ['alpa', 'izin']), potLain = jumlahKode(potong, ['telat', 'tetap', 'manual']);
+  var a = jumlahDaftar_(masuk), jumlahKode = function (arr, kode) { return arr.reduce(function (n, x) { return n + (kode.indexOf(x.k) > -1 ? x.j : 0); }, 0); }, upahJadi = a - jumlahKode(masuk, ['klaim', 'pph_kembali', 'thr', 'kompensasi']) - jumlahKode(potong, ['alpa', 'izin']), potLain = jumlahKode(potong, ['telat', 'tetap', 'manual']);
+  // cicilan pinjaman mengisi sisa ruangnya. Yang tidak muat ditagih bulan berikutnya, jadi cicilan tidak pernah melewati batas atau membuat slip minus.
+  var cicil = cicilanSlip_(kx.pinjaman[k.id], per.id, Math.min(Math.floor(upahJadi / 2) - potLain, a - jumlahDaftar_(potong)));
+  cicil.baris.forEach(function (x) { tambah(potong, 'pinjaman', 'Cicilan pinjaman', x.j, (x.j < x.m ? 'Dikurangi dari ' + rp_(x.m) + ' supaya potongan tidak lebih dari separuh upah. ' : '') + (x.s ? 'Sisa pinjaman ' + rp_(x.s) : 'Cicilan terakhir, pinjaman lunas')); });
+  if (cicil.baris.some(function (x) { return x.j < x.m; })) tanda.push('cicil_kurang'); if (keluar && cicil.sisa) tanda.push('pinjaman_sisa'); if (cicil.baris.length && kg.potongan.some(function (x) { return cicilanKe_(x, per.id) && /pinjam|kasbon|utang/i.test(x.n); })) tanda.push('cicil_ganda');
+  var b = jumlahDaftar_(potong); potLain += jumlahKode(potong, ['pinjaman']);
   if (a - b < 0) tanda.push('minus'); if (potLain > 0 && potLain > upahJadi / 2) tanda.push('lewat50'); if (susulan.length) tanda.push('susulan');
   if (kontrakBerakhir_(k, per.dari, per.sampai).some(function (x) { return x.pkwt && x.cukup && !kompensasiDibayar_(x, manual, kx.slip[k.id], per.id); })) tanda.push('kompensasi');
-  return { id: k.id + '_' + per.id, pendapatan: a, potongan: b, bersih: a - b, rincian: { dari: per.dari, sampai: per.sampai, jenis: kg.jenis, hari: h, masuk: masuk, potong: potong, perusahaan: perusahaan, manual: manual, klaim: klaim.map(function (x) { return x.id; }), dasar: dasar, pajak: pajak, susulan: susulan, cek: cek, tanda: tanda, keluar: keluar ? akhirKerja : '' } };
+  return { id: k.id + '_' + per.id, pendapatan: a, potongan: b, bersih: a - b, rincian: { dari: per.dari, sampai: per.sampai, jenis: kg.jenis, hari: h, masuk: masuk, potong: potong, perusahaan: perusahaan, manual: manual, klaim: klaim.map(function (x) { return x.id; }), pinjaman: cicil.baris, pinjamanSisa: cicil.sisa, dasar: dasar, pajak: pajak, susulan: susulan, cek: cek, tanda: tanda, keluar: keluar ? akhirKerja : '' } };
 }
 function slipKe_(s) {
   return { id: s.id, periode: s.periode, nama: namaPeriode_(s.periode), status: s.status, pendapatan: num_(s.pendapatan), potongan: num_(s.potongan), bersih: num_(s.bersih), catatan: s.catatan || '', dihitung: s.dihitung_pada || '', terbit: s.terbit_pada || '', dilihat: s.dilihat_pada || '', rincian: parseJson_(s.rincian, {}) };
@@ -5548,7 +5572,7 @@ function majukanSlip_(ctx, p, terbit) {
     h.bersih += hs.bersih;
     if (!terbit) { DB.update('Slip_Gaji', s.id, { status: 'diajukan', diajukan_oleh: me.id, diajukan_pada: waktu_(), catatan_owner: '', rincian: JSON.stringify(hs.rincian) }); h.diajukan++; return; }
     DB.update('Slip_Gaji', s.id, { status: 'terbit', terbit_pada: waktu_(), dilihat_pada: '', disetujui_oleh: me.id, catatan_owner: '', rincian: JSON.stringify(hs.rincian) });
-    hs.rincian.klaim.forEach(function (idk) { bayarKlaim_(idk, 'gaji', s.id, me); });
+    hs.rincian.klaim.forEach(function (idk) { bayarKlaim_(idk, 'gaji', s.id, me); }); catatCicilan_(hs.rincian.pinjaman, k, per.id, s.id, me.id);
     kirimNotif_('SLIP_TERBIT', [{ penerima: penerimaDari_(k), vars: { periode: namaPeriode_(per.id) }, refId: s.id }]); h.terbit++;
   });
   if (h.diajukan) DB.all('Karyawan').filter(function (o) { return o.role === 'OWNER' && o.status === 'aktif'; }).forEach(function (o) { kirimNotif_('GAJI_DIAJUKAN', [{ penerima: penerimaDari_(o), vars: { periode: namaPeriode_(per.id), jumlah: h.diajukan, total: rp_(h.bersih), nama_pengaju: me.nama }, refId: per.id }]); });
@@ -5769,7 +5793,7 @@ function aksiOperasional_() {
     /* ===== Penggajian ===== */
     'gaji.list': { roles: ROLE_GAJI, fn: function (ctx, p) {
       wajibModul_('GAJI');
-      var per = periodeGaji_(p.periode || tanggal_().slice(0, 7)), o = { karyawan: 0, siap: 0, draf: 0, diajukan: 0, terbit: 0, pendapatan: 0, potongan: 0, bersih: 0, dibuka: 0, minus: 0, lewat50: 0, pajak_kurang: 0, ptkp_kosong: 0, umk: 0, pokok75: 0, kompensasi: 0 }, pajak = settingYa_('PPH21_AKTIF'), th = per.id.slice(0, 4), um = { kosong: {}, lama: {} };
+      var per = periodeGaji_(p.periode || tanggal_().slice(0, 7)), o = { karyawan: 0, siap: 0, draf: 0, diajukan: 0, terbit: 0, pendapatan: 0, potongan: 0, bersih: 0, dibuka: 0, minus: 0, lewat50: 0, pajak_kurang: 0, ptkp_kosong: 0, umk: 0, pokok75: 0, kompensasi: 0, cicil_kurang: 0, cicil_ganda: 0, pinjaman_sisa: 0 }, pajak = settingYa_('PPH21_AKTIF'), th = per.id.slice(0, 4), um = { kosong: {}, lama: {} };
       var daftar = orangGaji_(ctx.me, per).map(function (k) {
         var kg = komponenGaji_(k, per.id), s = DB.get('Slip_Gaji', k.id + '_' + per.id), keluar = String(k.tanggal_keluar || '').slice(0, 10), r = { id: k.id, nik: k.nik, nama: k.nama, jabatan: k.jabatan || '', departemen: namaRef_('Departemen', k.id_departemen), pokok: kg ? kg.gaji_pokok : 0, jenis: kg ? kg.jenis : 'bulanan', tetap: kg ? jumlahDaftar_(kg.tetap) : 0, ptkp: kg ? kg.ptkp : '',
           bank: kg ? kg.bank : '', no_rekening: kg ? kg.no_rekening : '', nama_rekening: kg ? kg.nama_rekening : '', status: s ? s.status : kg && kg.gaji_pokok ? 'belum' : 'kosong', pendapatan: s ? num_(s.pendapatan) : 0, potongan: s ? num_(s.potongan) : 0, bersih: s ? num_(s.bersih) : 0, dilihat: s ? s.dilihat_pada || '' : '', keluar: keluar && keluar <= per.sampai ? keluar : '', tanda: s ? s.status !== 'terbit' ? parseJson_(s.rincian, {}).tanda || [] : [] : kg && kg.gaji_pokok ? tandaUpah_(k, kg, per) : [], catatan_owner: s && s.status === 'draf' ? s.catatan_owner || '' : '' };
@@ -5896,11 +5920,12 @@ function aksiOperasional_() {
       wajib_(!pakai, 'Koreksi untuk ' + namaPeriode_(per.id) + ' sudah dibayar di slip ' + (pakai ? namaPeriode_(pakai.periode) : '') + '. Tarik slip itu lebih dulu.');
       DB.update('Slip_Gaji', s.id, { status: 'draf', terbit_pada: '', dilihat_pada: '', disetujui_oleh: '' });
       DB.all('Klaim').filter(function (x) { return x.id_slip === s.id && x.status === 'dibayar'; }).forEach(function (x) { DB.update('Klaim', x.id, { status: 'disetujui', dibayar_pada: '', cara_bayar: '', id_slip: '' }); DB.insert('Riwayat_Persetujuan', [{ id_pengajuan: x.id, tahap: 9, id_penyetuju: ctx.me.id, keputusan: 'slip ditarik', waktu: waktu_(), catatan: alasan }]); });
+      batalCicilan_(s.id, ctx.me.id);
       audit_(ctx, 'gaji.tarik', 'Slip_Gaji', s.id, { status: 'terbit' }, { status: 'draf', alasan: alasan }); return { pesan: 'Slip ' + k.nama + ' ditarik. Karyawan tidak bisa melihatnya sampai diterbitkan lagi.' };
     } },
     /* rekap per komponen: kolom = tiap pendapatan, potongan, dan iuran bagian perusahaan */
     'gaji.rekap': { roles: ROLE_GAJI, fn: function (ctx, p) {
-      wajibModul_('GAJI'); var per = periodeGaji_(p.periode), kol = {}, URUT = ['pokok', 'sakit', 'tetap', 'harian', 'lembur', 'susulan', 'klaim', 'thr', 'kompensasi', 'manual', 'pph_kembali', 'alpa', 'izin', 'telat', 'bpjs_kes', 'bpjs_jht', 'bpjs_jp', 'bpjs_jkk', 'bpjs_jkm', 'pph', 'thr_bayar', 'kompensasi_bayar'];
+      wajibModul_('GAJI'); var per = periodeGaji_(p.periode), kol = {}, URUT = ['pokok', 'sakit', 'tetap', 'harian', 'lembur', 'susulan', 'klaim', 'thr', 'kompensasi', 'manual', 'pph_kembali', 'alpa', 'izin', 'telat', 'pinjaman', 'bpjs_kes', 'bpjs_jht', 'bpjs_jp', 'bpjs_jkk', 'bpjs_jkm', 'pph', 'thr_bayar', 'kompensasi_bayar'];
       var baris = orangGaji_(ctx.me, per).map(function (k) {
         var s = DB.get('Slip_Gaji', k.id + '_' + per.id); if (!s) return null; var r = parseJson_(s.rincian, {}), o = { nik: k.nik, nama: k.nama, departemen: namaRef_('Departemen', k.id_departemen), ptkp: r.pajak ? r.pajak.st : '', bruto: r.pajak ? r.pajak.bruto : 0, status: s.status, pendapatan: num_(s.pendapatan), potongan: num_(s.potongan), bersih: num_(s.bersih), n: {} };
         [['masuk', '+'], ['potong', '-'], ['perusahaan', 'p']].forEach(function (g) { (r[g[0]] || []).forEach(function (x) { var nama = x.k === 'pokok' ? 'Gaji pokok / upah harian' : x.k === 'susulan' ? 'Koreksi bulan lalu' : x.n, id = g[1] + x.k + '|' + nama.toLowerCase(); if (!kol[id]) kol[id] = { id: id, n: nama, g: g[1], u: URUT.indexOf(x.k), j: 0, orang: 0 }; kol[id].j += x.j; kol[id].orang++; o.n[id] = (o.n[id] || 0) + x.j; }); }); return o;
@@ -5993,9 +6018,11 @@ function contohOperasional_(now) {
     // penghasilan sebelum bulan slip pertama, supaya hitungan pajak bulan Desember lengkap
     var dasar = (borongan ? pokok * 25 : pokok) + jumlahDaftar_(tetap), sampaiBln = +slipAwal.slice(5) - 1, masukBln = String(k.tanggal_masuk).slice(0, 4) === slipAwal.slice(0, 4) ? +String(k.tanggal_masuk).slice(5, 7) : 1, n = sampaiBln - masukBln + 1, bruto = Math.round(dasar + makan * 20 + Math.min(dasar, 12e6) * persen('BPJS_KES_PERUSAHAAN') / 100 + dasar * (persen('BPJS_JKK_PERSEN') + persen('BPJS_JKM_PERSEN')) / 100);
     var awal = n > 0 ? pajakAwal_({ th: +slipAwal.slice(0, 4), s: sampaiBln, b: bruto * n, i: Math.round(dasar * persen('BPJS_JHT_PERSEN') / 100 + Math.min(dasar, settingAngka_('BPJS_JP_BATAS') || dasar) * persen('BPJS_JP_PERSEN') / 100) * n, p: Math.floor(bruto * tarifTer_(kategoriTer_(ptkp), bruto) / 10000) * n }) : '';
-    var baris = { id: k.id, id_karyawan: k.id, berlaku: '', jenis: borongan ? 'harian' : 'bulanan', gaji_pokok: pokok, tunjangan_tetap: JSON.stringify(tetap), tunjangan_harian: JSON.stringify([{ n: 'Uang makan dan transport', j: makan }]), potongan_tetap: JSON.stringify(i % 7 === 3 ? [{ n: 'Cicilan pinjaman', j: 250000, x: 10, m: slipAwal }] : []), bpjs: 'ya', ptkp: ptkp, pajak_awal: awal, bank: 'Bank Contoh', no_rekening: '000-' + ('000' + (i + 1)).slice(-3) + '-0000', nama_rekening: k.nama };
+    var baris = { id: k.id, id_karyawan: k.id, berlaku: '', jenis: borongan ? 'harian' : 'bulanan', gaji_pokok: pokok, tunjangan_tetap: JSON.stringify(tetap), tunjangan_harian: JSON.stringify([{ n: 'Uang makan dan transport', j: makan }]), potongan_tetap: JSON.stringify(i % 7 === 3 ? [{ n: 'Cicilan koperasi', j: 250000, x: 10, m: slipAwal }] : []), bpjs: 'ya', ptkp: ptkp, pajak_awal: awal, bank: 'Bank Contoh', no_rekening: '000-' + ('000' + (i + 1)).slice(-3) + '-0000', nama_rekening: k.nama };
     DB.insert('Komponen_Gaji', k.nama === 'Dimas Kurniawan' ? [baris, Object.assign({}, baris, { id: k.id + '_' + kini, berlaku: kini, gaji_pokok: pokok + 6e5 })] : [baris]); hit.gaji++;       // satu contoh kenaikan gaji mulai bulan ini
   });
+
+  var pinjaman = contohPinjaman_(now, slipAwal);                  // sebelum slip contoh dibuat, supaya cicilannya ikut dipotong
 
   // 4) klaim biaya
   var klaim = function (nama, lalu, kat, nominal, ket, status, opsi) {
@@ -6014,14 +6041,14 @@ function contohOperasional_(now) {
       hari.forEach(function (t) { if (jadwalPada_(k, t, libur).kerja && acak() > 0.04) kx.rek[k.id + '|' + t] = { masuk: { status: 'valid', telat_menit: 0 }, pulang: null, lain: [] }; else if (jadwalPada_(k, t, libur).kerja) (kx.cuti[k.id] = kx.cuti[k.id] || []).push({ mulai: t, selesai: t, jenis: 'cuti', kategori: 'Tahunan' }); });
       var hs = hitungSlip_(k, per, kx, mundur === 1 && k.nama === 'Budi Santoso' ? [{ n: 'Bonus target', j: 350000, t: '+' }] : []), terbit = tambahHari_(per.sampai, mundur === 1 && per.sampai >= hariIni ? 0 : 1) + ' 09:' + antara(10, 40) + ':00';
       DB.insert('Slip_Gaji', [{ id: hs.id, id_karyawan: k.id, periode: per.id, dari: per.dari, sampai: per.sampai, status: 'terbit', pendapatan: hs.pendapatan, potongan: hs.potongan, bersih: hs.bersih, rincian: JSON.stringify(hs.rincian), catatan: '', dihitung_oleh: hrd ? hrd.id : '', dihitung_pada: terbit, diajukan_oleh: hrd ? hrd.id : '', diajukan_pada: terbit, disetujui_oleh: owner ? owner.id : '', catatan_owner: '', terbit_pada: terbit, dilihat_pada: acak() < 0.8 && k.nama !== 'Budi Santoso' ? terbit.slice(0, 10) + ' 12:' + antara(10, 59) + ':00' : '', created_at: terbit, updated_at: terbit }]); hit.slip++;
-      hs.rincian.klaim.forEach(function (id) { DB.update('Klaim', id, { status: 'dibayar', dibayar_pada: terbit, cara_bayar: 'gaji', id_slip: hs.id }); catat(id, 9, hrd || owner, 'dibayar', terbit, 'Bersama slip gaji'); });
+      hs.rincian.klaim.forEach(function (id) { DB.update('Klaim', id, { status: 'dibayar', dibayar_pada: terbit, cara_bayar: 'gaji', id_slip: hs.id }); catat(id, 9, hrd || owner, 'dibayar', terbit, 'Bersama slip gaji'); }); catatCicilan_(hs.rincian.pinjaman, k, per.id, hs.id, (hrd || owner).id, terbit, true);
     });
   });
   klaim('Budi Santoso', 5, 'Parkir dan tol', 42000, 'Parkir dan tol ke gudang Cakung', 'disetujui', { kunjungan: true }); klaim('Budi Santoso', 1, 'Makan', 128000, 'Makan siang bersama klien', 'menunggu');
   klaim('Yoga Saputra', 3, 'Bahan bakar', 185000, 'Bensin kunjungan pelanggan tiga hari', 'menunggu', { kunjungan: true }); klaim('Yoga Saputra', 9, 'Makan', 240000, 'Makan malam tim', 'ditolak', { catatan: 'Makan tim tidak termasuk biaya kunjungan.' });
   klaim('Agus Setiawan', 4, 'Transport', 76000, 'Ojek daring ke pelanggan', 'disetujui', { kunjungan: true }); klaim('Dimas Kurniawan', 6, 'Perlengkapan kerja', 415000, 'Kabel jaringan dan adaptor untuk ruang rapat', 'disetujui'); klaim('Rina Wulandari', 2, 'Perlengkapan kerja', 67500, 'Alat tulis dan label gudang', 'menunggu');
   DB.insert('Riwayat_Persetujuan', riwayat);
-  return hit.kunjungan + ' kunjungan klien, ' + hit.klaim + ' klaim biaya, ' + hit.jam + ' izin per jam, data gaji ' + hit.gaji + ' karyawan, dan ' + hit.slip + ' slip gaji.';
+  return hit.kunjungan + ' kunjungan klien, ' + hit.klaim + ' klaim biaya, ' + hit.jam + ' izin per jam, data gaji ' + hit.gaji + ' karyawan, ' + hit.slip + ' slip gaji, dan ' + pinjaman;
 }
 /** gambar nota & lokasi: jelas bertanda CONTOH, tanpa nama toko sungguhan */
 function notaContoh_(kategori, nominal, tgl) {
@@ -6054,7 +6081,8 @@ var HP_MAKS = 5;                                                   // HP per kar
 var HP_LAYANAN = /^https:\/\/(fcm\.googleapis\.com|[a-z0-9.-]+\.push\.apple\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.notify\.windows\.com)\/[\w\-.~:\/?=&%+]{10,900}$/;
 var HP_TUJUAN = { PENGAJUAN_BARU: 'persetujuan', PENGAJUAN_DIPUTUS: 'pengajuan', TUKAR_AJAKAN: 'pengajuan', TUKAR_KABAR: 'pengajuan', PENGAJUAN_TERTAHAN: 'persetujuan', ABSEN_DITANDAI: 'kecurigaan', PERANGKAT_BARU: 'perangkat', WAJAH_ULANG: 'perangkat', PENGINGAT_ABSEN: 'absen', PENGINGAT_PULANG: 'absen',
   VERIFIKASI_ULANG: 'absen', KONTRAK_BERAKHIR: 'karyawan', SLIP_TERBIT: 'slip', GAJI_DIAJUKAN: 'penggajian', GAJI_DIKEMBALIKAN: 'penggajian', DOKUMEN_ULANG: 'dokumen', DOKUMEN_KURANG: 'dokumen', DOKUMEN_BERAKHIR: 'dokumen', DOKUMEN_BERAKHIR_HRD: 'dokumen-tim?tab=habis',
-  SP_TERBIT: 'surat', SP_INGAT: 'surat', SP_CABUT: 'surat', SP_BERAKHIR: 'surat', SP_USULAN: 'peringatan?tab=usulan', SP_USULAN_HASIL: 'peringatan', SP_TANGGAPAN: 'peringatan?tab=berlaku', SP_INGAT_HRD: 'peringatan?tab=berlaku' };
+  SP_TERBIT: 'surat', SP_INGAT: 'surat', SP_CABUT: 'surat', SP_BERAKHIR: 'surat', SP_USULAN: 'peringatan?tab=usulan', SP_USULAN_HASIL: 'peringatan', SP_TANGGAPAN: 'peringatan?tab=berlaku', SP_INGAT_HRD: 'peringatan?tab=berlaku',
+  PINJAMAN_BARU: 'pinjaman-tim?tab=menunggu', PINJAMAN_KABAR: 'pinjaman', PINJAMAN_HRD: 'pinjaman-tim?tab=berjalan' };
 
 function hpAktif_() { return settingYa_('NOTIF_HP_AKTIF') && !!prop_('VAPID_PUBLIK'); }
 /** dipakai pemicu pengingat: selama belum ada HP yang terdaftar, kanal ini dianggap belum ada (pengingat hari itu tidak ditandai selesai sebelum ada yang bisa menerimanya) */
@@ -6084,6 +6112,7 @@ function siapkanKunciHp_() {
 /** halaman yang dibuka saat notifikasi diketuk */
 function tujuanHp_(event, ref) {
   if (event === 'PENGAJUAN_TERTAHAN' && ref === 'klaim') return 'klaim-tim';                     // isinya klaim semua
+  if (event === 'PENGAJUAN_TERTAHAN' && ref === 'pinjaman') return 'pinjaman-tim?tab=menunggu';
   if (/^PENGAJUAN_/.test(event) && ref && DB.get('Klaim', ref)) return event === 'PENGAJUAN_BARU' ? 'klaim-tim' : 'klaim';     // klaim biaya memakai kejadian yang sama dengan pengajuan
   if (event === 'PENGUMUMAN' && ref) return 'kabar?id=' + ref;
   if (/^TUKAR_/.test(event) && ref) return 'pengajuan?buka=' + ref;
@@ -6867,6 +6896,289 @@ function contohPeringatan_(now) {
   return jumlah + ' surat peringatan.';
 }
 
+/* ===== backend/20_Pinjaman.gs ===== */
+/**
+ * ============================================================
+ *  PINJAMAN KARYAWAN (mulai server 1.14.0)
+ *  Alur: karyawan mengajukan dan menyetujui potongan gaji → HRD memutuskan (di atas OWNER_AMBANG_PINJAMAN diteruskan ke Owner) →
+ *        uang dicairkan → cicilan masuk sendiri ke slip gaji (hitungSlip_) sampai lunas. Tanpa bunga.
+ *  - status: menunggu, konfirmasi (jumlah atau cicilannya diubah, menunggu karyawan setuju), disetujui (belum dicairkan), berjalan, lunas, ditolak, dibatalkan.
+ *  - Sisa utang tidak disimpan, selalu dihitung: nominal − dibayar_awal − semua baris Bayar_Pinjaman. Slip yang ditarik menghapus barisnya, jadi sisanya kembali sendiri.
+ *  - Denda, cicilan, dan potongan lain digabung paling banyak separuh upah (PP 36/2021 Pasal 65). Cicilan yang tidak muat dikurangi dan kekurangannya ditagih bulan berikutnya.
+ *  - Potongan utang perlu persetujuan tertulis karyawan: bunyinya dan waktunya disimpan di setuju_isi dan setuju_pada.
+ *  - Hanya HRD, Owner, dan Super Admin yang melihat pinjaman orang lain. Atasan tidak.
+ * ============================================================
+ */
+var PINJAMAN_MIN = 100000, PINJAMAN_KALI = 60, PINJAMAN_PROSES = ['menunggu', 'konfirmasi', 'disetujui'];
+var KEPERLUAN_PINJAMAN = ['Kesehatan', 'Pendidikan', 'Rumah atau tempat tinggal', 'Kendaraan', 'Pernikahan atau keluarga', 'Kebutuhan mendesak', 'Lainnya'];
+
+/* ---------- Hitungan ---------- */
+function bolehPinjam_(k) { return !!k && k.status === 'aktif' && !k.deleted_at && k.role !== 'OWNER' && k.role !== 'SUPERADMIN'; }
+function pinjamanDari_(id) { return DB.all('Pinjaman').filter(function (x) { return x.id_karyawan === id; }); }
+function petaBayar_() { var m = {}; DB.all('Bayar_Pinjaman').forEach(function (b) { (m[b.id_pinjaman] = m[b.id_pinjaman] || []).push(b); }); return m; }
+function terbayar_(x, bayar) { return num_(x.dibayar_awal) + (bayar || []).reduce(function (n, b) { return n + num_(b.nominal); }, 0); }
+function sisaPinjaman_(x, bayar) { return Math.max(0, num_(x.nominal) - terbayar_(x, bayar)); }
+/** cicilan dibulatkan ke atas ke ribuan, yang terakhir menyesuaikan. Pembulatan hanya dipakai bila jumlah cicilannya tidak jadi berkurang. */
+function cicilanPer_(nominal, kali) { var n = nominal / kali; return n >= 1000 * kali ? Math.ceil(n / 1000) * 1000 : Math.ceil(n); }
+function slipTerbit_(id, periode) { var s = DB.get('Slip_Gaji', id + '_' + periode); return !!s && s.status === 'terbit'; }
+/** nama bulan bila slip periode itu sudah dihitung tetapi belum terbit: perlu dihitung ulang supaya perubahannya masuk */
+function slipDraf_(id, periode) { var s = DB.get('Slip_Gaji', id + '_' + periode); return s && !s.deleted_at && s.status !== 'terbit' ? namaPeriode_(periode) : ''; }
+function ubahBulan_(x) { return parseJson_(x.ubah, {}) || {}; }
+/** yang ditagih pada satu periode, sebelum dibatasi separuh upah. Potongan bulan tertentu bisa diubah HRD (0 = dilewati). */
+function tagihanPinjaman_(x, periode, sisa) { if (x.mulai > periode || sisa <= 0) return 0; var u = ubahBulan_(x)[periode]; return Math.min(sisa, u ? num_(u.j) : num_(x.cicilan)); }
+/** perkiraan potongan berikutnya: [{p, n, j, u: alasan bila diubah HRD}] */
+function rencanaPinjaman_(x, sisa) {
+  var kini = periodeMemuat_(tanggal_(zonaKaryawan_(DB.get('Karyawan', x.id_karyawan)))), p = modulAktif_('GAJI') ? geserPeriode_(kini, -1) : kini, ubah = ubahBulan_(x), hasil = [], i; if (x.mulai > p) p = x.mulai;
+  for (i = 0; i < 200 && sisa > 0; i++, p = geserPeriode_(p, 1)) { if (slipTerbit_(x.id_karyawan, p)) continue; var j = tagihanPinjaman_(x, p, sisa); hasil.push({ p: p, n: namaPeriode_(p), j: j, u: ubah[p] ? ubah[p].a : '' }); sisa -= j; }
+  return hasil;
+}
+/** periode yang masih bisa dipilih sebagai awal potongan: slipnya belum terbit */
+function pilihanMulai_(k) {
+  var p = periodeMemuat_(tanggal_(zonaKaryawan_(k))), kini = p, hasil = [], i; for (i = 0; i < 8 && hasil.length < 5; i++, p = geserPeriode_(p, 1)) if (!slipTerbit_(k.id, p)) hasil.push({ p: p, n: namaPeriode_(p), kini: p === kini ? 1 : 0 });
+  return hasil;
+}
+function upahPinjaman_(k) { var hari = tanggal_(zonaKaryawan_(k)), kg = komponenGaji_(k, periodeMemuat_(hari)); return kg && kg.gaji_pokok ? pokokSebulan_(k, kg, hari) + jumlahDaftar_(kg.tetap) : 0; }
+function masaKerja_(k, hari) { var m = String(k.tanggal_masuk || '').slice(0, 10); if (!tglValid_(m)) return null; if (m > hari) return 0; var n = selisihBulan_(m.slice(0, 7), hari.slice(0, 7)); return tambahBulan_(m, n) > hari ? n - 1 : n; }
+/** potongan tetap di data gaji yang masih berjalan pada periode itu */
+function potonganTetap_(k, periode) { var kg = komponenGaji_(k, periode); return kg ? kg.potongan.filter(function (x) { return cicilanKe_(x, periode); }) : []; }
+/** ruang untuk cicilan baru: separuh upah dikurangi potongan tetap dan cicilan lain yang berjalan. -1 = data gaji belum diisi, jadi tidak bisa dihitung */
+function ruangCicilan_(k, kecuali) {
+  var upah = upahPinjaman_(k); if (!upah) return -1; var bayar = petaBayar_(), depan = geserPeriode_(periodeMemuat_(tanggal_(zonaKaryawan_(k))), 1);
+  return Math.max(0, Math.floor(upah / 2) - jumlahDaftar_(potonganTetap_(k, depan)) - pinjamanDari_(k.id).reduce(function (n, x) { return n + (x.status === 'berjalan' && x.id !== kecuali ? Math.min(num_(x.cicilan), sisaPinjaman_(x, bayar[x.id])) : 0); }, 0));
+}
+/** boleh mengajukan? bila tidak, alasannya dalam kalimat untuk karyawan */
+function syaratPinjam_(k) {
+  var hari = tanggal_(zonaKaryawan_(k)), punya = pinjamanDari_(k.id), bayar = petaBayar_(), upah = upahPinjaman_(k), ruang = ruangCicilan_(k), kaliGaji = settingAngka_('PINJAMAN_MAKS_GAJI'), masa = settingAngka_('PINJAMAN_MASA_KERJA'), lama = masaKerja_(k, hari), keluar = String(k.tanggal_keluar || '').slice(0, 10);
+  var o = { bisa: true, alasan: '', min: PINJAMAN_MIN, maks: 0, ruang: ruang, kaliMaks: Math.max(1, Math.round(settingAngka_('PINJAMAN_MAKS_KALI')) || 12), mulai: pilihanMulai_(k).slice(0, 4), keperluan: KEPERLUAN_PINJAMAN }, tolak = function (t) { if (o.bisa) { o.bisa = false; o.alasan = t; } };
+  var jalan = punya.filter(function (x) { return x.status === 'berjalan'; });
+  if (!settingYa_('PINJAMAN_AJUKAN')) tolak('Pengajuan lewat aplikasi sedang ditutup. Tanyakan ke HRD.'); if (!bolehPinjam_(k)) tolak('Akun ini tidak memakai fitur pinjaman.');
+  if (punya.some(function (x) { return PINJAMAN_PROSES.indexOf(x.status) > -1; })) tolak('Pengajuan Anda yang sebelumnya masih diproses.'); if (settingYa_('PINJAMAN_SATU') && jalan.length) tolak('Pinjaman berikutnya bisa diajukan setelah yang sekarang lunas.');
+  if (tglValid_(keluar)) tolak('Anda tercatat berhenti bekerja pada ' + tglIndo_(keluar) + '.'); if (masa > 0 && lama !== null && lama < masa) tolak('Pinjaman bisa diajukan setelah bekerja ' + masa + ' bulan. Masa kerja Anda ' + (lama > 0 ? 'baru ' + lama + ' bulan.' : 'belum satu bulan.'));
+  if (upah) {
+    if (kaliGaji > 0) { o.maks = Math.floor((upah * kaliGaji - jalan.reduce(function (n, x) { return n + sisaPinjaman_(x, bayar[x.id]); }, 0)) / 50000) * 50000; if (o.maks < PINJAMAN_MIN) tolak('Batas pinjaman Anda sudah terpakai. Anda bisa mengajukan lagi setelah sisanya berkurang.'); }
+    if (ruang < 10000) tolak('Potongan gaji Anda sudah mencapai separuh upah, batas menurut aturan ketenagakerjaan.');
+  }
+  if (!o.bisa) o.maks = 0; return o;
+}
+function persetujuanPotong_(x) { return 'Saya setuju ' + rp_(x.cicilan) + ' dipotong dari gaji saya setiap bulan, mulai gaji ' + namaPeriode_(x.mulai) + ', sampai pinjaman ' + rp_(x.nominal) + ' lunas. Bila saya berhenti bekerja sebelum lunas, sisanya saya selesaikan dengan perusahaan.'; }
+function pinjamanTeks_(x) { return rp_(x.nominal) + ', dicicil ' + num_(x.kali) + ' kali'; }
+function perluOwnerPinjaman_(nominal) { var a = settingAngka_('OWNER_AMBANG_PINJAMAN'); return a > 0 && nominal > a; }
+function bolehPutusPinjaman_(me, x, lingkup) {
+  if (x.status !== 'menunggu' || x.id_karyawan === me.id || levelFitur_(me, 'pinjaman') !== 'crud') return false; if (pemutusGaji_(me)) return true;
+  return num_(x.tahap, 1) < 2 && (lingkup || cakupan_(me))(DB.get('Karyawan', x.id_karyawan));
+}
+/** pinjaman sendiri yang diubah saat diputuskan dan menunggu jawaban orangnya */
+function pinjamanJawab_(id) { return modulAktif_('PINJAMAN') ? pinjamanDari_(id).filter(function (x) { return x.status === 'konfirmasi'; }).length : 0; }
+/** untuk menu dan lonceng */
+function lencanaPinjaman_(me, b, lingkup) {
+  if (!modulAktif_('PINJAMAN')) return;
+  if (!lingkup) { var k = DB.get('Karyawan', me.id), punya = pinjamanDari_(me.id); b.pinjaman_ada = punya.length || (settingYa_('PINJAMAN_AJUKAN') && bolehPinjam_(k)) ? 1 : 0; b.pinjaman_jawab = pinjamanJawab_(me.id); return; }
+  if (levelFitur_(me, 'pinjaman') !== 'crud') return; b.pinjaman = 0; b.pinjaman_cair = 0;
+  DB.all('Pinjaman').forEach(function (x) { if (bolehPutusPinjaman_(me, x, lingkup)) b.pinjaman++; if (x.status === 'disetujui' && !gajiSendiri_(me, x.id_karyawan) && lingkup(DB.get('Karyawan', x.id_karyawan))) b.pinjaman_cair++; });
+}
+
+/* ---------- Sambungan ke slip gaji ---------- */
+/** bahan untuk satu putaran hitung gaji: pinjaman yang berjalan beserta sisanya */
+function bahanPinjaman_(punya) { var m = {}; if (!modulAktif_('PINJAMAN')) return m; var bayar = petaBayar_(); DB.all('Pinjaman').forEach(function (x) { if (x.status === 'berjalan' && (!punya || punya[x.id_karyawan])) (m[x.id_karyawan] = m[x.id_karyawan] || []).push({ x: x, sisa: sisaPinjaman_(x, bayar[x.id]) }); }); return m; }
+/** cicilan pada satu slip. ruang = paling banyak yang boleh dipotong. j = dipotong, m = seharusnya, s = sisa sesudahnya */
+function cicilanSlip_(daftar, periode, ruang) {
+  var hasil = [], sisa = 0;
+  (daftar || []).forEach(function (y) { var m = tagihanPinjaman_(y.x, periode, y.sisa), j = m <= ruang ? m : Math.floor(Math.max(0, ruang) / 1000) * 1000; ruang -= j; sisa += y.sisa - j; if (m) hasil.push({ id: y.x.id, j: j, m: m, s: y.sisa - j }); });
+  return { baris: hasil, sisa: sisa };
+}
+function kabariPinjaman_(k, x, judul, isi, singkat) { kirimNotif_('PINJAMAN_KABAR', [{ penerima: penerimaDari_(k), vars: { judul: judul, isi: isi, singkat: singkat || 'Ketuk untuk melihat rinciannya.', link: tautan_('pinjaman') }, refId: x.id }]); }
+function jejakPinjaman_(id, tahap, oleh, keputusan, catatan, waktu) { DB.insert('Riwayat_Persetujuan', [{ id_pengajuan: id, tahap: tahap, id_penyetuju: oleh || '', keputusan: keputusan, waktu: waktu || waktu_(), catatan: catatan || '' }]); }
+/** lunas atau belum, setelah pembayaran bertambah atau dibatalkan */
+function periksaLunas_(id, oleh, waktu, diam) {
+  var x = DB.get('Pinjaman', id), sisa = sisaPinjaman_(x, DB.all('Bayar_Pinjaman').filter(function (b) { return b.id_pinjaman === id; }));
+  if (x.status === 'berjalan' && !sisa) { DB.update('Pinjaman', id, { status: 'lunas', lunas_pada: waktu || waktu_() }); jejakPinjaman_(id, 9, oleh, 'lunas', '', waktu); if (!diam) kabariPinjaman_(DB.get('Karyawan', x.id_karyawan), x, 'Pinjaman Anda lunas', 'Pinjaman ' + rp_(x.nominal) + ' sudah lunas. Gaji Anda tidak dipotong cicilan ini lagi.', 'Gaji Anda tidak dipotong cicilan ini lagi.'); }
+  else if (x.status === 'lunas' && sisa) { DB.update('Pinjaman', id, { status: 'berjalan', lunas_pada: '' }); jejakPinjaman_(id, 9, oleh, 'berjalan lagi', 'Ada pembayaran yang dibatalkan', waktu); }
+  return sisa;
+}
+/** slip terbit: cicilannya dicatat sebagai pembayaran */
+function catatCicilan_(baris, k, periode, idSlip, oleh, waktu, diam) {
+  (baris || []).forEach(function (c) { if (!(c.j > 0)) return; var w = waktu || waktu_(); DB.insert('Bayar_Pinjaman', [{ id_pinjaman: c.id, id_karyawan: k.id, periode: periode, tanggal: w.slice(0, 10), nominal: c.j, cara: 'gaji', id_slip: idSlip, dicatat_oleh: oleh || '', catatan: '', created_at: w, updated_at: w }]); periksaLunas_(c.id, oleh, waktu, diam); });
+}
+/** slip ditarik: cicilan dari slip itu dianggap belum dibayar */
+function batalCicilan_(idSlip, oleh) { DB.all('Bayar_Pinjaman').filter(function (b) { return b.id_slip === idSlip; }).forEach(function (b) { DB.hapus('Bayar_Pinjaman', b.id); periksaLunas_(b.id_pinjaman, oleh); }); }
+
+/* ---------- Untuk layar ---------- */
+function ringkasPinjaman_(x, bayar) {
+  var utang = x.status === 'berjalan', lunas = x.status === 'lunas', proses = PINJAMAN_PROSES.indexOf(x.status) > -1, dibayar = utang || lunas ? terbayar_(x, bayar) : 0, sisa = utang ? sisaPinjaman_(x, bayar) : 0, r = utang || proses ? rencanaPinjaman_(x, utang ? sisa : num_(x.nominal)) : [];
+  return { id: x.id, nominal: num_(x.nominal), kali: num_(x.kali), cicilan: num_(x.cicilan), mulai: x.mulai, mulaiNama: namaPeriode_(x.mulai), keperluan: x.keperluan || '', status: x.status, tahap: num_(x.tahap, 1), dibuat: x.created_at, dibayar: dibayar, sisa: sisa, cair: x.cair_tanggal || '', cara: x.cara_cair || '', lunas: x.lunas_pada || '',
+    asal: parseJson_(x.asal, null), catatan: x.catatan_penyetuju || '', berikut: r.filter(function (y) { return y.j > 0; })[0] || null, selesai: r.length ? r[r.length - 1].n : '', catatanLuar: x.setuju_isi === SETUJU_LUAR ? 1 : 0 };
+}
+var SETUJU_LUAR = 'Persetujuan tertulis di luar aplikasi.';
+function rincianPinjaman_(x, bayar) {
+  var o = ringkasPinjaman_(x, bayar), sisa = num_(x.nominal) - num_(x.dibayar_awal), utang = x.status === 'berjalan';
+  o.awal = num_(x.dibayar_awal); o.setuju = x.setuju_pada || ''; o.setujuIsi = x.setuju_isi || ''; o.rencana = utang || PINJAMAN_PROSES.indexOf(x.status) > -1 ? rencanaPinjaman_(x, utang ? o.sisa : num_(x.nominal)).slice(0, 60) : [];
+  o.bayar = (bayar || []).slice().sort(function (a, b) { return a.tanggal === b.tanggal ? (a.created_at < b.created_at ? -1 : 1) : a.tanggal < b.tanggal ? -1 : 1; }).map(function (b) { sisa -= num_(b.nominal); return { id: b.id, tanggal: b.tanggal, periode: b.periode ? namaPeriode_(b.periode) : '', nominal: num_(b.nominal), cara: b.cara, catatan: b.catatan || '', oleh: namaRef_('Karyawan', b.dicatat_oleh), sisa: Math.max(0, sisa) }; }).reverse();
+  o.riwayat = DB.all('Riwayat_Persetujuan').filter(function (r) { return r.id_pengajuan === x.id; }).sort(function (a, b) { return a.waktu < b.waktu ? -1 : a.waktu > b.waktu ? 1 : num_(a.tahap) - num_(b.tahap); }).map(function (r) { return { tahap: num_(r.tahap), oleh: namaRef_('Karyawan', r.id_penyetuju) || 'Sistem', keputusan: r.keputusan, waktu: r.waktu, catatan: r.catatan }; });
+  o.pt = setting_('NAMA_PERUSAHAAN'); return o;
+}
+/** yang perlu diketahui sebelum memutuskan */
+function bahanPutus_(k, x) {
+  var hari = tanggal_(zonaKaryawan_(k)), upah = upahPinjaman_(k), ruang = ruangCicilan_(k, x ? x.id : ''), bayar = petaBayar_(), lain = pinjamanDari_(k.id).filter(function (y) { return !x || y.id !== x.id; }), depan = geserPeriode_(periodeMemuat_(hari), 1), kontrak = k.status_kerja === 'Kontrak (PKWT)' ? String(k.akhir_kontrak || '').slice(0, 10) : '';
+  return { upah: upah, ruang: ruang, masaKerja: masaKerja_(k, hari), kontrak: tglValid_(kontrak) ? kontrak : '', keluar: String(k.tanggal_keluar || '').slice(0, 10), tetap: potonganTetap_(k, depan).map(function (y) { return { n: y.n, j: y.j }; }), lunas: lain.filter(function (y) { return y.status === 'lunas'; }).length,
+    berjalan: lain.filter(function (y) { return y.status === 'berjalan'; }).map(function (y) { return { sisa: sisaPinjaman_(y, bayar[y.id]), cicilan: num_(y.cicilan) }; }), mulai: pilihanMulai_(k), kaliMaks: PINJAMAN_KALI, ambangOwner: settingAngka_('OWNER_AMBANG_PINJAMAN') };
+}
+
+/* ---------- Pekerjaan harian: karyawan yang berhenti dan masih punya sisa pinjaman ---------- */
+function ingatkanPinjaman_() {
+  if (!modulAktif_('PINJAMAN')) return 0; var bayar = petaBayar_(), orang = {}, n = 0;
+  DB.all('Pinjaman').forEach(function (x) { if (x.status === 'berjalan') orang[x.id_karyawan] = (orang[x.id_karyawan] || 0) + sisaPinjaman_(x, bayar[x.id]); });
+  Object.keys(orang).forEach(function (id) {
+    var k = DB.get('Karyawan', id), keluar = k ? String(k.tanggal_keluar || '').slice(0, 10) : ''; if (!k || lewatiNotif_(k) || !tglValid_(keluar) || !orang[id]) return; var sisa = selisihHari_(tanggal_(zonaKaryawan_(k)), keluar); if (sisa !== 7 && sisa !== 0) return;
+    n += kirimKeAdmin_('PINJAMAN_HRD', k, { judul: 'Sisa pinjaman ' + k.nama + ' belum lunas', isi: k.nama + ' berhenti bekerja pada ' + tglIndo_(keluar) + ' dan masih punya sisa pinjaman ' + rp_(orang[id]) + '. Sepakati cara melunasinya sebelum hari itu.', singkat: 'Berhenti bekerja ' + tglIndo_(keluar) + '. Ketuk untuk melihat sisanya.', link: tautan_('pinjaman-tim?tab=berjalan') }, k.id) || 0;
+  }); return n;
+}
+
+function aksiPinjaman_() {
+  var hariOrang = function (k) { return tanggal_(zonaKaryawan_(k)); }, baru10 = function () { return fmt_(new Date(Date.now() - 600000), ZONA_DEFAULT, 'yyyy-MM-dd HH:mm:ss'); };
+  var bayarDari = function (id) { return DB.all('Bayar_Pinjaman').filter(function (b) { return b.id_pinjaman === id; }); };
+  var milikku = function (ctx, id) { var x = DB.get('Pinjaman', id); wajib_(x && !x.deleted_at && x.id_karyawan === ctx.me.id, 'Pinjaman tidak ditemukan.'); return x; };
+  /** pinjaman orang lain dalam cakupan. ubah = tidak boleh milik sendiri */
+  var punya = function (ctx, id, ubah) { var x = DB.get('Pinjaman', id), k = x && DB.get('Karyawan', x.id_karyawan); wajib_(x && !x.deleted_at && k && cakupan_(ctx.me)(k), 'Pinjaman tidak ditemukan dalam cakupan Anda. Muat ulang halaman ini.'); wajib_(!ubah || !gajiSendiri_(ctx.me, k.id), 'Pinjaman Anda sendiri diurus Owner atau Super Admin.'); return { x: x, k: k }; };
+  var periksa = function (f) { if (Object.keys(f).length) throw galat_('VALIDATION', f[Object.keys(f)[0]], f); };
+  var keOwner = function (k, x) { DB.all('Karyawan').filter(function (o) { return o.role === 'OWNER' && o.status === 'aktif'; }).forEach(function (o) { kirimNotif_('PINJAMAN_BARU', [{ penerima: penerimaDari_(o), vars: { nama_pengaju: k.nama, rincian: pinjamanTeks_(x), link: tautan_('pinjaman-tim?tab=menunggu') }, refId: x.id }]); }); };
+  var keHrd = function (k, x, judul, isi, tab) { kirimKeAdmin_('PINJAMAN_HRD', k, { judul: judul, isi: isi, singkat: 'Ketuk untuk membukanya.', link: tautan_('pinjaman-tim?tab=' + tab) }, x.id); };
+  /** jumlah, lama cicilan, dan bulan mulai. Bulan yang slipnya sudah terbit digeser ke bulan berikutnya yang masih bisa dipotong. */
+  var bacaAngka = function (k, p, f, kaliMaks) {
+    var o = { nominal: Math.round(num_(p.nominal)), kali: Math.round(num_(p.kali)), mulai: String(p.mulai || '') }, pilih = pilihanMulai_(k); if (!(o.nominal >= PINJAMAN_MIN && o.nominal <= 1e9)) f.nominal = 'Paling sedikit ' + rp_(PINJAMAN_MIN) + '.'; if (!(o.kali >= 1 && o.kali <= kaliMaks)) f.kali = 'Antara 1 dan ' + kaliMaks + ' kali.';
+    if (!pilih.some(function (y) { return y.p === o.mulai; })) { if (POLA_PERIODE.test(o.mulai) && o.mulai < pilih[pilih.length - 1].p) o.mulai = pilih.filter(function (y) { return y.p > o.mulai; })[0].p; else f.mulai = 'Pilih bulan.'; }
+    o.cicilan = f.nominal || f.kali ? 0 : cicilanPer_(o.nominal, o.kali); return o;
+  };
+  var cekRuang = function (k, o, f, sendiri, kecuali) { var r = ruangCicilan_(k, kecuali); if (r > -1 && o.cicilan > r && !f.kali && !f.nominal) f.kali = 'Cicilan ' + rp_(o.cicilan) + ' terlalu besar. ' + (sendiri ? 'Gaji Anda' : 'Gajinya') + ' bisa dipotong paling banyak ' + rp_(r) + ' sebulan. Perbanyak jumlah cicilan atau kurangi pinjamannya.'; };
+
+  return {
+    /* ---------- Karyawan ---------- */
+    'pinjaman.saya': { fn: function (ctx) {
+      wajibModul_('PINJAMAN'); var k = DB.get('Karyawan', ctx.me.id), bayar = petaBayar_();
+      return { syarat: syaratPinjam_(k), lewatGaji: modulAktif_('GAJI'), nama: k.nama, daftar: pinjamanDari_(k.id).sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; }).map(function (x) { return Object.assign(rincianPinjaman_(x, bayar[x.id]), { orang: { nama: k.nama, nik: k.nik, jabatan: k.jabatan || '', departemen: namaRef_('Departemen', k.id_departemen) } }); }) };
+    } },
+    'pinjaman.ajukan': { tulis: true, fn: function (ctx, p) {
+      wajibModul_('PINJAMAN'); var k = DB.get('Karyawan', ctx.me.id), f = {}, jenis = String(p.jenis || ''), ket = teks_(p.keterangan, 200), perlu = jenis + (ket ? ': ' + ket : '');
+      var sama = pinjamanDari_(k.id).filter(function (x) { return x.status === 'menunggu' && num_(x.nominal) === Math.round(num_(p.nominal)) && num_(x.kali) === Math.round(num_(p.kali)) && x.keperluan === perlu && x.created_at >= baru10(); })[0]; if (sama) return { id: sama.id, pesan: 'Pengajuan pinjaman terkirim.' };      // tombol ditekan lagi karena jawaban pertama tidak sampai
+      var s = syaratPinjam_(k); wajib_(s.bisa, s.alasan); var o = bacaAngka(k, p, f, s.kaliMaks);
+      if (KEPERLUAN_PINJAMAN.indexOf(jenis) < 0) f.jenis = 'Pilih salah satu.'; else if (jenis === 'Lainnya' && ket.length < 5) f.keterangan = 'Jelaskan singkat keperluannya.'; if (s.maks && o.nominal > s.maks) f.nominal = 'Paling banyak ' + rp_(s.maks) + '.'; cekRuang(k, o, f, true); if (p.setuju !== true) f.setuju = 'Centang dulu persetujuan potongan gajinya.'; periksa(f);
+      var tahap = k.role === 'HRD' ? 2 : 1, w = waktu_(), x = DB.insert('Pinjaman', [{ id_karyawan: k.id, nominal: o.nominal, kali: o.kali, cicilan: o.cicilan, mulai: o.mulai, keperluan: perlu, status: 'menunggu', tahap: tahap, setuju_pada: w, setuju_isi: persetujuanPotong_(o), dibuat_oleh: k.id }])[0];
+      jejakPinjaman_(x.id, 0, k.id, 'diajukan', '', w); audit_(ctx, 'pinjaman.ajukan', 'Pinjaman', x.id, null, { nominal: o.nominal, kali: o.kali, mulai: o.mulai });
+      if (tahap === 2) keOwner(k, x); else kirimKeAdmin_('PINJAMAN_BARU', k, { nama_pengaju: k.nama, rincian: pinjamanTeks_(x), link: tautan_('pinjaman-tim?tab=menunggu') }, x.id); return { id: x.id, pesan: 'Pengajuan terkirim. ' + (tahap === 2 ? 'Owner' : 'HRD') + ' akan memeriksanya.' };
+    } },
+    /* jumlah atau cicilannya diubah saat diputuskan: karyawan menyetujui yang baru, atau membatalkan */
+    'pinjaman.jawab': { tulis: true, fn: function (ctx, p) {
+      wajibModul_('PINJAMAN'); var x = milikku(ctx, p.id), k = DB.get('Karyawan', ctx.me.id), w = waktu_(); if (p.setuju === true && x.status === 'disetujui') return { pesan: 'Anda sudah menyetujuinya.' }; wajib_(x.status === 'konfirmasi', 'Pinjaman ini tidak sedang menunggu jawaban Anda. Muat ulang halaman ini.');
+      if (p.setuju !== true) { DB.update('Pinjaman', x.id, { status: 'dibatalkan' }); jejakPinjaman_(x.id, 3, k.id, 'dibatalkan', 'Karyawan tidak setuju dengan perubahannya', w); audit_(ctx, 'pinjaman.jawab', 'Pinjaman', x.id, null, { setuju: false }); keHrd(k, x, k.nama + ' tidak melanjutkan pinjaman', 'Perubahannya tidak disetujui, jadi pengajuannya dibatalkan.', 'riwayat'); return { pesan: 'Pengajuan dibatalkan. HRD diberi tahu.' }; }
+      DB.update('Pinjaman', x.id, { status: 'disetujui', setuju_pada: w, setuju_isi: persetujuanPotong_(x) }); jejakPinjaman_(x.id, 3, k.id, 'menyetujui perubahan', '', w); audit_(ctx, 'pinjaman.jawab', 'Pinjaman', x.id, null, { setuju: true, nominal: num_(x.nominal), kali: num_(x.kali) });
+      keHrd(k, x, k.nama + ' menyetujui pinjamannya', 'Perubahannya sudah disetujui. Pinjaman siap dicairkan.', 'berjalan'); return { pesan: 'Tersimpan. HRD akan mencairkan pinjaman Anda.' };
+    } },
+    'pinjaman.batal': { tulis: true, fn: function (ctx, p) {
+      wajibModul_('PINJAMAN'); var x = milikku(ctx, p.id), k = DB.get('Karyawan', ctx.me.id); if (x.status === 'dibatalkan') return { pesan: 'Pengajuan dibatalkan.' }; wajib_(PINJAMAN_PROSES.indexOf(x.status) > -1, x.status === 'berjalan' ? 'Pinjaman ini sudah dicairkan, jadi tidak bisa dibatalkan.' : 'Pengajuan ini sudah selesai diputuskan.');
+      DB.update('Pinjaman', x.id, { status: 'dibatalkan' }); jejakPinjaman_(x.id, 3, k.id, 'dibatalkan', ''); audit_(ctx, 'pinjaman.batal', 'Pinjaman', x.id, { status: x.status }, { status: 'dibatalkan' }); return { pesan: 'Pengajuan dibatalkan.' };
+    } },
+
+    /* ---------- HRD dan Owner ---------- */
+    'pinjaman.list': { roles: ROLE_GAJI, fn: function (ctx) {
+      wajibModul_('PINJAMAN'); var me = ctx.me, lingkup = cakupan_(me), bayar = petaBayar_(), urus = levelFitur_(me, 'pinjaman') === 'crud', kini = periodeMemuat_(tanggal_()), total = { piutang: 0, orang: {}, bulanIni: 0, masuk: 0 }, bt = bahanTunggu_(), utang = {};
+      var daftar = DB.all('Pinjaman').filter(function (x) { return lingkup(DB.get('Karyawan', x.id_karyawan)); }).map(function (x) {
+        var k = DB.get('Karyawan', x.id_karyawan), o = Object.assign(kepalaSp_(k), ringkasPinjaman_(x, bayar[x.id]), { keluar: String(k.tanggal_keluar || '').slice(0, 10), sendiri: gajiSendiri_(me, k.id) ? 1 : 0 });
+        if (x.status === 'menunggu') { o.bisa = bolehPutusPinjaman_(me, x, lingkup); o.tunggu = ringkasTunggu_(x, bt); } if (x.status === 'berjalan') { total.piutang += o.sisa; total.orang[k.id] = 1; utang[k.id] = (utang[k.id] || 0) + o.sisa; if (!slipTerbit_(k.id, kini)) total.bulanIni += tagihanPinjaman_(x, kini, o.sisa); } (bayar[x.id] || []).forEach(function (b) { if (b.cara === 'gaji' && b.periode === kini) { total.bulanIni += num_(b.nominal); total.masuk += num_(b.nominal); } }); return o;
+      }).sort(function (a, b) { return a.dibuat < b.dibuat ? 1 : -1; });
+      return { urus: urus, lewatGaji: modulAktif_('GAJI'), periode: namaPeriode_(kini), total: { piutang: total.piutang, orang: Object.keys(total.orang).length, bulanIni: total.bulanIni, masuk: total.masuk }, daftar: daftar,
+        pilihan: urus ? DB.all('Karyawan').filter(function (k) { return bolehPinjam_(k) && lingkup(k) && !gajiSendiri_(me, k.id); }).map(function (k) { return { id: k.id, nama: k.nama, nik: k.nik, departemen: namaRef_('Departemen', k.id_departemen), sisa: utang[k.id] || 0 }; }).sort(function (a, b) { return a.nama < b.nama ? -1 : 1; }) : [] };
+    } },
+    'pinjaman.detail': { roles: ROLE_GAJI, fn: function (ctx, p) {
+      wajibModul_('PINJAMAN'); var s = p.id ? punya(ctx, p.id) : null, k = s ? s.k : DB.get('Karyawan', p.id_karyawan); wajib_(k && cakupan_(ctx.me)(k), 'Karyawan tidak ditemukan dalam cakupan Anda.'); var kepala = Object.assign(kepalaSp_(k), { status_kerja: k.status_kerja || '', bahan: bahanPutus_(k, s && s.x), lewatGaji: modulAktif_('GAJI') }); if (!s) return kepala;
+      var x = s.x, kg = komponenGaji_(k), crud = levelFitur_(ctx.me, 'pinjaman') === 'crud' && !gajiSendiri_(ctx.me, k.id);
+      return Object.assign(kepala, rincianPinjaman_(x, bayarDari(x.id)), { bisa: bolehPutusPinjaman_(ctx.me, x), urus: crud, orang: { nama: k.nama, nik: k.nik, jabatan: k.jabatan || '', departemen: namaRef_('Departemen', k.id_departemen) }, bank: kg ? kg.bank : '', no_rekening: kg ? kg.no_rekening : '', nama_rekening: kg ? kg.nama_rekening : '' });
+    } },
+    'pinjaman.putus': { tulis: true, roles: ROLE_GAJI, fn: function (ctx, p) {
+      wajibModul_('PINJAMAN'); var me = ctx.me, s = punya(ctx, p.id, true), x = s.x, k = s.k, setuju = p.keputusan === 'setujui', catatan = teks_(p.catatan, 300), tahap = num_(x.tahap, 1), w = waktu_(), f = {};
+      wajib_(x.status === 'menunggu', 'Pengajuan ini baru saja diputuskan atau dibatalkan. Muat ulang halaman ini.'); wajib_(bolehPutusPinjaman_(me, x), tahap > 1 ? 'Pengajuan ini menunggu keputusan Owner.' : 'Anda tidak bisa memutuskan pengajuan ini.');
+      if (!setuju) {
+        wajib_(catatan.length >= 3, 'Tuliskan alasannya untuk karyawan.', { catatan: 'Wajib diisi.' }); DB.update('Pinjaman', x.id, { status: 'ditolak', id_penyetuju: me.id, tanggal_keputusan: w, catatan_penyetuju: catatan }); jejakPinjaman_(x.id, tahap, me.id, 'ditolak', catatan, w); audit_(ctx, 'pinjaman.putus', 'Pinjaman', x.id, null, { karyawan: k.nama, keputusan: 'tolak', catatan: catatan });
+        kabariPinjaman_(k, x, 'Pengajuan pinjaman tidak disetujui', 'Pinjaman ' + pinjamanTeks_(x) + ' tidak disetujui. Catatan: ' + catatan); return { status: 'ditolak', pesan: 'Pengajuan ditolak. ' + k.nama + ' diberi tahu.' };
+      }
+      var lama = { nominal: num_(x.nominal), kali: num_(x.kali), mulai: x.mulai }, asal = parseJson_(x.asal, null) || lama, o = bacaAngka(k, Object.assign({}, lama, { nominal: p.nominal === undefined ? lama.nominal : p.nominal, kali: p.kali === undefined ? lama.kali : p.kali, mulai: p.mulai || lama.mulai }), f, PINJAMAN_KALI); cekRuang(k, o, f, false, x.id); periksa(f);
+      var beda = o.nominal !== num_(asal.nominal) || o.kali !== num_(asal.kali) || o.mulai < asal.mulai, diubah = o.nominal !== lama.nominal || o.kali !== lama.kali || o.mulai !== lama.mulai, isi = Object.assign({}, o, { id_penyetuju: me.id, catatan_penyetuju: catatan, asal: beda ? JSON.stringify(asal) : '' }), ket = [diubah ? 'Diubah menjadi ' + pinjamanTeks_(o) + ', mulai gaji ' + namaPeriode_(o.mulai) : '', catatan].filter(String).join('. ');
+      var naik = tahap === 1 && !pemutusGaji_(me) && perluOwnerPinjaman_(o.nominal); if (naik) isi.tahap = 2; else { isi.status = beda ? 'konfirmasi' : 'disetujui'; isi.tanggal_keputusan = w; }
+      DB.update('Pinjaman', x.id, isi); jejakPinjaman_(x.id, tahap, me.id, 'disetujui', ket, w); audit_(ctx, 'pinjaman.putus', 'Pinjaman', x.id, lama, { karyawan: k.nama, keputusan: 'setujui', nominal: o.nominal, kali: o.kali, mulai: o.mulai, ke_owner: naik });
+      if (naik) { keOwner(k, x); return { status: 'menunggu', pesan: 'Diteruskan ke Owner karena lebih dari ' + rp_(settingAngka_('OWNER_AMBANG_PINJAMAN')) + '.' }; }
+      if (beda) { kabariPinjaman_(k, x, 'Pinjaman Anda perlu persetujuan Anda', 'Pengajuan Anda disetujui dengan perubahan: ' + pinjamanTeks_(x) + '. Buka aplikasi untuk menyetujui atau membatalkan.', 'Ada perubahan jumlah atau cicilan. Ketuk untuk menjawab.'); return { status: 'konfirmasi', pesan: 'Disetujui dengan perubahan. Menunggu persetujuan ' + k.nama + '.' }; }
+      kabariPinjaman_(k, x, 'Pengajuan pinjaman disetujui', 'Pinjaman ' + pinjamanTeks_(x) + ' disetujui. Anda diberi tahu lagi saat uangnya dicairkan.'); if (me.role === 'OWNER') keHrd(k, x, 'Pinjaman ' + k.nama + ' disetujui Owner', 'Pinjaman siap dicairkan.', 'berjalan');
+      return { status: 'disetujui', pesan: 'Pinjaman ' + k.nama + ' disetujui. Tandai setelah uangnya dicairkan.' };
+    } },
+    'pinjaman.cair': { tulis: true, roles: ROLE_GAJI, fn: function (ctx, p) {
+      wajibModul_('PINJAMAN'); var s = punya(ctx, p.id, true), x = s.x, k = s.k, hari = hariOrang(k), tgl = String(p.tanggal || hari), cara = p.cara === 'tunai' ? 'tunai' : 'transfer', w = waktu_(), pilih = pilihanMulai_(k).filter(function (y) { return y.p >= x.mulai; }); if (x.status === 'berjalan' && x.cair_pada >= baru10()) return { pesan: 'Pinjaman sudah ditandai cair.' };
+      wajib_(x.status === 'disetujui', x.status === 'konfirmasi' ? k.nama + ' belum menyetujui perubahannya.' : 'Pinjaman ini tidak sedang menunggu pencairan. Muat ulang halaman ini.'); wajib_(tglValid_(tgl) && tgl <= hari && tgl >= tambahHari_(hari, -60), 'Tanggal cair paling akhir hari ini, paling lama 60 hari yang lalu.', { tanggal: 'Periksa tanggalnya.' });
+      var mulai = pilih.length && x.mulai < pilih[0].p ? pilih[0].p : x.mulai;                       // slip bulan itu keburu terbit: mulai dari bulan berikutnya
+      DB.update('Pinjaman', x.id, { status: 'berjalan', cair_pada: w, cair_tanggal: tgl, cara_cair: cara, mulai: mulai }); jejakPinjaman_(x.id, 4, ctx.me.id, 'dicairkan', (cara === 'tunai' ? 'Tunai' : 'Transfer') + ', ' + tglIndo_(tgl), w); audit_(ctx, 'pinjaman.cair', 'Pinjaman', x.id, { status: 'disetujui' }, { karyawan: k.nama, nominal: num_(x.nominal), cara: cara, tanggal: tgl, mulai: mulai });
+      kabariPinjaman_(k, x, 'Pinjaman Anda sudah dicairkan', rp_(x.nominal) + ' sudah diberikan (' + cara + ', ' + tglIndo_(tgl) + '). Cicilan ' + rp_(x.cicilan) + ' dipotong mulai gaji ' + namaPeriode_(mulai) + '.'); return { slip: slipDraf_(k.id, mulai), pesan: 'Ditandai sudah cair. Cicilan mulai dipotong di gaji ' + namaPeriode_(mulai) + '.' };
+    } },
+    /* pembayaran di luar slip: dilunasi lebih cepat, atau sisa yang dibayar saat berhenti */
+    'pinjaman.bayar': { tulis: true, roles: ROLE_GAJI, fn: function (ctx, p) {
+      wajibModul_('PINJAMAN'); var s = punya(ctx, p.id, true), x = s.x, k = s.k, hari = hariOrang(k), tgl = String(p.tanggal || hari), cara = p.cara === 'tunai' ? 'tunai' : 'transfer', j = Math.round(num_(p.nominal)), b = bayarDari(x.id), sisa = sisaPinjaman_(x, b), f = {};
+      if (b.some(function (y) { return y.cara === cara && num_(y.nominal) === j && y.tanggal === tgl && y.created_at >= baru10(); })) return { sisa: sisa, pesan: 'Pembayaran ini sudah tercatat.' }; wajib_(x.status === 'berjalan', 'Pinjaman ini tidak sedang berjalan. Muat ulang halaman ini.');
+      if (!(j > 0)) f.nominal = 'Isi jumlahnya.'; else if (j > sisa) f.nominal = 'Sisa pinjamannya ' + rp_(sisa) + '.'; if (!tglValid_(tgl) || tgl > hari || (x.cair_tanggal && tgl < x.cair_tanggal)) f.tanggal = 'Antara tanggal cair dan hari ini.'; periksa(f);
+      DB.insert('Bayar_Pinjaman', [{ id_pinjaman: x.id, id_karyawan: k.id, periode: '', tanggal: tgl, nominal: j, cara: cara, id_slip: '', dicatat_oleh: ctx.me.id, catatan: teks_(p.catatan, 200) }]); audit_(ctx, 'pinjaman.bayar', 'Pinjaman', x.id, { sisa: sisa }, { karyawan: k.nama, nominal: j, cara: cara, tanggal: tgl, sisa: sisa - j });
+      var kini = periksaLunas_(x.id, ctx.me.id); if (kini) kabariPinjaman_(k, x, 'Pembayaran pinjaman dicatat', rp_(j) + ' (' + cara + ', ' + tglIndo_(tgl) + ') sudah dicatat. Sisa pinjaman Anda ' + rp_(kini) + '.'); return { sisa: kini, pesan: kini ? 'Pembayaran dicatat. Sisanya ' + rp_(kini) + '.' : 'Pinjaman ' + k.nama + ' lunas.' };
+    } },
+    'pinjaman.hapusBayar': { tulis: true, roles: ROLE_GAJI, fn: function (ctx, p) {
+      wajibModul_('PINJAMAN'); var b = DB.get('Bayar_Pinjaman', p.id_bayar); wajib_(b && !b.deleted_at, 'Pembayaran tidak ditemukan. Muat ulang halaman ini.'); var s = punya(ctx, b.id_pinjaman, true), alasan = teks_(p.alasan, 200); wajib_(b.cara !== 'gaji', 'Cicilan dari slip gaji dibatalkan dengan menarik slipnya.'); wajib_(alasan.length >= 3, 'Tuliskan alasannya.', { alasan: 'Wajib diisi.' });
+      DB.hapus('Bayar_Pinjaman', b.id); jejakPinjaman_(s.x.id, 9, ctx.me.id, 'pembayaran dibatalkan', rp_(b.nominal) + ', ' + tglIndo_(b.tanggal) + '. ' + alasan); var sisa = periksaLunas_(s.x.id, ctx.me.id); audit_(ctx, 'pinjaman.hapusBayar', 'Pinjaman', s.x.id, { nominal: num_(b.nominal), tanggal: b.tanggal }, { karyawan: s.k.nama, alasan: alasan });
+      kabariPinjaman_(s.k, s.x, 'Catatan pembayaran dibatalkan', 'Catatan pembayaran ' + rp_(b.nominal) + ' tanggal ' + tglIndo_(b.tanggal) + ' dibatalkan HRD. Alasan: ' + alasan + '. Sisa pinjaman Anda ' + rp_(sisa) + '.'); return { sisa: sisa, pesan: 'Catatan pembayaran dibatalkan. Sisanya ' + rp_(sisa) + '.' };
+    } },
+    /* potongan satu bulan diubah: 0 = bulan itu dilewati, '' = kembali ke cicilan biasa */
+    'pinjaman.atur': { tulis: true, roles: ROLE_GAJI, fn: function (ctx, p) {
+      wajibModul_('PINJAMAN'); var s = punya(ctx, p.id, true), x = s.x, k = s.k, per = String(p.periode || ''), sisa = sisaPinjaman_(x, bayarDari(x.id)), kembali = p.nominal === '' || p.nominal === null || p.nominal === undefined, j = Math.round(num_(p.nominal)), alasan = teks_(p.alasan, 200), ubah = ubahBulan_(x), f = {}; wajib_(x.status === 'berjalan', 'Pinjaman ini tidak sedang berjalan. Muat ulang halaman ini.');
+      if (!rencanaPinjaman_(x, sisa).concat(pilihanMulai_(k)).some(function (r) { return r.p === per && r.p >= x.mulai; })) f.periode = 'Slip bulan itu sudah terbit atau di luar jadwal cicilan.'; if (!kembali && (j < 0 || j > sisa)) f.nominal = 'Antara 0 dan ' + rp_(sisa) + '.'; if (!kembali && alasan.length < 3) f.alasan = 'Wajib diisi.'; periksa(f);
+      if (kembali) delete ubah[per]; else ubah[per] = { j: j, a: alasan }; DB.update('Pinjaman', x.id, { ubah: JSON.stringify(ubah) }); var n = namaPeriode_(per), isi = kembali ? 'kembali ' + rp_(x.cicilan) : j ? 'menjadi ' + rp_(j) : 'dilewati, tidak dipotong';
+      jejakPinjaman_(x.id, 9, ctx.me.id, 'potongan diubah', n + ' ' + isi + (alasan ? '. ' + alasan : '')); audit_(ctx, 'pinjaman.atur', 'Pinjaman', x.id, null, { karyawan: k.nama, periode: per, nominal: kembali ? 'biasa' : j, alasan: alasan }); kabariPinjaman_(k, x, 'Cicilan ' + n + ' diubah', 'Cicilan pinjaman Anda di gaji ' + n + ' ' + isi + '.' + (alasan ? ' Alasan: ' + alasan + '.' : ''), 'Ketuk untuk melihat jadwalnya.');
+      return { slip: slipDraf_(k.id, per), pesan: 'Cicilan ' + n + ' ' + isi + '.' };
+    } },
+    /* dibatalkan HRD selama belum ada yang dibayar */
+    'pinjaman.tutup': { tulis: true, roles: ROLE_GAJI, fn: function (ctx, p) {
+      wajibModul_('PINJAMAN'); var s = punya(ctx, p.id, true), x = s.x, alasan = teks_(p.alasan, 200); wajib_(x.status === 'konfirmasi' || x.status === 'disetujui' || x.status === 'berjalan', 'Pinjaman ini tidak bisa dibatalkan. Muat ulang halaman ini.'); wajib_(!bayarDari(x.id).length, 'Sudah ada cicilan yang tercatat, jadi pinjaman ini tidak bisa dibatalkan.'); wajib_(alasan.length >= 3, 'Tuliskan alasannya.', { alasan: 'Wajib diisi.' });
+      DB.update('Pinjaman', x.id, { status: 'dibatalkan', catatan_penyetuju: alasan }); jejakPinjaman_(x.id, 9, ctx.me.id, 'dibatalkan', alasan); audit_(ctx, 'pinjaman.tutup', 'Pinjaman', x.id, { status: x.status }, { karyawan: s.k.nama, alasan: alasan }); kabariPinjaman_(s.k, x, 'Pinjaman dibatalkan', 'Pinjaman ' + pinjamanTeks_(x) + ' dibatalkan HRD. Alasan: ' + alasan + '.'); return { pesan: 'Pinjaman ' + s.k.nama + ' dibatalkan.' };
+    } },
+    /* pinjaman yang sudah berjalan sebelum memakai aplikasi, atau yang disepakati di luar aplikasi */
+    'pinjaman.catat': { tulis: true, roles: ROLE_GAJI, fn: function (ctx, p) {
+      wajibModul_('PINJAMAN'); var k = DB.get('Karyawan', p.id_karyawan), f = {}, w = waktu_(); wajib_(bolehPinjam_(k) && cakupan_(ctx.me)(k), 'Karyawan tidak ditemukan dalam cakupan Anda.', { id_karyawan: 'Pilih karyawan.' }); wajibBukanSendiri_(ctx.me, k);
+      var hari = hariOrang(k), nominal = Math.round(num_(p.nominal)), sudah = Math.round(num_(p.sudah)), cicilan = Math.round(num_(p.cicilan)), mulai = String(p.mulai || ''), tgl = String(p.tanggal || hari), perlu = teks_(p.keperluan, 200), r = ruangCicilan_(k);
+      var sama = pinjamanDari_(k.id).filter(function (x) { return x.status === 'berjalan' && num_(x.nominal) === nominal && num_(x.cicilan) === cicilan && x.created_at >= baru10(); })[0]; if (sama) return { id: sama.id, pesan: 'Pinjaman ini sudah tercatat.' };
+      if (!(nominal >= PINJAMAN_MIN && nominal <= 1e9)) f.nominal = 'Paling sedikit ' + rp_(PINJAMAN_MIN) + '.'; if (!(sudah >= 0 && sudah < nominal)) f.sudah = 'Harus kurang dari jumlah pinjamannya.'; if (!(cicilan >= 1000 && cicilan <= nominal)) f.cicilan = 'Isi cicilan sebulan.'; else if (r > -1 && cicilan > r) f.cicilan = 'Gajinya bisa dipotong paling banyak ' + rp_(r) + ' sebulan.';
+      else if (!f.nominal && nominal / cicilan > 240) f.cicilan = 'Terlalu kecil, lunasnya lebih dari 20 tahun.'; if (!pilihanMulai_(k).some(function (y) { return y.p === mulai; })) f.mulai = 'Pilih bulan.'; if (!tglValid_(tgl) || tgl > hari) f.tanggal = 'Paling akhir hari ini.'; if (p.perjanjian !== true) f.perjanjian = 'Potongan gaji perlu persetujuan tertulis karyawan.'; periksa(f);
+      var x = DB.insert('Pinjaman', [{ id_karyawan: k.id, nominal: nominal, kali: Math.ceil(nominal / cicilan), cicilan: cicilan, mulai: mulai, keperluan: perlu, status: 'berjalan', tahap: 1, id_penyetuju: ctx.me.id, tanggal_keputusan: w, setuju_pada: '', setuju_isi: SETUJU_LUAR, cair_pada: w, cair_tanggal: tgl, cara_cair: p.cara === 'tunai' ? 'tunai' : 'transfer', dibayar_awal: sudah, dibuat_oleh: ctx.me.id }])[0];
+      jejakPinjaman_(x.id, 0, ctx.me.id, 'dicatat', sudah ? 'Sudah dibayar sebelumnya ' + rp_(sudah) : '', w); audit_(ctx, 'pinjaman.catat', 'Pinjaman', x.id, null, { karyawan: k.nama, nominal: nominal, sudah: sudah, cicilan: cicilan, mulai: mulai });
+      kabariPinjaman_(k, x, 'Pinjaman Anda dicatat di aplikasi', 'Sisa ' + rp_(nominal - sudah) + ', cicilan ' + rp_(cicilan) + ' sebulan mulai gaji ' + namaPeriode_(mulai) + '. Bila angkanya tidak cocok, hubungi HRD.', 'Periksa angkanya. Ketuk untuk melihat.'); return { id: x.id, slip: slipDraf_(k.id, mulai), pesan: 'Pinjaman ' + k.nama + ' dicatat. Cicilan mulai dipotong di gaji ' + namaPeriode_(mulai) + '.' };
+    } }
+  };
+}
+
+/* ---------- Data contoh ----------
+ * isiContohPinjaman(): menambah pinjaman contoh untuk karyawan contoh yang SUDAH ada. Jalankan dari editor bila perlu. Aman diulang. */
+function isiContohPinjaman() { pastikanSkema_(); var h = ''; kunci_(function () { h = contohPinjaman_(Date.now()); }); Logger.log('✅ Contoh: ' + h); return h; }
+/** slipAwal = periode slip contoh pertama yang akan dibuat (cicilannya ikut dipotong di slip itu). Kosong = slipnya sudah terbit, jadi cicilan lama dicatat sebagai sudah dibayar. */
+function contohPinjaman_(now, slipAwal) {
+  var orang = DB.all('Karyawan').filter(penandaContoh_), nama = {}, hari = tanggal_(ZONA_DEFAULT, new Date(now)), kini = periodeMemuat_(hari), hrd = orang.filter(function (k) { return k.role === 'HRD'; })[0], owner = orang.filter(function (k) { return k.role === 'OWNER'; })[0], n = 0; orang.forEach(function (k) { nama[k.nama] = k; });
+  if (!orang.length || !hrd) return 'belum ada karyawan contoh. Jalankan isiDataContoh() dulu.'; if (DB.all('Pinjaman').some(function (x) { return penandaContoh_(DB.get('Karyawan', x.id_karyawan)); })) return 'pinjaman contoh sudah ada.';
+  if (prop_('DEMO_MODE') === '1') { if (DB.get('Pengaturan', 'PINJAMAN_SATU')) DB.update('Pengaturan', 'PINJAMAN_SATU', { nilai: 'tidak' }); else DB.insert('Pengaturan', [{ id: 'PINJAMAN_SATU', nilai: 'tidak', keterangan: PENGATURAN_DEFAULT.PINJAMAN_SATU[1] }]); }       // supaya karyawan demo yang masih mencicil tetap bisa mencoba mengajukan
+  var pukul = function (lalu, jam) { return tambahHari_(hari, -lalu) + ' ' + jam + ':00'; };
+  var pinjam = function (siapa, nominal, kali, perlu, lalu, status, o) {
+    var k = nama[siapa]; if (!k || k.status !== 'aktif') return null; o = o || {}; var w = pukul(lalu, '10:15'), mulai = o.mulai || geserPeriode_(kini, 1), isi = { nominal: nominal, kali: kali, cicilan: cicilanPer_(nominal, kali), mulai: mulai }, putus = lalu ? pukul(lalu - 1, '14:20') : '', jalan = status === 'berjalan'; n++;
+    var x = DB.insert('Pinjaman', [Object.assign({ id_karyawan: k.id, keperluan: perlu, status: status, tahap: o.tahap || 1, setuju_pada: w, setuju_isi: persetujuanPotong_(isi), dibuat_oleh: k.id, created_at: w, updated_at: w }, isi, status !== 'menunggu' || o.tahap ? { id_penyetuju: hrd.id, catatan_penyetuju: o.catatan || '' } : {}, status !== 'menunggu' ? { tanggal_keputusan: putus } : {}, jalan ? { cair_pada: pukul(lalu - 2, '09:30'), cair_tanggal: tambahHari_(hari, 2 - lalu), cara_cair: 'transfer' } : {}, o.kolom)])[0];
+    jejakPinjaman_(x.id, 0, k.id, 'diajukan', '', w); if (status !== 'menunggu' || o.tahap) jejakPinjaman_(x.id, 1, hrd.id, status === 'ditolak' ? 'ditolak' : 'disetujui', o.ket || o.catatan || '', putus); if (jalan) jejakPinjaman_(x.id, 4, hrd.id, 'dicairkan', 'Transfer, ' + tglIndo_(tambahHari_(hari, 2 - lalu)), pukul(lalu - 2, '09:30')); return x;
+  };
+  var awal = slipAwal || kini, lama = slipAwal ? selisihHari_(slipAwal + '-01', hari) + 12 : 75, kolom = function (k) { return slipAwal ? {} : { dibayar_awal: k }; };
+  pinjam('Budi Santoso', 3e6, 6, 'Pendidikan: biaya masuk sekolah anak', lama, 'berjalan', { mulai: awal, kolom: kolom(1e6) });
+  if (slipAwal) pinjam('Siti Rahmawati', 15e5, 2, 'Kesehatan: kacamata dan periksa gigi', lama + 3, 'berjalan', { mulai: awal });      // lunas dengan sendirinya setelah dua slip contoh terbit
+  pinjam('Andi Pratama', 6e6, 10, 'Rumah atau tempat tinggal: perbaikan atap', slipAwal ? lama - 26 : 45, 'berjalan', { mulai: slipAwal ? geserPeriode_(slipAwal, 1) : kini, kolom: Object.assign(kolom(6e5), { ubah: JSON.stringify((function () { var u = {}; u[geserPeriode_(kini, 1)] = { j: 0, a: 'Permintaan karyawan, ada keperluan keluarga' }; return u; })()) }) });
+  pinjam('Dewi Puspitasari', 25e5, 5, 'Pernikahan atau keluarga', 2, 'menunggu'); pinjam('Yoga Saputra', 7e6, 12, 'Kendaraan: uang muka motor untuk kunjungan pelanggan', 4, 'menunggu', { tahap: 2, ket: 'Masa kerja dan catatan kehadirannya baik.' });
+  pinjam('Fajar Nugroho', 3e6, 6, 'Kebutuhan mendesak: servis motor', 5, 'konfirmasi', { ket: 'Diubah menjadi Rp3.000.000, dicicil 6 kali, mulai gaji ' + namaPeriode_(geserPeriode_(kini, 1)), catatan: 'Jumlahnya disesuaikan supaya cicilannya lebih ringan.', kolom: { asal: JSON.stringify({ nominal: 5e6, kali: 5, mulai: geserPeriode_(kini, 1) }) } });
+  pinjam('Rina Wulandari', 2e6, 4, 'Pendidikan: kursus komputer', 3, 'disetujui'); pinjam('Agus Setiawan', 4e6, 8, 'Lainnya: modal usaha keluarga', 20, 'ditolak', { catatan: 'Anggaran pinjaman bulan ini sudah habis. Silakan ajukan lagi bulan depan.' });
+  return n + ' pinjaman karyawan.';
+}
+
   function __reset() { _JWT_HP = null; _DB = {}; _PEND = {}; _APP = {}; _NQ = 0; _PROP = null; _PROP_UBAH = {}; _PROP_HAPUS = {}; _VERS = null; _SS = null; _SH = {}; }
   function siap() {
     if (!G._state.props.SPREADSHEET_ID) { G._state.props.DEMO_MODE = '1'; __reset(); setupAppEnvironment(); __reset(); isiDataContoh(); __reset(); simpan(G._state); }
@@ -6941,6 +7253,7 @@ function contohPeringatan_(now) {
       });
       G._state.props.CUTI_CONTOH = '1'; __reset(); simpan(G._state);
     }
+    if (G._state.props.PINJAM_CONTOH !== '1') { __reset(); pastikanSkema_(); __reset(); isiContohPinjaman(); G._state.props.PINJAM_CONTOH = '1'; __reset(); simpan(G._state); }   // demo lama: tambah pinjaman karyawan
     if (G._state.props.SP_CONTOH !== '1') { __reset(); pastikanSkema_(); __reset(); isiContohPeringatan(); G._state.props.SP_CONTOH = '1'; __reset(); simpan(G._state); }   // demo lama: tambah surat peringatan
     if (G._state.props.DOK_CONTOH !== '1') { __reset(); pastikanSkema_(); __reset(); isiContohDokumen(); G._state.props.DOK_CONTOH = '1'; __reset(); simpan(G._state); }   // demo lama: tambah dokumen dan kontak darurat
     return Promise.resolve();

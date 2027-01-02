@@ -303,3 +303,15 @@ Semua halaman diperiksa di lebar 280–430 px (tegak), HP mendatar, dan tablet. 
 - **SP 3 yang masih berlaku berhenti di sana.** Aplikasi menyebut bahwa langkah berikutnya diputuskan di luar aplikasi. Tombol untuk memberhentikan orang tidak disediakan.
 - **Dicabut, bukan dihapus.** Surat yang keliru tetap terlihat beserta alasan pencabutannya, di layar maupun di PDF.
 - **Di Beranda paling banyak dua kotak.** Surat dari HRD didahulukan, pengumuman mengalah.
+
+## Tambahan 1.18.0: pinjaman karyawan
+
+- **Yang paling besar adalah sisanya,** bukan jumlah pinjamannya. Itu yang ditanyakan orang setiap bulan. Di bawahnya bilah kemajuan, potongan berikutnya, dan bulan lunasnya.
+- **Cicilan dihitung saat angka diketik.** Orang memilih berdasarkan "Rp500.000 sebulan sampai Juli", bukan berdasarkan jumlah pinjamannya.
+- **Batas disebut sebagai jalan keluar.** "Gaji Anda hanya bisa dipotong Rp2.600.000 sebulan. Pilih paling sedikit 2 kali", bukan hanya "melebihi batas".
+- **Persetujuan menyebut angkanya.** Kalimat di samping centang memuat cicilan, bulan mulai, dan jumlahnya. Bila angkanya diubah, centangnya lepas, karena yang disetujui bukan lagi angka itu.
+- **Angka yang diubah HRD harus disetujui lagi.** Karyawan melihat yang diajukan dan yang disetujui berdampingan. Yang tidak berubah ditulis "Tetap", supaya matanya langsung ke yang berbeda.
+- **Bahan keputusan ada di tempat memutuskan.** Gaji, ruang potongan, masa kerja, kontrak, dan pinjaman lain tampil di laci pengajuan, tanpa membuka data gaji.
+- **Tombolnya "Tandai sudah cair", bukan "Cairkan".** Aplikasi tidak mengirim uang, dan tombol tidak boleh memberi kesan sebaliknya.
+- **Sisa pinjaman orang yang berhenti tidak dipotong sekaligus.** Aplikasi memberi tahu lebih awal dan menyerahkan kesepakatannya kepada orangnya.
+- **Atasan tidak melihat pinjaman anggota timnya,** dan hal itu ditulis di halaman karyawan. Orang yang sedang butuh uang tidak ingin atasannya tahu.

@@ -97,7 +97,7 @@ Router.daftar('beranda', {
     return ctx.data().then(function (h) {
       if (ctx.basi()) return;
       var b = Luring.timpa(h[0]), me = Sesi.me, z = b.zona || Jam.zona, jenis = b.berikut, bl = b.bulan;
-      Kabar.selaras(b.kabar); selarasAjakan(b.ajakan); if (b.dokumen) selarasDokumen(b.dokumen.ulang.length); if (b.surat !== undefined) selarasSurat(b.surat);
+      Kabar.selaras(b.kabar); selarasAjakan(b.ajakan); if (b.dokumen) selarasDokumen(b.dokumen.ulang.length); if (b.surat !== undefined) selarasSurat(b.surat); if (b.pinjaman !== undefined) selarasPinjaman(b.pinjaman);
       if (ctx.st.jarakUntuk !== (b.cabang && b.cabang.nama)) { ctx.st.jarak = null; ctx.st.jarakUntuk = b.cabang && b.cabang.nama; }
       var jarak = function () { return ctx.st.jarak === undefined ? null : ctx.st.jarak; };
       var punya = (Sesi.boot && Sesi.boot.menu) || [], baru = [['Kunjungan', 'route', 'jingga', 'kunjungan'], ['Klaim', 'receipt', 'hijau', 'klaim'], ['Slip gaji', 'wallet', 'kuning', 'slip']].filter(function (x) { return punya.indexOf(x[3]) > -1; });
@@ -105,8 +105,8 @@ Router.daftar('beranda', {
         ['Jadwal', 'calendar-days', 'kuning', 'jadwal'], ['Riwayat', 'file-text', 'biru', 'riwayat'], ['Kartu QR', 'qr-code', 'abu', 'profil?lihat=qr'], ['Profil', 'circle-user-round', 'mawar', 'profil']];
       // selalu delapan ubin. Menu baru menggantikan yang sudah punya jalan lain: Riwayat dan Profil ada di navigasi, Koreksi ada di Riwayat dan Pengajuan
       if (baru.length) { var ubin = function (n) { return menu.filter(function (x) { return x[0] === n; })[0]; }, lama = ['Jadwal', 'Kartu QR', 'Koreksi', 'Riwayat', 'Profil'].map(ubin); menu = ['Izin', 'Cuti', 'Lembur'].map(ubin).concat(baru, lama).slice(0, 8); }
-      var kotak = Luring.kotak() + kotakAjakan(b.ajakan) + kotakLupaPulang(b) + kotakSurat(b.surat), pernah = b.masuk || bl.hadir + bl.terlambat + bl.ditandai > 0;
-      if (!b.surat || kotak.split('kotak-luring').length < 3) kotak += kotakKabar(b.kabar);      // surat dari HRD lebih penting daripada pengumuman
+      var kotak = Luring.kotak() + kotakAjakan(b.ajakan) + kotakLupaPulang(b) + kotakSurat(b.surat) + kotakPinjaman(b.pinjaman), pernah = b.masuk || bl.hadir + bl.terlambat + bl.ditandai > 0;
+      if (!(b.surat || b.pinjaman) || kotak.split('kotak-luring').length < 3) kotak += kotakKabar(b.kabar);      // surat dari HRD dan pinjaman yang harus dijawab lebih penting daripada pengumuman
       // paling banyak dua kotak di atas kartu absen; sisanya tetap ditandai di lonceng dan menu Profil
       if (kotak.split('kotak-luring').length < 3) kotak += kotakDokumen(b.dokumen, false);
       // ajakan: satu saja, dan hanya bila tidak ada hal lain yang lebih penting. Notifikasi dulu (sekali ketuk, untuk yang sudah pernah absen), sesudah itu dokumen
@@ -765,6 +765,9 @@ function selarasDokumen(n) { var b = Sesi.boot && Sesi.boot.badge; if (!b || (b.
 function selarasSurat(belum, ada) { var b = Sesi.boot && Sesi.boot.badge; if (!b) return; ada = ada === undefined ? Math.max(b.surat_ada || 0, belum) : ada; if ((b.surat || 0) === belum && (b.surat_ada || 0) === ada) return; b.surat = belum; b.surat_ada = ada; Shell.gambarMenu(); }
 /* isinya sengaja tidak disebut: layar HP bisa terlihat orang lain */
 function kotakSurat(n) { return !n || !Sesi.boleh('surat') ? '' : '<a class="info-kotak kotak-luring kotak-kabar" href="#/surat?buka=1">' + ikon('mail') + '<span class="isi"><b>' + (n > 1 ? n + ' surat dari HRD belum Anda baca' : 'Ada surat dari HRD untuk Anda') + '</b><span>Baca, lalu tandai sudah dibaca.</span></span>' + ikon('chevron-right') + '</a>'; }
+/* pinjaman yang diubah HRD dan menunggu jawaban; jumlahnya juga tidak disebut. ada = pernah meminjam atau boleh mengajukan */
+function selarasPinjaman(jawab, ada) { var b = Sesi.boot && Sesi.boot.badge; if (!b) return; ada = ada === undefined ? b.pinjaman_ada || (jawab ? 1 : 0) : ada; if ((b.pinjaman_jawab || 0) === jawab && (b.pinjaman_ada || 0) === ada) return; b.pinjaman_jawab = jawab; b.pinjaman_ada = ada; Shell.gambarMenu(); }
+function kotakPinjaman(n) { return !n || !Sesi.boleh('pinjaman') ? '' : '<a class="info-kotak kotak-luring kotak-kabar" href="#/pinjaman">' + ikon('hand-coins') + '<span class="isi"><b>Pengajuan pinjaman Anda perlu dijawab</b><span>Ada perubahan dari HRD. Setujui atau batalkan.</span></span>' + ikon('chevron-right') + '</a>'; }
 /* Beranda: dokumen yang diminta ulang disebut lebih dulu. Yang belum lengkap cukup sebagai ajakan, hanya bila tidak ada hal lain, dan bisa ditunda seminggu. */
 function kotakDokumen(d, sepi) {
   if (!d || !Sesi.boleh('dokumen')) return ''; var u = d.ulang[0];
@@ -820,6 +823,7 @@ Router.daftar('profil', {
       ctx.el.innerHTML = '<div class="hal-sempit"><div class="kartu kartu-isi profil-kepala">' + avatar(p.nama, 'besar') + '<div><h1 class="judul-sedang">' + esc(p.nama) + '</h1><p class="redup">' + ([p.jabatan, p.departemen].filter(Boolean).map(esc).join(', ') || 'NIK ' + esc(p.nik)) + '</p><span class="lencana l-netral">' + esc(p.peran) + '</span></div></div>' +
         (Sesi.boleh('dokumen') ? '<a class="kartu kartu-cuti tautan-dok" href="#/dokumen"><span class="avatar w-biru">' + ikon('folder-lock') + '</span><span class="isi"><b>Dokumen & kontak darurat</b><small>' + ((Sesi.boot.badge || {}).dokumen_ulang ? Sesi.boot.badge.dokumen_ulang + ' dokumen perlu diunggah ulang' : 'KTP, ijazah, kontrak, dan yang dihubungi saat darurat') + '</small></span>' + ikon('chevron-right') + '</a>' : '') +
         (Sesi.boleh('surat') && (Sesi.boot.badge || {}).surat_ada ? '<a class="kartu kartu-cuti tautan-dok" href="#/surat"><span class="avatar ' + (Sesi.boot.badge.surat ? 'w-jingga' : 'w-abu') + '">' + ikon(Sesi.boot.badge.surat ? 'mail' : 'mail-open') + '</span><span class="isi"><b>Surat dari HRD</b><small>' + (Sesi.boot.badge.surat ? Sesi.boot.badge.surat + ' belum Anda baca' : 'Semua sudah Anda baca') + '</small></span>' + ikon('chevron-right') + '</a>' : '') +
+        (Sesi.boleh('pinjaman') && (Sesi.boot.badge || {}).pinjaman_ada ? '<a class="kartu kartu-cuti tautan-dok" href="#/pinjaman"><span class="avatar ' + (Sesi.boot.badge.pinjaman_jawab ? 'w-jingga' : 'w-hijau') + '">' + ikon('hand-coins') + '</span><span class="isi"><b>Pinjaman</b><small>' + (Sesi.boot.badge.pinjaman_jawab ? 'Ada perubahan yang perlu Anda jawab' : 'Ajukan, lihat sisa dan jadwal potongannya') + '</small></span>' + ikon('chevron-right') + '</a>' : '') +
         '<div class="kisi k2"><section class="kartu"><div class="kartu-kepala"><h2>Data diri</h2></div><div class="kartu-isi"><dl class="kunci-baris"><dt>NIK</dt><dd class="num">' + esc(p.nik) + '</dd><dt>Email</dt><dd>' + emailHtml(p.email) + '</dd><dt>No. HP</dt><dd class="num">' + esc(p.no_hp || '-') + '</dd>' +
         '<dt>Cabang</dt><dd>' + esc(p.cabang || '-') + '</dd><dt>Jadwal</dt><dd>' + esc(p.jadwal) + '</dd><dt>Bergabung</dt><dd>' + (p.tanggal_masuk ? tglIndo(p.tanggal_masuk, true) : '-') + '</dd></dl><p class="redup kecil" style="margin-top:12px">Perubahan data diri dilakukan oleh HRD.</p></div></section>' +
         '<section class="kartu-qr"><div class="qr" id="qr-saya" aria-label="Kode QR absensi"></div><div class="kq-isi"><div class="label-qr">Kartu QR absensi</div><h2>' + esc(p.nama) + '</h2><div class="num nik">' + esc(p.nik) + '</div>' +

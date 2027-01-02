@@ -49,8 +49,6 @@ function suratHtml(x) {
     s.bagian.map(function (b) { return '<h4>' + esc(b[0]) + '</h4><p>' + p(b[1]) + '</p>'; }).join('') +
     '<p class="surat-tgl">' + esc(s.tanggal) + '</p><div class="surat-ttd"><div><span>Yang memberikan</span><b>' + esc(s.ttd) + '</b>' + (s.jabatanTtd ? '<small>' + esc(s.jabatanTtd) + '</small>' : '') + '</div><div><span>Yang menerima</span><b>' + esc(s.nama) + '</b>' + (s.baca ? '<small>' + esc(s.baca) + '</small>' : '') + '</div></div><p class="surat-kaki">' + esc(s.catatan) + '</p></article>';
 }
-/* huruf bawaan PDF hanya mengenal huruf Latin: tanda kutip miring dari papan ketik HP diluruskan, emoji dibuang */
-function teksPdf(t) { return t.replace(/[\u2018-\u201B\u2032]/g, "'").replace(/[\u201C-\u201F\u2033]/g, '"').replace(/[\u2010-\u2015\u2212\u2022]/g, '-').replace(/\u2026/g, '...').replace(/[\u00A0\u2000-\u200A\u202F]/g, ' ').replace(/[^\n\x20-\x7E\u00A1-\u00FF]/g, ''); }
 /* PDF A4 dengan tempat tanda tangan basah, dibuat di perangkat ini */
 function unduhSurat(btn, x) { sibuk(btn, muatSkrip('vendor/jspdf.umd.min.js').then(function () { suratPdf(x); })).then(function () { Toast.sukses('Surat diunduh.'); }, function (e) { Toast.galat(pesanGalat(e)); }); }
 function suratPdf(x) {

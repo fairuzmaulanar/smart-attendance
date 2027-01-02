@@ -48,7 +48,7 @@ Kunci rahasia (kunci sesi, kunci enkripsi biometrik, token Fonnte) hanya tersimp
 
 > Bila Apps Script Anda berbahasa Inggris: **Project Settings** → **Show "appsscript.json" manifest file in editor**. Berkas bawaannya bernama `Code.gs`.
 
-### A3. Tempel 20 berkas backend
+### A3. Tempel 21 berkas backend
 Urutan yang disarankan (urutan sebenarnya bebas, karena semua berkas dibaca bersamaan):
 
 | No | Berkas | Isi |
@@ -73,6 +73,7 @@ Urutan yang disarankan (urutan sebenarnya bebas, karena semua berkas dibaca bers
 | 18 | `17_NotifikasiHP.gs` | Notifikasi langsung ke HP |
 | 19 | `18_Dokumen.gs` | Dokumen karyawan dan kontak darurat |
 | 20 | `19_Peringatan.gs` | Surat teguran dan surat peringatan |
+| 21 | `20_Pinjaman.gs` | Pinjaman karyawan dan cicilannya |
 
 Cara menempel:
 - **`appsscript.json`** sudah ada. Klik berkas itu, tekan **Ctrl+A**, lalu tempel isi berkas `appsscript.json` dari paket dan tekan **Ctrl+S**.
@@ -332,7 +333,7 @@ Catatan:
 | Mencoba data contoh | Jalankan `isiDataContoh`, lalu hapus dengan `hapusDataContoh` sebelum dipakai sungguhan. Lihat bagian F |
 | Naik dari versi 1.0.x ke 1.1.0 | Lihat bagian **G2** di bawah tabel ini |
 | Naik dari versi 1.1.0 ke 1.2.0 | Lihat bagian **G3** |
-| Naik dari versi 1.2.0 ke 1.13.0 | Lihat bagian **G4**, atau pasang otomatis lewat **G14** |
+| Naik dari versi 1.2.0 ke 1.14.0 | Lihat bagian **G4**, atau pasang otomatis lewat **G14** |
 | Memasang server dari GitHub tanpa menempel berkas | Lihat bagian **G14** |
 | Menghitung dan menerbitkan gaji | Lihat bagian **G5** |
 | Absen saat HP tidak ada sinyal | Lihat bagian **G7** |
@@ -343,6 +344,7 @@ Catatan:
 | Melihat siapa saja yang cuti sebelum menyetujui | Lihat bagian **G13** |
 | Mengumpulkan KTP, ijazah, kontrak, dan kontak darurat karyawan | Lihat bagian **G15** |
 | Memberi surat teguran atau surat peringatan | Lihat bagian **G16** |
+| Memberi pinjaman yang dicicil lewat potongan gaji | Lihat bagian **G17** |
 
 ### G2. Naik dari versi 1.0.x ke 1.1.0
 
@@ -370,22 +372,23 @@ Tidak ada tab atau kolom baru, dan data lama tidak berubah. Yang berubah adalah 
 - Karyawan tanpa jadwal (fleksibel) tidak pernah dihitung alpa atau terlambat.
 - Saat server ramai, absen yang dikirim ulang otomatis langsung tercatat tanpa pindai wajah ulang.
 
-### G4. Naik dari versi 1.2.0 ke 1.13.0
+### G4. Naik dari versi 1.2.0 ke 1.14.0
 
-Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, tanggal terakhir bekerja, upah minimum per cabang, uang kompensasi kontrak, absen tanpa sinyal, lupa sandi mandiri, pengingat absen masuk dan pulang menurut shift tiap orang, pengingat untuk atasan yang belum memutuskan pengajuan, notifikasi langsung ke HP, pengumuman yang tersimpan di aplikasi, tukar shift antar karyawan, kalender cuti tim untuk atasan dan HRD, dokumen karyawan dan kontak darurat, serta surat peringatan.
+Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, tanggal terakhir bekerja, upah minimum per cabang, uang kompensasi kontrak, absen tanpa sinyal, lupa sandi mandiri, pengingat absen masuk dan pulang menurut shift tiap orang, pengingat untuk atasan yang belum memutuskan pengajuan, notifikasi langsung ke HP, pengumuman yang tersimpan di aplikasi, tukar shift antar karyawan, kalender cuti tim untuk atasan dan HRD, dokumen karyawan dan kontak darurat, surat peringatan, serta pinjaman karyawan dengan cicilan otomatis.
 
 1. Di aplikasi, buka **Pengaturan** → **Sistem & backup** → **Backup sekarang**.
-2. Di Apps Script, klik **+** → **Skrip**, beri nama `19_Peringatan`, lalu tempel isinya. Ulangi untuk `18_Dokumen`, `17_NotifikasiHP`, dan `16_Operasional`. Bila berkasnya sudah ada, ganti isinya.
+2. Di Apps Script, klik **+** → **Skrip**, beri nama `20_Pinjaman`, lalu tempel isinya. Ulangi untuk `19_Peringatan`, `18_Dokumen`, `17_NotifikasiHP`, dan `16_Operasional`. Bila berkasnya sudah ada, ganti isinya.
 3. Ganti isi **13 berkas** berikut dengan urutan ini, lalu simpan satu per satu: `01_Inti`, `03_Akses`, `04_Kode`, `05_Auth`, `06_Absensi`, `08_Pengajuan`, `09_Admin`, `10_Laporan`, `11_ScanQR`, `12_Notifikasi`, `13_Migrasi`, `14_Setup`, dan **terakhir** `00_Config`. Kerjakan sekaligus sampai selesai, jangan ditinggal di tengah.
 4. Pilih fungsi **cekNotifikasiHP**, klik **▷ Jalankan**, lalu lihat hasilnya di Log eksekusi (penjelasannya di **G9**).
 5. **Deploy** → **Kelola deployment** → ikon pensil → **Versi: Versi baru** → **Deploy**.
-6. Buka aplikasi dan muat ulang. Sembilan tab baru (`Kunjungan`, `Klaim`, `Komponen_Gaji`, `Slip_Gaji`, `LanggananHP`, `Baca_Pengumuman`, `Dokumen_Karyawan`, `Kontak_Darurat`, `Surat_Peringatan`) dibuat otomatis, dan kolom baru ditambahkan di ujung tab `Karyawan`, `Cabang`, `Pengajuan`, `BlastWA`, dan `AntrianNotif`. Data lama tidak berubah.
+6. Buka aplikasi dan muat ulang. Sebelas tab baru (`Kunjungan`, `Klaim`, `Komponen_Gaji`, `Slip_Gaji`, `LanggananHP`, `Baca_Pengumuman`, `Dokumen_Karyawan`, `Kontak_Darurat`, `Surat_Peringatan`, `Pinjaman`, `Bayar_Pinjaman`) dibuat otomatis, dan kolom baru ditambahkan di ujung tab `Karyawan`, `Cabang`, `Pengajuan`, `BlastWA`, dan `AntrianNotif`. Data lama tidak berubah.
 
 Naik dari 1.3.0 sampai 1.8.1 memakai langkah yang sama. Dari versi yang lebih baru, cukup ganti isi berkas berikut dengan urutan ini, lalu lanjut ke langkah 5:
 
-- **Dari 1.12.0** (10 berkas): `19_Peringatan` (berkas baru), `05_Auth`, `06_Absensi`, `09_Admin`, `13_Migrasi`, `14_Setup`, `17_NotifikasiHP`, `18_Dokumen`, `04_Kode`, dan terakhir `00_Config`.
-- **Dari 1.11.0** (11 berkas): sama seperti di atas, ditambah `12_Notifikasi` sebelum `04_Kode`. Di sini `18_Dokumen` juga berkas baru.
-- **Dari 1.9.0 atau 1.10.0** (12 berkas): sama seperti dari 1.11.0, ditambah `08_Pengajuan` sebelum `04_Kode`.
+- **Dari 1.13.0** (11 berkas): `20_Pinjaman` (berkas baru), `05_Auth`, `06_Absensi`, `08_Pengajuan`, `12_Notifikasi`, `13_Migrasi`, `14_Setup`, `16_Operasional`, `17_NotifikasiHP`, `04_Kode`, dan terakhir `00_Config`.
+- **Dari 1.9.0 sampai 1.12.0** (14 berkas): sama seperti di atas, ditambah `09_Admin`, `18_Dokumen`, dan `19_Peringatan` sebelum `04_Kode`. Yang belum ada dibuat sebagai berkas baru.
+
+**Yang berubah sendiri di 1.14.0:** semua karyawan melihat menu **Pinjaman**. Yang sudah bekerja paling sedikit 6 bulan bisa mengajukan sampai satu kali gaji sebulan. HRD, Owner, dan Super Admin melihat menu **Pinjaman Karyawan** (lihat **G17**). Bila perusahaan tidak memberi pinjaman, pilih **Tidak** di **Pengaturan** → **Pinjaman karyawan** → **Pakai menu Pinjaman**. Gaji tidak berubah sampai ada pinjaman yang dicairkan.
 
 **Yang berubah sendiri di 1.13.0:** Super Admin, Owner, HRD, dan Manager melihat menu **Surat Peringatan** (lihat **G16**). Karyawan tidak melihat perubahan apa pun sampai ada surat untuknya. Bila belum ingin dipakai, pilih **Tidak** di **Pengaturan** → **Surat peringatan** → **Pakai menu Surat peringatan**.
 
@@ -403,7 +406,7 @@ Fitur yang tidak dipakai bisa dimatikan di **Pengaturan**, bagian **Kunjungan & 
 
 Karyawan yang sering bekerja di luar kantor: buka **Karyawan** → ubah datanya → centang **Karyawan lapangan**. Absennya tetap memakai wajah dan GPS, tetapi tidak ditolak karena jauh dari kantor.
 
-Bila data contoh Anda dibuat sebelum versi ini, jalankan `isiContohOperasional` sekali dari editor untuk menambah contoh kunjungan, klaim, dan gaji. Untuk contoh dokumen dan kontak darurat, jalankan `isiContohDokumen`.
+Bila data contoh Anda dibuat sebelum versi ini, jalankan `isiContohOperasional` sekali dari editor untuk menambah contoh kunjungan, klaim, dan gaji. Untuk contoh dokumen dan kontak darurat, jalankan `isiContohDokumen`. Untuk contoh pinjaman, jalankan `isiContohPinjaman`.
 
 ### G5. Menghitung dan menerbitkan gaji
 
@@ -749,6 +752,49 @@ Bila suratnya keliru, buka suratnya lalu tekan **Cabut surat** dan tulis alasann
 - Tidak ada yang bisa membuat surat untuk dirinya sendiri, dan surat tidak bisa dibuat untuk Owner atau Super Admin.
 
 **Batasnya:** aplikasi mencatat surat, bukan memutuskan pemutusan hubungan kerja. Setelah SP 3, langkah berikutnya mengikuti peraturan perusahaan dan aturan ketenagakerjaan. Tuliskan pasal peraturan perusahaan di kolom **Aturan yang dilanggar**, dan minta penasihat hukum memeriksa bila suratnya akan dipakai sebagai dasar pemutusan hubungan kerja.
+
+### G17. Pinjaman karyawan
+
+Butuh server 1.14.0 dan aplikasi 1.18.0. Langsung aktif setelah naik versi. Pinjamannya tanpa bunga, dan cicilannya masuk sendiri ke slip gaji.
+
+**Mengatur lebih dulu (Super Admin):** buka **Pengaturan** → **Pinjaman karyawan**.
+
+| Pengaturan | Bawaan | Keterangan |
+|---|---|---|
+| **Pakai menu Pinjaman** | Ya | Pilih **Tidak** bila perusahaan tidak memberi pinjaman. Pinjaman yang sudah ada tetap tersimpan, tetapi cicilannya berhenti dipotong |
+| **Karyawan boleh mengajukan sendiri** | Ya | Pilih **Tidak** bila hanya HRD yang mencatat pinjaman |
+| **Satu pinjaman sekaligus** | Ya | Pinjaman baru bisa diajukan setelah yang lama lunas |
+| **Pinjaman paling banyak (kali gaji sebulan)** | 1 | Dihitung dari gaji pokok dan tunjangan tetap. 0 berarti tanpa batas |
+| **Cicilan paling lama (kali)** | 12 | Batas untuk karyawan. HRD bisa memberi sampai 60 kali |
+| **Masa kerja paling sedikit (bulan)** | 6 | 0 berarti tanpa syarat |
+| **Pinjaman di atas nominal ini perlu Owner** | Rp5.000.000 | Ada di bagian **Persetujuan Owner**. 0 berarti Owner tidak pernah diminta |
+
+**Karyawan, di menu Pinjaman:** tekan **Ajukan**, isi jumlah, berapa kali dicicil, dan mulai dipotong bulan apa. Cicilan sebulannya langsung terlihat. Sebelum dikirim, karyawan mencentang persetujuan potongan gaji yang menyebut angkanya. Setelah berjalan, halaman yang sama menampilkan sisa, jadwal potongan, dan semua pembayaran.
+
+**HRD, di menu Pinjaman Karyawan:**
+
+1. Buka pengajuan di tab **Menunggu**. Gaji, masa kerja, potongan rutin, dan pinjaman lain milik orang itu ditampilkan di tempat yang sama.
+2. Tekan **Setujui** atau **Tidak disetujui**. Jumlah dan cicilannya boleh diubah. Bila diubah, karyawan diminta menyetujui angka yang baru sebelum uangnya dicairkan.
+3. Berikan uangnya lewat transfer atau tunai, lalu tekan **Tandai sudah cair**. Aplikasi tidak mengirim uang.
+4. Selesai. Setiap kali slip gaji terbit, cicilannya tercatat sebagai pembayaran. Menarik slip membatalkan pembayaran itu.
+
+Yang juga bisa dilakukan HRD pada pinjaman yang berjalan:
+
+- **Ubah satu bulan**: melewati satu bulan, atau memotong lebih besar atau lebih kecil di bulan itu. Alasannya dibaca karyawan, dan bulan lunasnya dihitung ulang.
+- **Catat pembayaran**: untuk uang yang dibayar langsung, termasuk pelunasan. Catatan yang keliru bisa dibatalkan dengan alasan.
+- **Catat pinjaman lama**: untuk pinjaman yang sudah berjalan sebelum memakai aplikasi. Bila cicilannya selama ini ditulis sebagai potongan rutin di data gaji, hapus dari sana supaya tidak dipotong dua kali. Aplikasi menandai slip yang mungkin memotong dobel.
+- **Unduh surat persetujuan**: PDF satu halaman untuk ditandatangani karyawan dan perusahaan.
+
+**Supaya potongan tidak berlebihan:** bila cicilan membuat jumlah semua potongan di satu slip melewati separuh upah, cicilannya dikurangi sendiri, slipnya ditandai, dan kekurangannya ditagih di bulan berikutnya.
+
+**Bila karyawan berhenti sebelum lunas:** slip terakhirnya hanya dipotong cicilan biasa, bukan seluruh sisanya. HRD diberi tahu 7 hari sebelum hari terakhir dan pada hari itu. Sepakati cara melunasinya secara tertulis, lalu pakai **Ubah satu bulan** atau **Catat pembayaran**.
+
+**Siapa melihat apa:**
+
+- Karyawan hanya melihat pinjamannya sendiri. Atasan langsung dan rekan kerja tidak bisa melihatnya.
+- HRD melihat karyawan dalam cakupannya, tetapi pinjaman HRD sendiri diurus Owner atau Super Admin. Ini bisa diubah di **Hak Akses**.
+
+**Batasnya:** tidak ada bunga, denda, atau jaminan. Simpan surat persetujuan yang sudah ditandatangani, karena potongan utang dari gaji perlu dasar persetujuan tertulis. Cocokkan juga dengan peraturan perusahaan Anda.
 
 ---
 
