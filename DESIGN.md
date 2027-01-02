@@ -315,3 +315,15 @@ Semua halaman diperiksa di lebar 280–430 px (tegak), HP mendatar, dan tablet. 
 - **Tombolnya "Tandai sudah cair", bukan "Cairkan".** Aplikasi tidak mengirim uang, dan tombol tidak boleh memberi kesan sebaliknya.
 - **Sisa pinjaman orang yang berhenti tidak dipotong sekaligus.** Aplikasi memberi tahu lebih awal dan menyerahkan kesepakatannya kepada orangnya.
 - **Atasan tidak melihat pinjaman anggota timnya,** dan hal itu ditulis di halaman karyawan. Orang yang sedang butuh uang tidak ingin atasannya tahu.
+
+## Tambahan 1.19.0: absen istirahat
+
+- **Kartu shift berganti isi, bukan bertambah.** Saat istirahat, satu-satunya pertanyaan adalah "sisa berapa menit". Lama bekerja dan tombol lain menyingkir sampai istirahatnya selesai. Absen pulang baru ikut muncul setelah jam pulang lewat.
+- **Dua tombol berdampingan, sama-sama bergaris, saat jam kerja.** Keduanya bukan hal yang harus dilakukan sekarang. Tombol kuning hanya untuk satu tindakan yang memang ditunggu: selesai istirahat, atau absen pulang setelah jamnya.
+- **Ketukan langsung berhasil, lalu dikirim.** Istirahat dimulai di tangga atau di lift, tempat sinyal sering hilang. Jamnya jam saat ditekan, dan yang belum terkirim ditulis "Belum terkirim", bukan disembunyikan.
+- **Ketukan kedua dalam 1,5 detik diabaikan.** Tombol selesai muncul tepat di tempat tombol mulai, jadi ketukan ganda akan langsung mengakhiri istirahat.
+- **Tanpa pindai wajah.** Istirahat ditekan dua kali sehari atau lebih. Bila terasa repot, orang berhenti menekannya dan datanya tidak berguna.
+- **Lewat batas ditanya alasannya, boleh dilewati.** Aplikasi mencatat, bukan menegur. Kalimatnya menyebut bahwa gaji tidak dipotong otomatis.
+- **Lupa menekan selesai tidak dihitung sebagai istirahat lima jam.** Ditulis "Tidak diakhiri" dan menitnya dikosongkan. Angka yang mustahil membuat orang tidak percaya pada angka lain di sebelahnya.
+- **Di tabel tertulis "Lewat 10 mnt", di HP "Istirahat lewat 10 mnt".** Di HP tidak ada judul kolom, jadi lencananya harus bisa dibaca sendiri.
+- **Menitnya bertambah sendiri di Monitoring.** Halaman ini sering dibiarkan terbuka di layar HRD.

@@ -239,8 +239,8 @@ window.DEMO = (function () {
  *  di tingkat atas berkas mana pun.
  * ============================================================
  */
-var APP_VERSION = '1.14.0';
-var SKEMA_VERSI = '11';                                            // naik bila ada tab/kolom baru → skema ditambah otomatis (lihat pastikanSkema_)
+var APP_VERSION = '1.15.0';
+var SKEMA_VERSI = '12';                                            // naik bila ada tab/kolom baru → skema ditambah otomatis (lihat pastikanSkema_)
 var APP_NAMA = 'Smart Attendance';
 var ZONA_DEFAULT = 'Asia/Jakarta';
 
@@ -252,7 +252,7 @@ var PENANDA = { PETUGAS_SCAN: 'Petugas Pos Scan QR', LAPANGAN: 'Karyawan lapanga
 
 /* ---------- Skema database (Google Sheets) ----------
  * Setiap tab: kolom berurutan. Semua tab memakai 'id' sebagai kunci.
- * 'Absensi' dipartisi per bulan → tab 'Absensi_YYYYMM'.
+ * 'Absensi' dan 'Istirahat' dipartisi per bulan → tab 'Absensi_YYYYMM', 'Istirahat_YYYYMM'.
  * 'log' = tab hanya-tambah (dibaca dari ekor, tidak di-cache utuh).
  */
 var SKEMA = {
@@ -261,11 +261,11 @@ var SKEMA = {
     'cakupan_cabang', 'optout_pengumuman', 'status_wa', 'jenis_kelamin', 'status_kerja', 'akhir_kontrak', 'perpanjangan_ke', 'mulai_kontrak', 'riwayat_kontrak', 'tanggal_keluar', 'created_at', 'updated_at', 'deleted_at'],
   Departemen: ['id', 'nama', 'id_manager', 'created_at', 'updated_at', 'deleted_at'],
   Cabang: ['id', 'nama', 'alamat', 'lat', 'lng', 'radius_meter', 'zona_waktu', 'upah_minimum', 'created_at', 'updated_at', 'deleted_at'],
-  Jadwal: ['id', 'nama_shift', 'jam_masuk', 'jam_pulang', 'toleransi_menit', 'hari_kerja', 'warna', 'created_at', 'updated_at', 'deleted_at'],
+  Jadwal: ['id', 'nama_shift', 'jam_masuk', 'jam_pulang', 'toleransi_menit', 'hari_kerja', 'warna', 'istirahat_menit', 'created_at', 'updated_at', 'deleted_at'],      // istirahat_menit kosong = ikut Pengaturan, 0 = tidak dicatat
   // Jadwal berlaku per tanggal: baris terakhir dengan mulai <= tanggal yang dipakai. rotasi = daftar id_jadwal bergilir tiap minggu.
   Riwayat_Jadwal: ['id', 'id_karyawan', 'mulai', 'id_jadwal', 'rotasi', 'catatan', 'oleh', 'created_at', 'updated_at', 'deleted_at'],
   // Isi shift sebelum diubah, berlaku sampai tanggal 'sampai' (agar laporan lama tidak ikut berubah)
-  Versi_Shift: ['id', 'id_jadwal', 'sampai', 'nama_shift', 'jam_masuk', 'jam_pulang', 'toleransi_menit', 'hari_kerja', 'created_at', 'updated_at', 'deleted_at'],
+  Versi_Shift: ['id', 'id_jadwal', 'sampai', 'nama_shift', 'jam_masuk', 'jam_pulang', 'toleransi_menit', 'hari_kerja', 'istirahat_menit', 'created_at', 'updated_at', 'deleted_at'],
   Hari_Libur: ['id', 'tanggal', 'keterangan', 'jenis', 'created_at', 'updated_at', 'deleted_at'],
   Perangkat: ['id', 'id_karyawan', 'device_hash', 'model', 'status', 'tanggal_daftar', 'terakhir_dipakai', 'catatan', 'created_at', 'updated_at', 'deleted_at'],
   Biometrik: ['id', 'id_karyawan', 'emb', 'versi_model', 'status', 'tanggal_enroll', 'status_consent', 'tanggal_consent', 'foto_ref', 'created_at', 'updated_at', 'deleted_at'],
@@ -291,6 +291,8 @@ var SKEMA = {
   Baca_Pengumuman: ['id', 'id_karyawan', 'dibaca', 'created_at', 'updated_at', 'deleted_at'],
   // satu baris per HP yang menyalakan notifikasi (17_NotifikasiHP.gs). endpoint = alamat kirim dari peramban, p256dh & auth = kunci enkripsi milik HP itu
   LanggananHP: ['id', 'id_karyawan', 'id_perangkat', 'nama_hp', 'endpoint', 'p256dh', 'auth', 'sesi_ver', 'status', 'created_at', 'updated_at', 'deleted_at'],
+  // jatah dan toleransi disalin saat istirahat dimulai, supaya mengubah pengaturan tidak mengubah penilaian hari yang sudah lewat
+  Istirahat: ['id', 'id_karyawan', 'tanggal', 'waktu_mulai', 'ts_mulai', 'waktu_selesai', 'ts_selesai', 'jatah', 'toleransi', 'jarak_selesai', 'luring', 'diterima', 'client_id', 'client_selesai', 'alasan', 'diingatkan', 'koreksi_oleh', 'catatan', 'created_at', 'updated_at', 'deleted_at'],
   Kunjungan: ['id', 'id_karyawan', 'tanggal', 'klien', 'tujuan', 'waktu_mulai', 'ts_mulai', 'lat_mulai', 'lng_mulai', 'akurasi_mulai', 'foto',
     'waktu_selesai', 'ts_selesai', 'lat_selesai', 'lng_selesai', 'akurasi_selesai', 'hasil', 'status', 'catatan', 'created_at', 'updated_at', 'deleted_at'],
   Klaim: ['id', 'id_karyawan', 'tanggal', 'kategori', 'nominal', 'keterangan', 'bukti', 'id_kunjungan', 'status', 'tahap', 'id_penyetuju',
@@ -312,7 +314,7 @@ var SKEMA = {
   Bayar_Pinjaman: ['id', 'id_pinjaman', 'id_karyawan', 'periode', 'tanggal', 'nominal', 'cara', 'id_slip', 'dicatat_oleh', 'catatan', 'created_at', 'updated_at', 'deleted_at']
 };
 var TAB_LOG = { Audit_Log: 1, Scan_Log: 1, AntrianNotif: 1 };   // hanya-tambah
-var TAB_PARTISI = { Absensi: 1 };                                 // dipartisi per bulan
+var TAB_PARTISI = { Absensi: 1, Istirahat: 1 };                                 // dipartisi per bulan
 
 /* ---------- Pengaturan bawaan (sheet Pengaturan, Kelas C) ---------- */
 var PENGATURAN_DEFAULT = {
@@ -378,6 +380,12 @@ var PENGATURAN_DEFAULT = {
   MODUL_DOKUMEN: ['ya', 'ya = menu Dokumen tampil: karyawan mengunggah dokumen dan mengisi kontak darurat, HRD memeriksa kelengkapannya'],
   DOKUMEN_WAJIB: ['ktp,kk,kontak', 'Yang wajib dilengkapi setiap karyawan. Yang belum lengkap tampil di Beranda karyawan dan di daftar HRD'],
   DOKUMEN_INGAT_HARI: ['30,7', 'Karyawan dan HRD diingatkan sekian hari sebelum masa berlaku dokumen habis, mis. SIM atau sertifikat (pisahkan dengan koma). Tanda hubung (-) = mati'],
+  MODUL_ISTIRAHAT: ['ya', 'ya = karyawan mencatat mulai dan selesai istirahat di Beranda, HRD melihat siapa yang lewat batas'],
+  ISTIRAHAT_MENIT: ['60', 'Jatah istirahat sehari (menit). Bisa dibedakan per shift di Jadwal Kerja. Paling sedikit 30 menit setelah bekerja 4 jam terus-menerus (UU 27/2026 Pasal 118)'],
+  ISTIRAHAT_JUMAT_MENIT: ['0', 'Jatah istirahat hari Jumat (menit) untuk shift yang melewati pukul 12.00, mis. 90. 0 = sama dengan hari lain'],
+  ISTIRAHAT_TOLERANSI: ['5', 'Istirahat baru dianggap lewat batas setelah melebihi jatah sekian menit'],
+  ISTIRAHAT_INGAT_MENIT: ['5', 'Karyawan diingatkan sekian menit sebelum istirahatnya habis. 0 = mati'],
+  ISTIRAHAT_LOKASI: ['tidak', 'ya = istirahat hanya bisa diakhiri di dalam radius kantor (kecuali karyawan lapangan)'],
   MODUL_PINJAMAN: ['ya', 'ya = karyawan bisa mengajukan pinjaman dan cicilannya dipotong otomatis di slip gaji. tidak = menunya hilang dan cicilannya berhenti dipotong'],
   PINJAMAN_AJUKAN: ['ya', 'ya = karyawan bisa mengajukan lewat aplikasi, tidak = hanya HRD yang mencatat pinjaman'],
   PINJAMAN_MAKS_GAJI: ['1', 'Pinjaman paling banyak sekian kali gaji pokok dan tunjangan tetap, 0 = tanpa batas'],
@@ -407,11 +415,11 @@ var PENGATURAN_DEFAULT = {
   NOTIF_TEMPLATE: ['', 'JSON template pesan khusus per kejadian'],
   KEEP_WARM: ['on', 'on = pemicu tiap menit memanaskan cache agar respons cepat (pukul 05.00–21.00)']
 };
-var SETTING_PUBLIK = ['NAMA_PERUSAHAAN', 'GPS_AKURASI_MAKS', 'BUKA_SEBELUM_MENIT', 'OWNER_AMBANG_CUTI_HARI', 'ABSEN_OFFLINE'];
+var SETTING_PUBLIK = ['NAMA_PERUSAHAAN', 'GPS_AKURASI_MAKS', 'BUKA_SEBELUM_MENIT', 'OWNER_AMBANG_CUTI_HARI', 'ABSEN_OFFLINE', 'MODUL_ISTIRAHAT'];
 var SETTING_ANGKA = { WAJAH_AMBANG: [0.3, 0.7], WAJAH_AMBANG_TANDAI: [0.2, 0.7], GPS_AKURASI_MAKS: [5, 1000], JAM_SELISIH_MAKS: [15, 3600], OFFLINE_MAKS_JAM: [1, 168],
   BUKA_SEBELUM_MENIT: [0, 600], SKOR_TANDAI: [10, 100], OWNER_AMBANG_CUTI_HARI: [0, 60], OWNER_AMBANG_LEMBUR_JAM: [0, 24],
   JATAH_CUTI_TAHUNAN: [12, 60], CUTI_BAWA_MAKS: [0, 60], SAKIT_LAMPIRAN_HARI: [1, 30], LEMBUR_MAKS_HARI: [1, 4], LEMBUR_MAKS_MINGGU: [1, 18],
-  KOREKSI_MAKS_HARI: [0, 62], KOREKSI_MAKS_BULAN: [0, 31], RETENSI_FOTO_BULAN: [1, 120], BACKUP_SIMPAN: [1, 60], PENGINGAT_PULANG_MENIT: [0, 240], PENGINGAT_MASUK_MENIT: [0, 120], SETUJU_INGAT_HARI: [0, 14], SETUJU_HRD_HARI: [0, 30],
+  KOREKSI_MAKS_HARI: [0, 62], KOREKSI_MAKS_BULAN: [0, 31], RETENSI_FOTO_BULAN: [1, 120], BACKUP_SIMPAN: [1, 60], PENGINGAT_PULANG_MENIT: [0, 240], PENGINGAT_MASUK_MENIT: [0, 120], ISTIRAHAT_MENIT: [30, 240], ISTIRAHAT_JUMAT_MENIT: [0, 240], ISTIRAHAT_TOLERANSI: [0, 60], ISTIRAHAT_INGAT_MENIT: [0, 30], SETUJU_INGAT_HARI: [0, 14], SETUJU_HRD_HARI: [0, 30],
   PINJAMAN_MAKS_GAJI: [0, 24], PINJAMAN_MAKS_KALI: [1, 60], PINJAMAN_MASA_KERJA: [0, 120], OWNER_AMBANG_PINJAMAN: [0, 1e9], SP_BERLAKU_BULAN: [1, 24], TUKAR_JEDA_JAM: [0, 16], TUKAR_MAKS_BULAN: [1, 31], IZIN_JAM_MAKS: [0.5, 12], KLAIM_MAKS_HARI: [1, 365], KLAIM_BUKTI_MULAI: [0, 1e9], OWNER_AMBANG_KLAIM: [0, 1e9], GAJI_TUTUP_BUKU: [0, 27], GAJI_HARI_PEMBAGI: [0, 31],
   DENDA_TERLAMBAT: [0, 1e6], BPJS_KES_PERSEN: [0, 5], BPJS_KES_BATAS: [0, 1e9], BPJS_JHT_PERSEN: [0, 6], BPJS_JP_PERSEN: [0, 3], BPJS_JP_BATAS: [0, 1e9],
   BPJS_KES_PERUSAHAAN: [0, 10], BPJS_JHT_PERUSAHAAN: [0, 10], BPJS_JP_PERUSAHAAN: [0, 5], BPJS_JKK_PERSEN: [0, 3], BPJS_JKM_PERSEN: [0, 2] };
@@ -439,6 +447,8 @@ var NOTIF_EVENTS = {
     pesan: 'Halo {nama},\nAnda belum absen masuk (jadwal {jam_masuk}). Absen di {link}\nBila sudah absen saat tidak ada sinyal, abaikan pesan ini. Absen Anda menyusul begitu HP tersambung.\n\n{institusi}' },
   PENGINGAT_PULANG: { label: 'Pengingat belum absen pulang (ke karyawan)', mendesak: true, wa: true, email: false, hp: 'Jadwal pulang {jam_pulang}. Ketuk untuk absen pulang. Bila masih bekerja, abaikan pesan ini.', subjek: 'Anda belum absen pulang',
     pesan: 'Halo {nama},\nAnda absen masuk pukul {jam_masuk}, tetapi belum absen pulang (jadwal pulang {jam_pulang}). Absen pulang di {link}\nBila sudah meninggalkan kantor, ajukan koreksi di menu Pengajuan. Bila masih bekerja, abaikan pesan ini.\n\n{institusi}' },
+  ISTIRAHAT_HABIS: { label: 'Istirahat hampir habis (ke karyawan)', mendesak: true, wa: false, email: false, hp: 'Habis pukul {jam}. Tekan Selesai istirahat saat Anda kembali bekerja.', subjek: 'Istirahat hampir habis',
+    pesan: 'Halo {nama},\nIstirahat Anda ({jatah} menit) habis pukul {jam}. Tekan *Selesai istirahat* di aplikasi saat kembali bekerja: {link}\n\n{institusi}' },
   VERIFIKASI_ULANG: { label: 'HRD meminta absen ulang (ke karyawan)', mendesak: true, wa: true, email: true, hp: 'Absen {jenis} tanggal {tanggal} perlu diulang. {catatan}', subjek: 'Mohon absen ulang',
     pesan: 'Halo {nama},\nAbsensi {jenis} Anda tanggal {tanggal} perlu diulang. Catatan HRD: {catatan}\nBuka: {link}\n\n{institusi}' },
   KONTRAK_BERAKHIR: { label: 'Kontrak karyawan akan berakhir (ke HRD)', wa: true, email: true, hp: '{sisa} hari lagi. Ketuk untuk membuka data karyawan.', subjek: 'Kontrak {nama_karyawan} berakhir {tanggal}',
@@ -490,7 +500,7 @@ var NOTIF_EVENTS = {
  */
 var FITUR = [
   { id: 'dashboard', label: 'Dashboard & ringkasan', icon: 'layout-dashboard', menu: ['dashboard'], baca: ['dash.data'], tulis: ['dash.ingatkan'] },
-  { id: 'absensi', label: 'Monitoring absensi, foto & peta', icon: 'monitor', menu: ['monitoring'], baca: ['monitor.list', 'monitor.detail'], tulis: ['absen.koreksiHrd'] },
+  { id: 'absensi', label: 'Monitoring absensi, foto & peta', icon: 'monitor', menu: ['monitoring'], baca: ['monitor.list', 'monitor.detail'], tulis: ['absen.koreksiHrd', 'istirahat.koreksi'] },
   { id: 'kecurigaan', label: 'Pusat kecurigaan', icon: 'shield-alert', menu: ['kecurigaan'], baca: ['curiga.list'], tulis: ['curiga.tindak'] },
   { id: 'persetujuan', label: 'Persetujuan izin, cuti, lembur, koreksi, tukar shift & kalender cuti', icon: 'check-check', menu: ['persetujuan', 'kalender-tim'], baca: ['persetujuan.list', 'cuti.kalender'], tulis: ['persetujuan.putus', 'tukar.batalkan'] },
   { id: 'kunjungan', label: 'Kunjungan klien (tim)', icon: 'route', menu: ['kunjungan-tim'], baca: ['kunjungan.list'], tulis: [] },
@@ -1183,7 +1193,7 @@ function registry_() {
   if (_REG) return _REG;
   _REG = {};
   [aksiAuth_(), aksiAkses_(), aksiAbsensi_(), aksiWajah_(), aksiPengajuan_(), aksiAdmin_(), aksiLaporan_(),
-    aksiScan_(), aksiNotifikasi_(), aksiMigrasi_(), aksiOperasional_(), aksiNotifHp_(), aksiDokumen_(), aksiPeringatan_(), aksiPinjaman_()].forEach(function (m) { Object.keys(m).forEach(function (k) { _REG[k] = m[k]; }); });
+    aksiScan_(), aksiNotifikasi_(), aksiMigrasi_(), aksiOperasional_(), aksiNotifHp_(), aksiDokumen_(), aksiPeringatan_(), aksiPinjaman_(), aksiIstirahat_()].forEach(function (m) { Object.keys(m).forEach(function (k) { _REG[k] = m[k]; }); });
   return _REG;
 }
 function aksi_(nama) { return registry_()[nama]; }
@@ -1304,7 +1314,7 @@ function hangatkan_(lingkup) {
   if (c.get(flag)) return 'lewati'; c.put(flag, '1', lingkup === 'tick' ? 50 : 60);
   if (!prop_('SPREADSHEET_ID')) return 'belum-setup';
   try { pastikanSkema_(); } catch (e) { return 'sibuk'; }
-  ['Karyawan', 'Pengaturan', 'Cabang', 'Departemen', 'Jadwal', 'Riwayat_Jadwal', 'Versi_Shift', 'Hari_Libur', 'Saldo_Cuti', 'Perangkat', 'Pengajuan', 'Klaim', 'LanggananHP', 'BlastWA', 'Baca_Pengumuman', 'Dokumen_Karyawan', 'Kontak_Darurat', 'Surat_Peringatan', 'Pinjaman', 'Bayar_Pinjaman', tabAbsensi_(tanggal_())].forEach(function (t) { muatTabel_(t); });
+  ['Karyawan', 'Pengaturan', 'Cabang', 'Departemen', 'Jadwal', 'Riwayat_Jadwal', 'Versi_Shift', 'Hari_Libur', 'Saldo_Cuti', 'Perangkat', 'Pengajuan', 'Klaim', 'LanggananHP', 'BlastWA', 'Baca_Pengumuman', 'Dokumen_Karyawan', 'Kontak_Darurat', 'Surat_Peringatan', 'Pinjaman', 'Bayar_Pinjaman', tabAbsensi_(tanggal_()), tabIstirahat_(tanggal_())].forEach(function (t) { muatTabel_(t); });
   return 'ok';
 }
 
@@ -1541,7 +1551,7 @@ function jadwalKaryawan_(k, tgl) {
 function jadwalId_(id, tgl) {
   var j = id ? DB.get('Jadwal', id) : null; if (!j) return null;
   var versi = (indeksVersiShift_()[id] || []).filter(function (v) { return String(v.sampai) >= tgl; })[0];
-  return versi ? Object.assign({}, j, { nama_shift: versi.nama_shift || j.nama_shift, jam_masuk: versi.jam_masuk, jam_pulang: versi.jam_pulang, toleransi_menit: versi.toleransi_menit, hari_kerja: versi.hari_kerja }) : j;
+  return versi ? Object.assign({}, j, { nama_shift: versi.nama_shift || j.nama_shift, jam_masuk: versi.jam_masuk, jam_pulang: versi.jam_pulang, toleransi_menit: versi.toleransi_menit, hari_kerja: versi.hari_kerja, istirahat_menit: versi.istirahat_menit }) : j;
 }
 /** tetapkan jadwal baru mulai tanggal tertentu tanpa mengubah hari sebelumnya. o = { id_jadwal } atau { rotasi:[id,...] } */
 function tetapkanJadwal_(k, o, mulai, oleh, catatan) {
@@ -1576,7 +1586,7 @@ function jadwalPada_(k, tgl, libur) {
   var kerja = hariKerja_(j).indexOf(hariIso_(tgl)) > -1 && !(libur && libur[tgl]);
   var tMasuk = epochDari_(tgl, menitKeJam_(mM), tz), tPulang = epochDari_(lintas ? tambahHari_(tgl, 1) : tgl, menitKeJam_(mP), tz);
   return { ada: true, kerja: kerja, libur: libur && libur[tgl] || '', nama: j.nama_shift, jam_masuk: menitKeJam_(mM), jam_pulang: menitKeJam_(mP),
-    toleransi: num_(j.toleransi_menit, 0), lintas: lintas, tMasuk: tMasuk, tPulang: tPulang, tgl: tgl, hariKerja: hariKerja_(j), tukar: tk ? tk.r : '' };   // tukar = id rekan bila shift hari ini hasil bertukar
+    toleransi: num_(j.toleransi_menit, 0), lintas: lintas, tMasuk: tMasuk, tPulang: tPulang, tgl: tgl, hariKerja: hariKerja_(j), istirahat: j.istirahat_menit, tukar: tk ? tk.r : '' };   // tukar = id rekan bila shift hari ini hasil bertukar
 }
 /** tanggal shift yang berlaku sekarang (shift lintas tengah malam ikut tanggal mulai) */
 function tanggalShift_(k, now) {
@@ -1755,7 +1765,7 @@ function ringkasRekaman_(r) {
 /** jadwal satu hari dalam bentuk yang dipakai Beranda, juga dibekalkan ke HP untuk absen tanpa sinyal */
 function jadwalHari_(j) {
   return { ada: j.ada, kerja: j.kerja, nama: j.nama, jam_masuk: j.jam_masuk, jam_pulang: j.jam_pulang, toleransi: j.toleransi, libur: j.libur, tukar: j.tukar ? namaRef_('Karyawan', j.tukar) : '',
-    buka: j.ada ? j.tMasuk - settingAngka_('BUKA_SEBELUM_MENIT') * 60000 : null, tMasuk: j.tMasuk || null, tPulang: j.tPulang || null };
+    buka: j.ada ? j.tMasuk - settingAngka_('BUKA_SEBELUM_MENIT') * 60000 : null, tMasuk: j.tMasuk || null, tPulang: j.tPulang || null, istirahat: jatahIstirahat_(j) };
 }
 /** hari kerja yang sudah lewat, ada absen masuk tetapi tidak ada absen pulang, dan belum diajukan koreksinya. Paling jauh 7 hari dan masih boleh dikoreksi */
 function lupaPulang_(k, tgl, hariIni, libur) {
@@ -1930,7 +1940,7 @@ function aksiAbsensi_() {
       var berikut = !r.masuk ? 'masuk' : !r.pulang ? 'pulang' : 'selesai';
       return {
         tgl: tgl, zona: tz, server: now, jadwal: jadwalHari_(j),
-        status: st.kode, label: LABEL_STATUS_HARI[st.kode], kategori: st.kategori || '', masuk: ringkasRekaman_(r.masuk), pulang: ringkasRekaman_(r.pulang), berikut: berikut,
+        status: st.kode, label: LABEL_STATUS_HARI[st.kode], kategori: st.kategori || '', masuk: ringkasRekaman_(r.masuk), pulang: ringkasRekaman_(r.pulang), berikut: berikut, istirahat: istirahatBeranda_(k, tgl, st, now),
         cabang: cab ? { nama: cab.nama, lat: num_(cab.lat), lng: num_(cab.lng), radius: num_(cab.radius_meter, 100) } : null,
         bulan: rb.hit, saldo: saldo, wajah: bio && bio.emb ? bio.status : 'belum',
         perangkat: dev.filter(function (d) { return d.status === 'aktif'; }).length ? 'aktif' : dev.some(function (d) { return d.status === 'menunggu'; }) ? 'menunggu' : 'belum',
@@ -2038,10 +2048,10 @@ function aksiAbsensi_() {
       var k = DB.get('Karyawan', ctx.me.id), now = Date.now(), bulan = /^\d{4}-\d{2}$/.test(p.bulan || '') ? p.bulan : tanggal_(zonaKaryawan_(k)).slice(0, 7);
       var rb = ringkasBulan_(k, bulan, now);
       var hariIniK = tanggal_(zonaKaryawan_(k), new Date(now));
-      var bk = batasKoreksi_(k, hariIniK);
+      var bk = batasKoreksi_(k, hariIniK), ist = istirahatRentang_(bulan + '-01', bulan + '-31', function (r) { return r.id_karyawan === k.id; });
       return { bulan: bulan, hit: rb.hit, koreksiDari: bk.dari, hari: rb.hari.filter(function (s) { return s.kode !== 'akan' && s.kode !== 'nonaktif' && s.tgl <= hariIniK; }).reverse().map(function (s) {
         return { tgl: s.tgl, kode: s.kode, label: LABEL_STATUS_HARI[s.kode], kategori: s.kategori || '', ket: s.keterangan || '', masuk: ringkasRekaman_(s.masuk), pulang: ringkasRekaman_(s.pulang),
-          ditolak: s.ditolak, jadwal: s.jadwal.ada ? s.jadwal.jam_masuk + '–' + s.jadwal.jam_pulang : '' };
+          ditolak: s.ditolak, jadwal: s.jadwal.ada ? s.jadwal.jam_masuk + '–' + s.jadwal.jam_pulang : '', istirahat: ist[k.id + '|' + s.tgl] ? ringkasIstirahat_(ist[k.id + '|' + s.tgl], s, now) : null };
       }) };
     } },
 
@@ -3184,11 +3194,12 @@ function aksiAdmin_() {
     'monitor.list': { roles: ADM, fn: function (ctx, p) {
       var me = ctx.me, now = Date.now(), tgl = /^\d{4}-\d{2}-\d{2}$/.test(p.tanggal || '') ? p.tanggal : tanggal_();
       var daftar = karyawanCakupan_(me, p), ids = {}; daftar.forEach(function (k) { ids[k.id] = 1; });
-      var kx = konteksHari_(tgl, tgl, function (r) { return ids[r.id_karyawan]; }), q = String(p.q || '').toLowerCase();
+      var kx = konteksHari_(tgl, tgl, function (r) { return ids[r.id_karyawan]; }), q = String(p.q || '').toLowerCase(), ist = istirahatRentang_(tgl, tgl, function (r) { return ids[r.id_karyawan]; }), pakaiIst = modulAktif_('ISTIRAHAT');
+      var barisIst = function (k, s) { var o = ringkasIstirahat_(ist[k.id + '|' + tgl] || [], s, now), kode = kodeIstirahat_(o, s, now); return kode ? { kode: kode, jam: teksIstirahat_(o), menit: o.menit, tutup: o.tutup, jatah: o.jatah, toleransi: o.toleransi, lewat: o.lewat, lupa: o.lupa, sejak: o.jalan ? o.jalan.tMulai : 0 } : null; };
       var baris = daftar.map(function (k) {
         var s = statusHari_(k, tgl, kx, now), m = s.masuk, pl = s.pulang;
         return { id: k.id, nik: k.nik, nama: k.nama, departemen: namaRef_('Departemen', k.id_departemen), id_departemen: k.id_departemen, cabang: namaRef_('Cabang', k.id_cabang),
-          kode: s.kode, label: s.kode === 'nonaktif' ? (s.jadwal.ada ? 'Tidak dihitung' : 'Tanpa jadwal') : LABEL_STATUS_HARI[s.kode], kategori: s.kategori || '', jadwal: s.jadwal.ada ? s.jadwal.jam_masuk + '–' + s.jadwal.jam_pulang : 'Fleksibel', tukar: s.jadwal.tukar ? namaRef_('Karyawan', s.jadwal.tukar) : '', ditolak: s.ditolak,
+          istirahat: pakaiIst && m ? barisIst(k, s) : null, kode: s.kode, label: s.kode === 'nonaktif' ? (s.jadwal.ada ? 'Tidak dihitung' : 'Tanpa jadwal') : LABEL_STATUS_HARI[s.kode], kategori: s.kategori || '', jadwal: s.jadwal.ada ? s.jadwal.jam_masuk + '–' + s.jadwal.jam_pulang : 'Fleksibel', tukar: s.jadwal.tukar ? namaRef_('Karyawan', s.jadwal.tukar) : '', ditolak: s.ditolak,
           masuk: m ? { id: m.id, jam: String(m.waktu_server).slice(11, 16), status: m.status, telat: num_(m.telat_menit), jarak: m.jarak_ke_kantor === '' ? null : num_(m.jarak_ke_kantor), skor: m.skor_wajah === '' ? null : num_(m.skor_wajah), metode: m.metode, lat: num_(m.lat, null), lng: num_(m.lng, null), foto: m.link_foto ? 1 : 0 } : null,
           pulang: pl ? { id: pl.id, jam: String(pl.waktu_server).slice(11, 16), status: pl.status, jarak: pl.jarak_ke_kantor === '' ? null : num_(pl.jarak_ke_kantor), skor: pl.skor_wajah === '' ? null : num_(pl.skor_wajah), metode: pl.metode, lat: num_(pl.lat, null), lng: num_(pl.lng, null), foto: pl.link_foto ? 1 : 0 } : null };
       }).filter(function (b) {
@@ -3199,12 +3210,13 @@ function aksiAdmin_() {
         if (st === 'izin') return b.kode === 'izin' || b.kode === 'cuti';
         if (st === 'belum') return b.kode === 'belum' || b.kode === 'alpa';
         if (st === 'ditolak') return b.ditolak > 0;
+        if (st === 'istirahat') return !!b.istirahat && b.istirahat.kode === 'jalan'; if (st === 'ist-lewat') return !!b.istirahat && (b.istirahat.lewat > 0 || b.istirahat.lupa > 0);
         return b.kode === st;
       });
       var ring = { hadir: 0, terlambat: 0, ditandai: 0, belum: 0, izin: 0, libur: 0 };
       baris.forEach(function (b) { if (b.kode === 'hadir' || b.kode === 'terlambat' || b.kode === 'ditandai') ring.hadir++; if (b.kode === 'terlambat') ring.terlambat++; if (b.kode === 'ditandai') ring.ditandai++;
         if (b.kode === 'belum' || b.kode === 'alpa') ring.belum++; if (b.kode === 'izin' || b.kode === 'cuti') ring.izin++; if (b.kode === 'libur') ring.libur++; });
-      return { tgl: tgl, baris: baris.sort(function (a, b) { return a.nama < b.nama ? -1 : 1; }), ringkas: ring,
+      return { tgl: tgl, baris: baris.sort(function (a, b) { return a.nama < b.nama ? -1 : 1; }), ringkas: ring, istirahat: pakaiIst ? 1 : 0, server: now,
         cabang: DB.all('Cabang').map(function (c) { return { id: c.id, nama: c.nama, lat: num_(c.lat), lng: num_(c.lng), radius: num_(c.radius_meter, 100) }; }) };
     } },
 
@@ -3213,8 +3225,9 @@ function aksiAdmin_() {
       var tgl = /^\d{4}-\d{2}-\d{2}$/.test(p.tanggal || '') ? p.tanggal : tanggal_();
       var rows = DB.all(tabAbsensi_(tgl)).filter(function (r) { return r.id_karyawan === k.id && r.tanggal === tgl; }).sort(function (a, b) { return num_(a.ts) - num_(b.ts); });
       var bio = DB.get('Biometrik', k.id), j = jadwalPada_(k, tgl, setLibur_());
-      var logs = DB.all('Log_Kecurigaan').filter(function (l) { return l.id_karyawan === k.id && l.tanggal === tgl; });
-      return { bisaKoreksi: levelFitur_(ctx.me, 'absensi') === 'crud' && (ctx.me.role === 'SUPERADMIN' || ctx.me.role === 'HRD') && k.id !== ctx.me.id && tgl <= tanggal_(zonaKaryawan_(k)) && tgl >= tambahHari_(tanggal_(), -KOREKSI_HRD_HARI),
+      var logs = DB.all('Log_Kecurigaan').filter(function (l) { return l.id_karyawan === k.id && l.tanggal === tgl; }), rk = rekamanSatuHari_(k, tgl), sx = { masuk: rk.masuk, pulang: rk.pulang, jadwal: j }, ist = modulAktif_('ISTIRAHAT') ? ringkasIstirahat_(istirahatHari_(k, tgl), sx, Date.now()) : null;
+      if (ist) ist.kode = kodeIstirahat_(ist, sx, Date.now());
+      return { istirahat: ist && (ist.daftar.length || (rk.masuk && ist.jatah)) ? ist : null, bisaKoreksi: levelFitur_(ctx.me, 'absensi') === 'crud' && (ctx.me.role === 'SUPERADMIN' || ctx.me.role === 'HRD') && k.id !== ctx.me.id && tgl <= tanggal_(zonaKaryawan_(k)) && tgl >= tambahHari_(tanggal_(), -KOREKSI_HRD_HARI),
         karyawan: karyawanPublik_(k), tgl: tgl, jadwal: j.ada ? j.nama + ' ' + j.jam_masuk + '–' + j.jam_pulang + (j.tukar ? ' (tukar shift dengan ' + namaRef_('Karyawan', j.tukar) + ')' : '') : 'Fleksibel', foto_ref: bio && bio.foto_ref ? 1 : 0,
         wajah: bio ? (bio.emb ? bio.status : bio.status || 'belum') : 'belum', cabang: (function (c) { return c ? { nama: c.nama, lat: num_(c.lat), lng: num_(c.lng), radius: num_(c.radius_meter, 100) } : null; })(cabangKaryawan_(k)),
         rekaman: rows.map(function (r) {
@@ -3460,8 +3473,8 @@ function aksiAdmin_() {
     'jadwal.list': { roles: ADM, fn: function (ctx) {
       var lingkup = cakupan_(ctx.me), m = {};
       DB.all('Karyawan').forEach(function (k) { if (k.status === 'aktif' && lingkup(k)) m[k.id_jadwal || '-'] = (m[k.id_jadwal || '-'] || 0) + 1; });
-      return { jadwal: DB.all('Jadwal').map(function (j) { return { id: j.id, nama: j.nama_shift, jam_masuk: j.jam_masuk, jam_pulang: j.jam_pulang, toleransi: num_(j.toleransi_menit), hari_kerja: hariKerja_(j), warna: j.warna || '#1F4E8C', jumlah: m[j.id] || 0 }; }),
-        tanpa: m['-'] || 0, karyawan: karyawanCakupan_(ctx.me).map(function (k) { return { id: k.id, nama: k.nama, nik: k.nik, id_jadwal: k.id_jadwal, departemen: namaRef_('Departemen', k.id_departemen), rotasi: penempatanJadwal_(k, tanggal_(zonaKaryawan_(k))).rotasi.map(function (id) { return namaRef_('Jadwal', id, 'nama_shift'); }), rencana: rencanaJadwal_(k).length }; }) };
+      return { jadwal: DB.all('Jadwal').map(function (j) { return { id: j.id, nama: j.nama_shift, jam_masuk: j.jam_masuk, jam_pulang: j.jam_pulang, toleransi: num_(j.toleransi_menit), hari_kerja: hariKerja_(j), warna: j.warna || '#1F4E8C', jumlah: m[j.id] || 0, istirahat: String(j.istirahat_menit === undefined ? '' : j.istirahat_menit) === '' ? null : num_(j.istirahat_menit) }; }),
+        istirahat: modulAktif_('ISTIRAHAT') ? settingAngka_('ISTIRAHAT_MENIT') : 0, tanpa: m['-'] || 0, karyawan: karyawanCakupan_(ctx.me).map(function (k) { return { id: k.id, nama: k.nama, nik: k.nik, id_jadwal: k.id_jadwal, departemen: namaRef_('Departemen', k.id_departemen), rotasi: penempatanJadwal_(k, tanggal_(zonaKaryawan_(k))).rotasi.map(function (id) { return namaRef_('Jadwal', id, 'nama_shift'); }), rencana: rencanaJadwal_(k).length }; }) };
     } },
     'jadwal.riwayat': { roles: ADM, fn: function (ctx, p) {
       var k = DB.get('Karyawan', p.id_karyawan); wajib_(k && cakupan_(ctx.me)(k), 'Karyawan tidak ditemukan dalam cakupan Anda.');
@@ -3482,14 +3495,16 @@ function aksiAdmin_() {
       var f = {}, nama = teks_(p.nama, 60);
       if (!nama) f.nama = 'Wajib diisi.'; if (jamMenit_(p.jam_masuk) === null) f.jam_masuk = 'Format HH:MM.'; if (jamMenit_(p.jam_pulang) === null) f.jam_pulang = 'Format HH:MM.';
       var hk = (p.hari_kerja || []).map(Number).filter(function (x) { return x >= 1 && x <= 7; }); if (!hk.length) f.hari_kerja = 'Pilih minimal satu hari.';
+      var ist = p.istirahat === undefined ? undefined : p.istirahat === null ? '' : String(p.istirahat).trim(), lama_ = jamMenit_(p.jam_pulang) - jamMenit_(p.jam_masuk); if (lama_ <= 0) lama_ += 1440;     // aplikasi lama tidak mengirim jatah istirahat: kolomnya dibiarkan
+      if (ist) { if (!/^\d{1,3}$/.test(ist) || +ist > 240) f.istirahat = 'Isi 0 sampai 240 menit.'; else if (+ist > 0 && +ist < 30 && lama_ > 240) f.istirahat = 'Paling sedikit 30 menit untuk shift lebih dari 4 jam (UU 27/2026 Pasal 118).'; }
       if (Object.keys(f).length) throw galat_('VALIDATION', 'Periksa isian jadwal.', f);
       var data = { nama_shift: nama, jam_masuk: menitKeJam_(jamMenit_(p.jam_masuk)), jam_pulang: menitKeJam_(jamMenit_(p.jam_pulang)), toleransi_menit: Math.max(0, Math.min(180, num_(p.toleransi, 0))),
-        hari_kerja: hk.sort().join(','), warna: /^#[0-9A-Fa-f]{6}$/.test(p.warna || '') ? p.warna : '#1F4E8C' };
+        hari_kerja: hk.sort().join(','), warna: /^#[0-9A-Fa-f]{6}$/.test(p.warna || '') ? p.warna : '#1F4E8C' }; if (ist !== undefined) data.istirahat_menit = ist === '' ? '' : +ist;
       if (p.id) {
         var lama = DB.get('Jadwal', p.id); wajib_(lama && !lama.deleted_at, 'Jadwal tidak ditemukan.');
-        var isi = ['jam_masuk', 'jam_pulang', 'toleransi_menit', 'hari_kerja'], dulu = {}; isi.concat('nama_shift').forEach(function (c) { dulu[c] = lama[c]; });
+        var isi = ['jam_masuk', 'jam_pulang', 'toleransi_menit', 'hari_kerja', 'istirahat_menit'], dulu = {}; isi.concat('nama_shift').forEach(function (c) { dulu[c] = lama[c] === undefined ? '' : lama[c]; }); isi = isi.filter(function (c) { return data[c] !== undefined; });
         // perubahan jam berlaku mulai hari ini; versi lama disimpan untuk hari-hari sebelumnya, kecuali diminta memperbaiki salah ketik
-        if (isi.some(function (c) { return String(lama[c]) !== String(data[c]); }) && !p.berlakuSemua) {
+        if (isi.some(function (c) { return String(dulu[c]) !== String(data[c]); }) && !p.berlakuSemua) {
           var kemarin = tambahHari_(tanggal_(), -1);
           if (!DB.find('Versi_Shift', function (v) { return v.id_jadwal === p.id && v.sampai === kemarin; })) DB.insert('Versi_Shift', [Object.assign({ id_jadwal: p.id, sampai: kemarin }, dulu)]);
           _VS = null;
@@ -3566,7 +3581,7 @@ function aksiAdmin_() {
         if ((k === 'KONTRAK_INGAT_HARI' || k === 'DOKUMEN_INGAT_HARI') && v && !(v === '-' && k === 'DOKUMEN_INGAT_HARI') && !/^\d{1,3}(\s*,\s*\d{1,3})*$/.test(v)) { f[k] = 'Angka dipisah koma, mis. 30,14,10.'; return; }
         if (k === 'SP_NOMOR' && v && (v.indexOf('{urut}') < 0 || v.length > 50)) { f[k] = 'Harus memuat {urut}, paling panjang 50 huruf.'; return; }
         if (k === 'TUKAR_CAKUPAN' && ['jabatan', 'departemen', 'cabang'].indexOf(v) === -1) { f[k] = 'Pilih salah satu.'; return; }
-        if (SETTING_ANGKA[k]) { v = v.replace(/^(\d+),(\d+)$/, '$1.$2'); var n = Number(v), r = SETTING_ANGKA[k]; if (!isFinite(n) || n < r[0] || n > r[1]) { f[k] = 'Nilai ' + r[0] + '–' + r[1] + '.'; return; } }
+        if (SETTING_ANGKA[k]) { v = v.replace(/^(\d+),(\d+)$/, '$1.$2'); var n = Number(v), r = SETTING_ANGKA[k]; if (!isFinite(n) || n < r[0] || n > r[1]) { f[k] = 'Nilai ' + r[0] + '–' + r[1] + '.'; return; } if (k === 'ISTIRAHAT_JUMAT_MENIT' && n > 0 && n < 30) { f[k] = 'Isi 0, atau paling sedikit 30 menit (UU 27/2026 Pasal 118).'; return; } }
         if ((k === 'DOKUMEN_WAJIB' || k === 'DOKUMEN_INGAT_HARI') && !v) v = '-';                        // isian kosong berarti bawaan, jadi "tidak ada" ditulis sebagai tanda hubung
         if (k === 'MULAI_PAKAI' && v && !tglValid_(v)) { f[k] = 'Tanggal tidak valid.'; return; }
         if (k === 'APP_URL' && v && !/^https:\/\//.test(v)) { f[k] = 'Harus diawali https://'; return; }
@@ -3641,7 +3656,7 @@ function bersihCutiKhusus_(mentah, f) {
  */
 var JENIS_LAPORAN = {
   harian: 'Absensi Harian', mingguan: 'Absensi Mingguan', bulanan: 'Absensi Bulanan', periode: 'Absensi Periode', karyawan: 'Laporan per Karyawan',
-  departemen: 'Laporan per Departemen', keterlambatan: 'Laporan Keterlambatan', lembur: 'Laporan Lembur', izincuti: 'Laporan Izin & Cuti', saldocuti: 'Saldo Cuti Tahunan', koreksi: 'Laporan Koreksi Absen', kontrak: 'Data Kontrak Karyawan', kecurigaan: 'Aktivitas Mencurigakan'
+  departemen: 'Laporan per Departemen', keterlambatan: 'Laporan Keterlambatan', lembur: 'Laporan Lembur', izincuti: 'Laporan Izin & Cuti', saldocuti: 'Saldo Cuti Tahunan', istirahat: 'Laporan Istirahat', koreksi: 'Laporan Koreksi Absen', kontrak: 'Data Kontrak Karyawan', kecurigaan: 'Aktivitas Mencurigakan'
 };
 function rentangLaporan_(p) {
   var hariIni = tanggal_(), j = p.jenis;
@@ -3720,6 +3735,7 @@ function aksiLaporan_() {
       }
 
       var kx = konteksHari_(r.dari, r.sampai, function (x) { return ids[x.id_karyawan]; }), hari = rentangTanggal_(r.dari, r.sampai);
+      if (jenis === 'istirahat') return laporanIstirahat_(out, p, r, daftar, hari, kx, ids, now);
       if (jenis === 'keterlambatan') {
         var ambang = num_(p.ambang, 1);
         out.kolom = [['tanggal', 'Tanggal', 'tgl'], ['nik', 'NIK'], ['nama', 'Nama'], ['departemen', 'Departemen'], ['jadwal', 'Jadwal'], ['jam_masuk', 'Jam Masuk'], ['telat', 'Terlambat (menit)', 'angka'], ['metode', 'Metode']];
@@ -3729,8 +3745,10 @@ function aksiLaporan_() {
         return out;
       }
       if (jenis === 'harian' || jenis === 'karyawan') {
+        var pakaiIst = modulAktif_('ISTIRAHAT'), ist = istirahatRentang_(r.dari, r.sampai, function (x) { return ids[x.id_karyawan]; });
         out.kolom = [['tanggal', 'Tanggal', 'tgl'], ['nik', 'NIK'], ['nama', 'Nama'], ['departemen', 'Departemen'], ['jadwal', 'Jadwal'], ['masuk', 'Masuk'], ['pulang', 'Pulang'], ['status', 'Status'],
           ['telat', 'Telat (mnt)', 'angka'], ['jam_kerja', 'Jam Kerja', 'angka'], ['jarak', 'Jarak Masuk (m)', 'angka'], ['skor', 'Skor Wajah', 'angka'], ['metode', 'Metode'], ['ket', 'Keterangan']];
+        if (pakaiIst) { out.kolom.splice(10, 0, ['istirahat', 'Istirahat (mnt)', 'angka']); out.catatan = 'Jam Kerja dihitung dari absen masuk sampai absen pulang, termasuk waktu istirahat.'; }
         out.baris = [];
         hari.forEach(function (t) {
           daftar.forEach(function (k) {
@@ -3738,7 +3756,7 @@ function aksiLaporan_() {
             out.baris.push({ tanggal: t, nik: k.nik, nama: k.nama, departemen: namaRef_('Departemen', k.id_departemen), jadwal: s.jadwal.ada ? s.jadwal.jam_masuk + '–' + s.jadwal.jam_pulang : 'Fleksibel',
               masuk: s.masuk ? String(s.masuk.waktu_server).slice(11, 16) : '', pulang: s.pulang ? String(s.pulang.waktu_server).slice(11, 16) : '', status: LABEL_STATUS_HARI[s.kode] + (s.kategori ? ' (' + s.kategori + ')' : ''),
               telat: s.masuk ? num_(s.masuk.telat_menit) : 0, jam_kerja: jamKerja_(s), jarak: s.masuk && s.masuk.jarak_ke_kantor !== '' ? num_(s.masuk.jarak_ke_kantor) : '', skor: s.masuk && s.masuk.skor_wajah !== '' ? num_(s.masuk.skor_wajah) : '',
-              metode: s.masuk ? s.masuk.metode : '', ket: s.keterangan || (s.pulang && s.pulang.status === 'pulang_cepat' ? 'Pulang cepat' : '') });
+              istirahat: ist[k.id + '|' + t] ? ringkasIstirahat_(ist[k.id + '|' + t], s, now).menit : '', metode: s.masuk ? s.masuk.metode : '', ket: s.keterangan || (s.pulang && s.pulang.status === 'pulang_cepat' ? 'Pulang cepat' : '') });
           });
         });
       }
@@ -4544,7 +4562,7 @@ function skemaUpgrade_(ss) {
 function eksporSkemaPostgres() {
   var out = ['-- Smart Attendance ' + APP_VERSION + ': skema PostgreSQL (Absensi_YYYYMM digabung menjadi satu tabel absensi)'];
   Object.keys(SKEMA).forEach(function (t) {
-    var kol = SKEMA[t].map(function (c) { var tipe = /^(lat|lng|akurasi_gps|skor_wajah|skor_risiko|jarak_ke_kantor|durasi|total_jam|jatah|terpakai|sisa|radius_meter|toleransi_menit|telat_menit|skor|ts|percobaan|total|terkirim|gagal|ukuran_batch|jeda_detik|ukuran|urutan|urut|nominal|kali|cicilan|dibayar_awal)$/.test(c) ? 'numeric' : /(^|_)(at|tanggal|waktu)$|^tanggal_/.test(c) ? 'text' : 'text';
+    var kol = SKEMA[t].map(function (c) { var tipe = /^(lat|lng|akurasi_gps|skor_wajah|skor_risiko|jarak_ke_kantor|durasi|total_jam|jatah|terpakai|sisa|radius_meter|toleransi_menit|telat_menit|skor|ts|percobaan|total|terkirim|gagal|ukuran_batch|jeda_detik|ukuran|urutan|urut|nominal|kali|cicilan|dibayar_awal|ts_mulai|ts_selesai|istirahat_menit|toleransi|jarak_selesai)$/.test(c) ? 'numeric' : /(^|_)(at|tanggal|waktu)$|^tanggal_/.test(c) ? 'text' : 'text';
       return '  ' + c + ' ' + (c === 'id' ? 'text primary key' : tipe); });
     out.push('create table if not exists ' + t.toLowerCase() + ' (\n' + kol.join(',\n') + '\n);');
   });
@@ -4577,7 +4595,7 @@ function aksiMigrasi_() {
  *  Jalankan setupAppEnvironment() SEKALI dari editor (aman diulang).
  * ============================================================
  */
-/* Pastikan ke-20 berkas .gs lain sudah ditempel dan disimpan, SEBELUM membuat apa pun di Drive.
+/* Pastikan ke-21 berkas .gs lain sudah ditempel dan disimpan, SEBELUM membuat apa pun di Drive.
    Setiap berkas diperiksa lewat nama yang ada di bagian akhir isinya, jadi isi yang terpotong juga ketahuan. */
 function cekBerkas_() {
   // typeof aman untuk nama yang belum pernah dideklarasikan (tidak melempar ReferenceError)
@@ -4587,7 +4605,7 @@ function cekBerkas_() {
     '04_Kode': typeof hangatkan_ === 'function', '05_Auth': typeof aksiAuth_ === 'function', '06_Absensi': typeof aksiAbsensi_ === 'function',
     '07_Wajah': typeof aksiWajah_ === 'function', '08_Pengajuan': typeof selesaiHari_ === 'function', '09_Admin': typeof aksiAdmin_ === 'function',
     '10_Laporan': typeof aksiLaporan_ === 'function', '11_ScanQR': typeof aksiScan_ === 'function', '12_Notifikasi': typeof aksiNotifikasi_ === 'function',
-    '13_Migrasi': typeof aksiMigrasi_ === 'function', '16_Operasional': typeof isiContohOperasional === 'function', '17_NotifikasiHP': typeof aksiNotifHp_ === 'function', '18_Dokumen': typeof gambarDokContoh_ === 'function', '19_Peringatan': typeof contohPeringatan_ === 'function', '20_Pinjaman': typeof contohPinjaman_ === 'function'
+    '13_Migrasi': typeof aksiMigrasi_ === 'function', '16_Operasional': typeof isiContohOperasional === 'function', '17_NotifikasiHP': typeof aksiNotifHp_ === 'function', '18_Dokumen': typeof gambarDokContoh_ === 'function', '19_Peringatan': typeof contohPeringatan_ === 'function', '20_Pinjaman': typeof contohPinjaman_ === 'function', '21_Istirahat': typeof contohIstirahat_ === 'function'
   };
   var kurang = Object.keys(ada).filter(function (k) { return !ada[k]; }).map(function (k) { return k + '.gs'; });
   if (kurang.length) throw new Error('Berkas belum lengkap: ' + kurang.join(', ') + '. Buka berkas itu di Apps Script, klik area kode, tekan Ctrl+A lalu Ctrl+V dengan isi dari tombol "Salin isi" di panduan, tekan Ctrl+S, lalu jalankan setupAppEnvironment lagi. Belum ada yang dibuat di Drive.');
@@ -4621,7 +4639,7 @@ function setupAppEnvironment() {
   _SS = ss; _SH = {};
   // 2) Tab sesuai skema + upgrade kolom
   Object.keys(SKEMA).forEach(function (t) { if (TAB_PARTISI[t]) return; if (!ss.getSheetByName(t)) { buatTab_(ss, t); log.push('Tab ' + t + ' dibuat.'); } });
-  var bulanIni = tabAbsensi_(tanggal_()); if (!ss.getSheetByName(bulanIni)) { buatTab_(ss, bulanIni); log.push('Tab ' + bulanIni + ' dibuat.'); }
+  [tabAbsensi_(tanggal_()), tabIstirahat_(tanggal_())].forEach(function (t) { if (!ss.getSheetByName(t)) { buatTab_(ss, t); log.push('Tab ' + t + ' dibuat.'); } });
   var awal = ss.getSheetByName('Sheet1') || ss.getSheetByName('Lembar1'); if (awal && ss.getSheets().length > 1) ss.deleteSheet(awal);
   skemaUpgrade_(ss).forEach(function (x) { log.push('Kolom baru → ' + x); });
   setProp_('SKEMA_VERSI', SKEMA_VERSI); CacheService.getScriptCache().remove('vers'); _VERS = null; _DB = {};
@@ -4673,6 +4691,7 @@ function statusPemicu_() { try { return ScriptApp.getProjectTriggers().map(funct
 function pemicuMenit() {
   try { prosesAntrianNotif(); } catch (e) { console.error('antrean: ' + e.message); }
   try { pengingatAbsen_(); } catch (e) { console.error('pengingat absen: ' + e.message); }
+  try { if (typeof ingatkanIstirahat_ === 'function') ingatkanIstirahat_(); } catch (e) { console.error('pengingat istirahat: ' + e.message); }
   try { ingatkanPersetujuan_(); } catch (e) { console.error('pengingat persetujuan: ' + e.message); }
   if (prop_('KEEP_WARM', 'on') !== 'off' && setting_('KEEP_WARM') !== 'off') { try { hangatkan_('tick'); } catch (e) { } }
 }
@@ -5027,11 +5046,11 @@ function isiDataContoh() {
     audit.forEach(function (a) { a.perangkat = 'Data contoh'; });
     if (audit.length) DB.append('Audit_Log', audit.sort(function (a, b) { return a.waktu < b.waktu ? -1 : 1; }));
     setProp_('CONTOH_REF', JSON.stringify(ref));
-    var ops = contohOperasional_(now), dokumen = contohDokumen_(now), surat = contohPeringatan_(now);
+    var ops = contohOperasional_(now), dokumen = contohDokumen_(now), surat = contohPeringatan_(now), istirahat = contohIstirahat_(now);
 
     var jml = Object.keys(perTab).reduce(function (t, x) { return t + perTab[x].length; }, 0);
     hasil.push('Dibuat: ' + semua.length + ' karyawan di 3 kantor, ' + jml + ' rekaman absensi (' + HARI + ' hari terakhir), ' + DB.all('Pengajuan').filter(function (p) { return semua.some(function (s) { return s.k.id === p.id_karyawan; }); }).length + ' pengajuan, ' + kecurigaan.length + ' kasus kecurigaan, ' + scan.length + ' scan QR petugas.');
-    hasil.push('Juga: ' + ops); hasil.push('Juga: ' + dokumen); hasil.push('Juga: ' + surat);
+    hasil.push('Juga: ' + ops); hasil.push('Juga: ' + dokumen); hasil.push('Juga: ' + surat); hasil.push('Juga: ' + istirahat + '.');
     hasil.push('Sandi semua akun contoh: ' + sandiBersama + '  (catat sekarang, hanya tampil sekali di log ini)');
     hasil.push('Akun untuk mencoba tiap peran (masuk dengan NIK atau email):');
     semua.filter(function (s) { return s.coba; }).forEach(function (s) { hasil.push('   ' + LABEL_PERAN[s.k.role] + ': ' + s.k.nik + ' / ' + s.k.email + ' (' + s.k.nama + ')'); });
@@ -6079,7 +6098,7 @@ function lokasiContoh_() {
 var HP_MAKS = 5;                                                   // HP per karyawan; yang paling lama tidak dipakai dilepas
 /* hanya layanan pesan peramban yang dikenal: server tidak boleh bisa disuruh membuka alamat lain */
 var HP_LAYANAN = /^https:\/\/(fcm\.googleapis\.com|[a-z0-9.-]+\.push\.apple\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.notify\.windows\.com)\/[\w\-.~:\/?=&%+]{10,900}$/;
-var HP_TUJUAN = { PENGAJUAN_BARU: 'persetujuan', PENGAJUAN_DIPUTUS: 'pengajuan', TUKAR_AJAKAN: 'pengajuan', TUKAR_KABAR: 'pengajuan', PENGAJUAN_TERTAHAN: 'persetujuan', ABSEN_DITANDAI: 'kecurigaan', PERANGKAT_BARU: 'perangkat', WAJAH_ULANG: 'perangkat', PENGINGAT_ABSEN: 'absen', PENGINGAT_PULANG: 'absen',
+var HP_TUJUAN = { PENGAJUAN_BARU: 'persetujuan', PENGAJUAN_DIPUTUS: 'pengajuan', TUKAR_AJAKAN: 'pengajuan', TUKAR_KABAR: 'pengajuan', PENGAJUAN_TERTAHAN: 'persetujuan', ABSEN_DITANDAI: 'kecurigaan', PERANGKAT_BARU: 'perangkat', WAJAH_ULANG: 'perangkat', PENGINGAT_ABSEN: 'absen', PENGINGAT_PULANG: 'absen', ISTIRAHAT_HABIS: 'beranda',
   VERIFIKASI_ULANG: 'absen', KONTRAK_BERAKHIR: 'karyawan', SLIP_TERBIT: 'slip', GAJI_DIAJUKAN: 'penggajian', GAJI_DIKEMBALIKAN: 'penggajian', DOKUMEN_ULANG: 'dokumen', DOKUMEN_KURANG: 'dokumen', DOKUMEN_BERAKHIR: 'dokumen', DOKUMEN_BERAKHIR_HRD: 'dokumen-tim?tab=habis',
   SP_TERBIT: 'surat', SP_INGAT: 'surat', SP_CABUT: 'surat', SP_BERAKHIR: 'surat', SP_USULAN: 'peringatan?tab=usulan', SP_USULAN_HASIL: 'peringatan', SP_TANGGAPAN: 'peringatan?tab=berlaku', SP_INGAT_HRD: 'peringatan?tab=berlaku',
   PINJAMAN_BARU: 'pinjaman-tim?tab=menunggu', PINJAMAN_KABAR: 'pinjaman', PINJAMAN_HRD: 'pinjaman-tim?tab=berjalan' };
@@ -7179,6 +7198,213 @@ function contohPinjaman_(now, slipAwal) {
   return n + ' pinjaman karyawan.';
 }
 
+/* ===== backend/21_Istirahat.gs ===== */
+/**
+ * ============================================================
+ *  ABSEN ISTIRAHAT
+ *  Karyawan mencatat mulai dan selesai istirahat. HRD dan atasan melihat siapa yang sedang istirahat, siapa yang lewat dari
+ *  jatahnya, dan siapa yang tidak tercatat istirahat. UU 27/2026 Pasal 118 ayat (2): istirahat paling sedikit setengah jam
+ *  setelah bekerja empat jam terus-menerus, dan tidak termasuk jam kerja.
+ *  Tab 'Istirahat' dipartisi per bulan seperti Absensi. Gaji tidak dipotong otomatis: yang lewat batas hanya ditampilkan.
+ * ============================================================
+ */
+var ISTIRAHAT_MAKS = 6;                                            // istirahat boleh dibagi, paling banyak sekian kali sehari
+var ISTIRAHAT_LUPA_JAM = 4;                                        // belum diakhiri selama ini dan shift sudah selesai = lupa menekan tombol
+var ISTIRAHAT_TUNDA_JAM = 48;                                      // catatan tanpa sinyal masih diterima sampai sekian jam kemudian
+/** lama istirahat menurut jam dan menit yang terlihat: 12:00 sampai 12:55 selalu 55 menit, detiknya diabaikan */
+function menitIstirahat_(a, b) { return Math.max(0, Math.floor(b / 60000) - Math.floor(a / 60000)); }
+function tabIstirahat_(tgl) { return 'Istirahat_' + bulanKey_(tgl); }
+
+/** jatah istirahat (menit) untuk hasil jadwalPada_, 0 = tidak dicatat */
+function jatahIstirahat_(j) {
+  if (!modulAktif_('ISTIRAHAT')) return 0;
+  var shift = String(j.istirahat === undefined || j.istirahat === null ? '' : j.istirahat), m = shift === '' ? settingAngka_('ISTIRAHAT_MENIT') : num_(shift); if (!(m > 0)) return 0;
+  var jumat = settingAngka_('ISTIRAHAT_JUMAT_MENIT'), a = jamMenit_(j.jam_masuk), b = a === null ? null : jamMenit_(j.jam_pulang) + (j.lintas ? 1440 : 0);
+  return jumat > 0 && hariIso_(j.tgl) === 5 && (!j.ada || (a < 720 && b > 720)) ? jumat : m;         // jatah Jumat hanya untuk shift yang melewati pukul 12.00
+}
+/** 'id karyawan|tanggal' → catatan istirahat, urut waktu */
+function istirahatRentang_(dari, sampai, saring) {
+  var m = {}; if (!modulAktif_('ISTIRAHAT')) return m;
+  daftarBulan_(dari, sampai).forEach(function (bk) { DB.all('Istirahat_' + bk).forEach(function (r) {
+    if (r.tanggal < dari || r.tanggal > sampai || (saring && !saring(r))) return; var key = r.id_karyawan + '|' + r.tanggal; (m[key] = m[key] || []).push(r);
+  }); });
+  Object.keys(m).forEach(function (key) { m[key].sort(function (a, b) { return num_(a.ts_mulai) - num_(b.ts_mulai); }); });
+  return m;
+}
+function istirahatHari_(k, tgl) { return istirahatRentang_(tgl, tgl, function (r) { return r.id_karyawan === k.id; })[k.id + '|' + tgl] || []; }
+/** Keadaan istirahat satu orang pada satu hari. s = { masuk, pulang, jadwal } dari statusHari_.
+ *  Catatan yang belum diakhiri dinilai saat dibaca, tidak ditulis: selesai bersama absen pulang bila masih dalam jatahnya, atau "lupa" bila shift sudah berakhir.
+ *  Yang lupa tidak dihitung menitnya, karena jam selesainya memang tidak diketahui. */
+function ringkasIstirahat_(rows, s, now) {
+  var j = s.jadwal, a0 = rows[0] || {}, jatah = String(a0.jatah || '') !== '' ? num_(a0.jatah) : jatahIstirahat_(j), tol = String(a0.toleransi === undefined ? '' : a0.toleransi) !== '' ? num_(a0.toleransi) : settingAngka_('ISTIRAHAT_TOLERANSI');
+  var o = { jatah: jatah, toleransi: tol, menit: 0, tutup: 0, lewat: 0, lupa: 0, jalan: null, daftar: [] }, pulang = s.pulang ? num_(s.pulang.ts) : 0;
+  rows.forEach(function (r) {
+    var a = num_(r.ts_mulai), b = num_(r.ts_selesai), x = { id: r.id, mulai: String(r.waktu_mulai).slice(11, 16), selesai: String(r.waktu_selesai || '').slice(11, 16), menit: 0, kode: '', luring: r.luring ? 1 : 0, koreksi: r.koreksi_oleh ? 1 : 0, alasan: r.alasan || '' };
+    if (!b) {
+      if (pulang >= a && pulang - a <= (jatah + tol) * 60000) { b = pulang; x.kode = 'pulang'; x.selesai = String(s.pulang.waktu_server).slice(11, 16); }
+      else if (pulang || now > Math.max(j.tPulang || 0, a + ISTIRAHAT_LUPA_JAM * 3600e3)) { x.kode = 'lupa'; o.lupa++; }
+      else { x.kode = 'jalan'; o.jalan = { id: r.id, mulai: x.mulai, tMulai: a }; x.menit = menitIstirahat_(a, now); }
+    }
+    if (b) { x.menit = menitIstirahat_(a, b); o.tutup += x.menit; }
+    o.menit += x.menit; o.daftar.push(x);
+  });
+  if (jatah > 0 && o.menit > jatah + tol) o.lewat = o.menit - jatah;
+  return o;
+}
+/** sudah bekerja lebih dari lima jam tanpa satu pun catatan istirahat (empat jam menurut aturan, ditambah kelonggaran satu jam) */
+function tanpaIstirahat_(o, s, now) { return !o.daftar.length && o.jatah > 0 && !!s.masuk && (s.pulang ? num_(s.pulang.ts) : now) - num_(s.masuk.ts) > 5 * 3600e3; }
+function kodeIstirahat_(o, s, now) { return o.jalan ? 'jalan' : o.lewat ? 'lewat' : o.lupa ? 'lupa' : o.daftar.length ? 'selesai' : tanpaIstirahat_(o, s, now) ? 'tanpa' : ''; }
+function teksIstirahat_(o) { return o.daftar.map(function (x) { return x.mulai + '–' + (x.selesai || (x.kode === 'jalan' ? 'sekarang' : '?')); }).join(', '); }
+
+/** bentuk untuk Beranda, null = tombolnya tidak ditampilkan */
+function istirahatBeranda_(k, tgl, s, now) {
+  if (!modulAktif_('ISTIRAHAT')) return null;
+  var rows = istirahatHari_(k, tgl); if (!rows.length && !jatahIstirahat_(s.jadwal)) return null;
+  var o = ringkasIstirahat_(rows, s, now); o.maks = ISTIRAHAT_MAKS; o.lokasi = settingYa_('ISTIRAHAT_LOKASI') && !punyaPenanda_(k, 'LAPANGAN') ? 1 : 0; return o;
+}
+/** kapan pengingat dikirim untuk istirahat yang berjalan, 0 = tidak perlu */
+function tempoIstirahat_(rows, r) {
+  var ingat = settingAngka_('ISTIRAHAT_INGAT_MENIT'); if (!(ingat > 0)) return 0;
+  var pakai = rows.reduce(function (n, x) { return n + (num_(x.ts_selesai) ? menitIstirahat_(num_(x.ts_mulai), num_(x.ts_selesai)) : 0); }, 0), t = num_(r.ts_mulai) + (num_(r.jatah) - pakai - ingat) * 60000;
+  return t > num_(r.ts_mulai) + 60000 ? t : 0;
+}
+/** Pengingat sebelum jatah istirahat habis. Dipanggil tiap menit, tetapi data baru dibaca saat ada yang jatuh tempo (properti ISTIRAHAT_CEK). */
+function ingatkanIstirahat_() {
+  var now = Date.now(), cek = num_(prop_('ISTIRAHAT_CEK')); if (!cek || now < cek) return 0;
+  return kunci_(function () {
+    var nanti = 0, kirim = [], hari = tanggal_();
+    if (modulAktif_('ISTIRAHAT') && kanalAda_('ISTIRAHAT_HABIS')) {
+      var m = istirahatRentang_(tambahHari_(hari, -1), tambahHari_(hari, 1));
+      Object.keys(m).forEach(function (key) {
+        var rows = m[key], r = rows[rows.length - 1]; if (num_(r.ts_selesai) || r.diingatkan) return;
+        var t = tempoIstirahat_(rows, r), k = DB.get('Karyawan', r.id_karyawan); if (!t || !k || k.status !== 'aktif') return;
+        if (t > now) { if (!nanti || t < nanti) nanti = t; return; }
+        if (now - t > 900e3 || rekamanSatuHari_(k, r.tanggal).pulang) return;                       // pemicu sempat mati lebih dari 15 menit: tidak dikejar
+        kirim.push({ penerima: penerimaDari_(k), vars: { jam: fmt_(new Date(t + settingAngka_('ISTIRAHAT_INGAT_MENIT') * 60000), zonaKaryawan_(k), 'HH:mm'), jatah: num_(r.jatah) }, refId: k.id });
+        DB.update(tabIstirahat_(r.tanggal), r.id, { diingatkan: waktu_() });
+      });
+    }
+    setProp_('ISTIRAHAT_CEK', nanti ? String(nanti) : '0');
+    return kirim.length ? kirimNotif_('ISTIRAHAT_HABIS', kirim) : 0;
+  });
+}
+/** jam istirahat yang diketik HRD → epoch. Shift malam: jam yang lebih kecil dari jam masuk jatuh di tanggal berikutnya */
+function tsIstirahat_(k, tgl, jam, tsMasuk) { var t = epochDari_(tgl, menitKeJam_(jamMenit_(jam)), zonaKaryawan_(k)); return t < tsMasuk - 59999 ? t + 864e5 : t; }
+
+function aksiIstirahat_() {
+  return {
+    /* Tombol mulai dan selesai di Beranda. nomor = tanda unik dari HP, jadi kiriman yang diulang tidak tercatat dua kali.
+       waktu_klien & kirim_klien = jam HP saat tombol ditekan dan saat dikirim: selisihnya dipakai untuk catatan yang tertunda karena tidak ada sinyal. */
+    'istirahat.catat': { tulis: true, fn: function (ctx, p) {
+      wajibModul_('ISTIRAHAT'); wajib_(p.aksi === 'mulai' || p.aksi === 'selesai', 'Tindakan tidak dikenal.');
+      var k = DB.get('Karyawan', ctx.me.id), now = Date.now(), tz = zonaKaryawan_(k), nomor = teks_(p.nomor, 60), tunda = Math.max(0, num_(p.kirim_klien) - num_(p.waktu_klien)); if (!num_(p.waktu_klien) || !num_(p.kirim_klien)) tunda = 0;
+      wajib_(nomor.length >= 8, 'Nomor catatan tidak terbaca. Muat ulang aplikasi.'); wajib_(tunda <= ISTIRAHAT_TUNDA_JAM * 3600e3, 'Catatan istirahat ini sudah lebih dari ' + ISTIRAHAT_TUNDA_JAM / 24 + ' hari. Minta HRD mencatatnya.');
+      var luring = tunda > 120000, ts = now - tunda, jamT = function (t) { return fmt_(new Date(t), tz, 'HH:mm'); }, penuh = function (t) { return fmt_(new Date(t), tz, 'yyyy-MM-dd HH:mm:ss'); };
+      var tgl = tanggalShift_(k, ts), buka = function (t) { return istirahatHari_(k, t).filter(function (r) { return !num_(r.ts_selesai) && num_(r.ts_mulai) <= ts; }).pop(); };
+      if (p.aksi === 'selesai' && !buka(tgl) && buka(tambahHari_(tgl, -1)) && ts - num_(buka(tambahHari_(tgl, -1)).ts_mulai) < 12 * 3600e3) tgl = tambahHari_(tgl, -1);      // istirahat yang melewati tengah malam
+      var tab = tabIstirahat_(tgl), rek = rekamanSatuHari_(k, tgl), s = { masuk: rek.masuk, pulang: rek.pulang, jadwal: jadwalPada_(k, tgl, setLibur_()) };
+      var hasil = function (pesan, lain) { return Object.assign({ pesan: pesan, tgl: tgl, server: now, istirahat: istirahatBeranda_(k, tgl, s, now) }, lain || {}); };
+      if (DB.all(tab, true).some(function (r) { return r.id_karyawan === k.id && (r.client_id === nomor || r.client_selesai === nomor); })) return hasil('Istirahat sudah tercatat.', { ulang: true });
+      if (!s.masuk) throw galat_('BELUM_MASUK', 'Absen masuk dulu sebelum mencatat istirahat.');
+      var rows = istirahatHari_(k, tgl), o = ringkasIstirahat_(rows, s, ts);
+      if (p.aksi === 'mulai') {
+        if (o.jalan) return hasil('Istirahat Anda masih berjalan sejak pukul ' + o.jalan.mulai + '.', { ulang: true });
+        var jatah = rows.length ? o.jatah : jatahIstirahat_(s.jadwal); wajib_(jatah > 0, 'Shift Anda hari ini tidak memakai catatan istirahat.');
+        wajib_(!s.pulang || ts < num_(s.pulang.ts), 'Anda sudah absen pulang.'); wajib_(rows.length < ISTIRAHAT_MAKS, 'Istirahat paling banyak ' + ISTIRAHAT_MAKS + ' kali sehari.');
+        ts = Math.max(ts, num_(s.masuk.ts), rows.reduce(function (n, r) { return Math.max(n, num_(r.ts_selesai)); }, 0));
+        var r = DB.insert(tab, [{ id_karyawan: k.id, tanggal: tgl, waktu_mulai: penuh(ts), ts_mulai: ts, waktu_selesai: '', ts_selesai: '', jatah: jatah, toleransi: o.toleransi, jarak_selesai: '', luring: luring ? 'mulai' : '', diterima: luring ? penuh(now) : '', client_id: nomor, client_selesai: '', alasan: '', diingatkan: '', koreksi_oleh: '', catatan: '' }])[0];
+        rows.push(r); var t = tempoIstirahat_(rows, r), cek = num_(prop_('ISTIRAHAT_CEK')); if (t > now && (!cek || t < cek)) setProp_('ISTIRAHAT_CEK', String(t));
+        return hasil('Istirahat dimulai pukul ' + jamT(ts) + '.', { id: r.id });
+      }
+      var b = buka(tgl); if (!b) throw galat_('TIDAK_ADA', 'Tidak ada istirahat yang sedang berjalan.');
+      if (s.pulang && ts > num_(s.pulang.ts)) ts = Math.max(num_(b.ts_mulai), num_(s.pulang.ts));
+      var ubah = { client_selesai: nomor }, gps = p.gps || {}, dekat = gps.lat !== undefined && gps.lat !== null ? cabangTerdekat_(k, +gps.lat, +gps.lng) : null;
+      if (settingYa_('ISTIRAHAT_LOKASI') && !punyaPenanda_(k, 'LAPANGAN')) {
+        if (!dekat && !luring) throw galat_('LOKASI', 'Nyalakan lokasi HP dulu. Istirahat diakhiri setelah Anda kembali ke kantor.');
+        var radius = dekat ? num_(dekat.cab.radius_meter, 100) : 0, jauh = dekat && dekat.jarak > radius + Math.min(num_(gps.akurasi), radius);
+        if (jauh && !luring) throw galat_('LUAR_RADIUS', 'Anda masih ' + Math.round(dekat.jarak) + ' m dari ' + dekat.cab.nama + '. Tekan lagi setelah kembali ke kantor.');
+        if (luring && (jauh || !dekat)) ubah.catatan = dekat ? 'Diakhiri ' + Math.round(dekat.jarak) + ' m dari kantor' : 'Diakhiri tanpa lokasi';
+        if (dekat) ubah.jarak_selesai = Math.round(dekat.jarak);
+      }
+      if (luring) { ubah.luring = [b.luring, 'selesai'].filter(String).join(','); ubah.diterima = penuh(now); }
+      if (ts - num_(b.ts_mulai) < 60000) { ubah.deleted_at = waktu_(); DB.update(tab, b.id, ubah); return hasil('Istirahat dibatalkan karena belum sampai satu menit.', { batal: true }); }
+      ubah.waktu_selesai = penuh(ts); ubah.ts_selesai = ts; DB.update(tab, b.id, ubah);
+      var h = hasil('', { id: b.id }), i = h.istirahat; h.pesan = 'Istirahat selesai pukul ' + jamT(ts) + ', ' + menitIstirahat_(num_(b.ts_mulai), ts) + ' menit.' + (i.lewat ? ' Lewat ' + i.lewat + ' menit dari jatah.' : ''); return h;
+    } },
+
+    /* Alasan istirahat lewat dari jatah: boleh tidak diisi, hanya pemiliknya, sampai keesokan hari */
+    'istirahat.alasan': { tulis: true, fn: function (ctx, p) {
+      var k = DB.get('Karyawan', ctx.me.id), tgl = String(p.tgl || ''), teks = teks_(p.alasan, 200); wajib_(tglValid_(tgl) && tgl >= tambahHari_(tanggal_(zonaKaryawan_(k)), -2), 'Catatan istirahat ini sudah ditutup. Hubungi HRD.');
+      var r = DB.get(tabIstirahat_(tgl), p.id); wajib_(r && !r.deleted_at && r.id_karyawan === k.id, 'Catatan istirahat tidak ditemukan.'); wajib_(teks.length >= 3, 'Tuliskan alasannya.', { alasan: 'Minimal 3 huruf.' });
+      DB.update(tabIstirahat_(tgl), r.id, { alasan: teks }); return { ok: true };
+    } },
+
+    /* HRD membetulkan, menambah, atau menghapus catatan istirahat. Nilai lama dan baru masuk Audit Log */
+    'istirahat.koreksi': { tulis: true, roles: ['SUPERADMIN', 'HRD'], fn: function (ctx, p) {
+      wajibModul_('ISTIRAHAT'); var k = DB.get('Karyawan', p.id_karyawan), tgl = String(p.tanggal || ''), now = Date.now(); wajib_(k && cakupan_(ctx.me)(k), 'Karyawan tidak ditemukan dalam cakupan Anda.');
+      wajib_(k.id !== ctx.me.id, 'Catatan istirahat Anda sendiri harus dibetulkan oleh orang lain.'); wajib_(tglValid_(tgl) && tgl <= tanggal_(zonaKaryawan_(k)), 'Tanggal tidak valid.');
+      wajib_(tgl >= tambahHari_(tanggal_(), -KOREKSI_HRD_HARI), 'Koreksi paling lama ' + KOREKSI_HRD_HARI + ' hari ke belakang.'); var alasan = teks_(p.alasan, 300); wajib_(alasan.length >= 5, 'Tuliskan alasan koreksi (minimal 5 karakter).', { alasan: 'Minimal 5 karakter.' });
+      var tab = tabIstirahat_(tgl), lama = p.id ? DB.get(tab, p.id) : null, tz = zonaKaryawan_(k), isi = function (r) { return { mulai: String(r.waktu_mulai).slice(0, 16), selesai: String(r.waktu_selesai || '').slice(0, 16) || 'belum diakhiri' }; };
+      wajib_(!p.id || (lama && !lama.deleted_at && lama.id_karyawan === k.id && lama.tanggal === tgl), 'Catatan istirahat tidak ditemukan.');
+      if (p.hapus) { wajib_(lama, 'Pilih catatan yang dihapus.'); DB.update(tab, lama.id, { deleted_at: waktu_(), koreksi_oleh: ctx.me.id, catatan: 'Dihapus: ' + alasan }); audit_(ctx, 'istirahat.hapus', tab, lama.id, Object.assign({ nama: k.nama, tanggal: tgl }, isi(lama)), { alasan: alasan }); return { pesan: 'Catatan istirahat ' + k.nama + ' dihapus.' }; }
+      var f = {}; if (jamMenit_(p.jam_mulai) === null) f.jam_mulai = 'Format HH:MM.'; if (jamMenit_(p.jam_selesai) === null) f.jam_selesai = 'Format HH:MM.'; if (Object.keys(f).length) throw galat_('VALIDATION', 'Isi jam mulai dan jam selesai.', f);
+      var rek = rekamanSatuHari_(k, tgl); wajib_(rek.masuk, 'Belum ada absen masuk pada ' + tglIndo_(tgl) + '. Koreksi absennya dulu.');
+      var tm = num_(rek.masuk.ts), a = tsIstirahat_(k, tgl, p.jam_mulai, tm), b = tsIstirahat_(k, tgl, p.jam_selesai, tm), akhir = rek.pulang ? num_(rek.pulang.ts) : now; if (b < a) b += 864e5;
+      wajib_(a < akhir, 'Jam mulai harus sesudah absen masuk dan sebelum ' + (rek.pulang ? 'absen pulang.' : 'sekarang.'), { jam_mulai: 'Di luar jam hadirnya.' }); wajib_(b > a, 'Jam selesai harus setelah jam mulai.', { jam_selesai: 'Harus setelah jam mulai.' });
+      wajib_(b <= akhir + 59999, rek.pulang ? 'Jam selesai tidak boleh melewati absen pulang (' + String(rek.pulang.waktu_server).slice(11, 16) + ').' : 'Jam selesai belum terjadi.', { jam_selesai: 'Terlalu akhir.' });
+      var rows = istirahatHari_(k, tgl), lain = rows.filter(function (r) { return !lama || r.id !== lama.id; }); wajib_(lama || rows.length < ISTIRAHAT_MAKS, 'Istirahat paling banyak ' + ISTIRAHAT_MAKS + ' kali sehari.');
+      wajib_(!lain.some(function (r) { return a < (num_(r.ts_selesai) || num_(r.ts_mulai) + 60000) && b > num_(r.ts_mulai); }), 'Jamnya bertumpuk dengan catatan istirahat lain pada hari itu.', { jam_mulai: 'Bertumpuk.' });
+      var penuh = function (t) { return fmt_(new Date(t), tz, 'yyyy-MM-dd HH:mm:ss'); }, data = { waktu_mulai: penuh(a), ts_mulai: a, waktu_selesai: penuh(b), ts_selesai: b, koreksi_oleh: ctx.me.id, catatan: 'Koreksi: ' + alasan }, r;
+      if (lama) { var dulu = isi(lama); DB.update(tab, lama.id, data); audit_(ctx, 'istirahat.koreksi', tab, lama.id, Object.assign({ nama: k.nama, tanggal: tgl }, dulu), Object.assign(isi(data), { alasan: alasan })); }
+      else {
+        var j = jadwalPada_(k, tgl, setLibur_()); r = DB.insert(tab, [Object.assign({ id_karyawan: k.id, tanggal: tgl, jatah: rows.length ? rows[0].jatah : jatahIstirahat_(j) || settingAngka_('ISTIRAHAT_MENIT'), toleransi: rows.length ? rows[0].toleransi : settingAngka_('ISTIRAHAT_TOLERANSI'), jarak_selesai: '', luring: '', diterima: '', client_id: '', client_selesai: '', alasan: '', diingatkan: '' }, data)])[0];
+        audit_(ctx, 'istirahat.koreksi', tab, r.id, null, Object.assign({ nama: k.nama, tanggal: tgl }, isi(data), { alasan: alasan }));
+      }
+      return { pesan: 'Catatan istirahat ' + k.nama + ' tanggal ' + tglIndo_(tgl) + ' disimpan.' };
+    } }
+  };
+}
+
+/* ---------- Laporan ---------- */
+var KET_ISTIRAHAT = { jalan: 'Sedang istirahat', lewat: 'Lewat batas', lupa: 'Tidak diakhiri', selesai: '', tanpa: 'Tidak tercatat istirahat' };
+function laporanIstirahat_(out, p, r, daftar, hari, kx, ids, now) {
+  wajibModul_('ISTIRAHAT'); var peta = istirahatRentang_(r.dari, r.sampai, function (x) { return ids[x.id_karyawan]; }), hit = { orangHari: 0, lewat: 0, menit: 0, lupa: 0, tanpa: 0, ada: 0, total: 0 };
+  out.kolom = [['tanggal', 'Tanggal', 'tgl'], ['nik', 'NIK'], ['nama', 'Nama'], ['departemen', 'Departemen'], ['jadwal', 'Jadwal'], ['jam', 'Jam Istirahat'], ['menit', 'Istirahat (mnt)', 'angka'], ['jatah', 'Jatah (mnt)', 'angka'], ['lewat', 'Lewat (mnt)', 'angka'], ['ket', 'Keterangan'], ['alasan', 'Alasan']]; out.baris = [];
+  hari.forEach(function (t) { daftar.forEach(function (k) {
+    var s = statusHari_(k, t, kx, now), rows = peta[k.id + '|' + t] || []; if (!s.masuk) return; var o = ringkasIstirahat_(rows, s, now); if (!o.jatah) return;
+    var kode = kodeIstirahat_(o, s, now); hit.orangHari++; if (o.lewat) { hit.lewat++; hit.menit += o.lewat; } if (o.lupa) hit.lupa++; if (kode === 'tanpa') hit.tanpa++; if (o.daftar.length) { hit.ada++; hit.total += o.menit; }
+    if (!kode || (p.status === 'lewat' && !o.lewat) || (p.status === 'lupa' && !o.lupa) || (p.status === 'tanpa' && kode !== 'tanpa')) return;
+    out.baris.push({ tanggal: t, nik: k.nik, nama: k.nama, departemen: namaRef_('Departemen', k.id_departemen), jadwal: s.jadwal.ada ? s.jadwal.jam_masuk + '–' + s.jadwal.jam_pulang : 'Fleksibel', jam: teksIstirahat_(o), menit: o.daftar.length ? o.menit : '', jatah: o.jatah, lewat: o.lewat || '',
+      ket: [KET_ISTIRAHAT[kode], o.lewat && kode !== 'lewat' ? 'Lewat batas' : '', o.daftar.some(function (x) { return x.koreksi; }) ? 'Hasil koreksi' : '', o.daftar.some(function (x) { return x.luring; }) ? 'Tanpa sinyal' : ''].filter(String).join(', '), alasan: o.daftar.map(function (x) { return x.alasan; }).filter(String).join('; ') });
+  }); });
+  out.catatan = 'Lewat batas = total istirahat sehari melebihi jatah ditambah toleransi. Tidak diakhiri = tombol selesai tidak ditekan, jadi lamanya tidak dihitung. Tidak tercatat istirahat = bekerja lebih dari 5 jam tanpa catatan istirahat. Dasar: UU 27/2026 Pasal 118 ayat (2), istirahat paling sedikit 30 menit setelah bekerja 4 jam terus-menerus.';
+  out.ringkas = { 'Lewat batas': hit.lewat, 'Total menit lewat': hit.menit, 'Tidak diakhiri': hit.lupa, 'Tidak tercatat': hit.tanpa, 'Rata-rata (menit)': hit.ada ? Math.round(hit.total / hit.ada) : 0 };
+  return out;
+}
+
+/* ---------- Data contoh ---------- */
+/** Istirahat untuk absen contoh yang sudah ada. Acaknya sendiri, jadi data contoh lain tidak berubah. Beberapa orang yang masih bekerja dibuat sedang istirahat supaya ada yang bisa dilihat kapan pun dibuka. */
+function contohIstirahat_(now) {
+  var idc = {}, acak = prngContoh_(20270102), antara = function (a, b) { return a + Math.floor(acak() * (b - a + 1)); }, hari = tanggal_(), libur = setLibur_(), baru = {}, n = 0, lewat = 0, ALASAN = ['Antre di kantin.', 'Salat Jumat di masjid seberang.', 'Ada paket yang harus diambil di lobi.', 'Hujan deras, menunggu reda.'];
+  DB.all('Karyawan').forEach(function (k) { if (penandaContoh_(k)) idc[k.id] = k; });
+  var dari = tambahHari_(hari, -62), rek = rekamanHari_(absensiRentang_(dari, hari, function (r) { return idc[r.id_karyawan]; })), jam = function (t) { return fmt_(new Date(t), ZONA_DEFAULT, 'yyyy-MM-dd HH:mm:ss'); }, sudah = istirahatRentang_(dari, hari), jalan = 0;
+  Object.keys(rek).sort().forEach(function (key) {
+    var x = key.split('|'), k = idc[x[0]], tgl = x[1], r = rek[key]; if (!r.masuk || sudah[key]) return;
+    var j = jadwalPada_(k, tgl, libur), jatah = jatahIstirahat_(j), d = acak(), e = acak(), g = antara(0, 18), h = antara(Math.round(jatah * 0.68), jatah), q = antara(8, 35), siang = epochDari_(tgl, hariIso_(tgl) === 5 ? '11:45' : '12:00', ZONA_DEFAULT); if (!jatah || !j.ada) return;
+    var a = j.tMasuk < siang - 2 * 3600e3 && j.tPulang > siang + 3600e3 ? siang + g * 60000 : j.tMasuk + 4 * 3600e3 + g * 60000, lama = d < 0.05 ? jatah + q : h, b = a + lama * 60000 + antara(0, 59) * 1000, lupa = d > 0.985;
+    a += antara(0, 59) * 1000; if (d > 0.955 && !lupa) return;                                        // sebagian kecil tidak tercatat
+    var kerja = tgl >= tambahHari_(hari, -1) && !r.pulang && now < j.tPulang && now - num_(r.masuk.ts) > 2 * 3600e3;
+    if (kerja && jalan < 3 && (b < now - 1800e3 || a > now)) { jalan++; a = now - (jalan === 2 ? jatah + 12 : antara(6, Math.max(7, jatah - 15))) * 60000; b = now + 1; }        // satu dari tiga sudah lewat batas
+    if (a >= now || a <= num_(r.masuk.ts) || (r.pulang && b >= num_(r.pulang.ts))) return;
+    var tutup = b <= now && !lupa, t = tabIstirahat_(tgl); if (tutup && lama > jatah + 5) lewat++; n++;
+    (baru[t] = baru[t] || []).push({ id: uuid_(), id_karyawan: k.id, tanggal: tgl, waktu_mulai: jam(a), ts_mulai: a, waktu_selesai: tutup ? jam(b) : '', ts_selesai: tutup ? b : '', jatah: jatah, toleransi: settingAngka_('ISTIRAHAT_TOLERANSI'), jarak_selesai: '', luring: '', diterima: '', client_id: 'contoh-' + k.id.slice(0, 8) + '-' + tgl + '-ist', client_selesai: '', alasan: tutup && lama > jatah + 5 && e < 0.5 ? ALASAN[hariIso_(tgl) === 5 ? 1 : e < 0.2 ? 0 : e < 0.35 ? 2 : 3] : '', diingatkan: '1', koreksi_oleh: '', catatan: '' });
+  });
+  Object.keys(baru).forEach(function (t) { DB.insert(t, baru[t]); });
+  return n + ' catatan istirahat (' + lewat + ' lewat batas)';
+}
+/** Jalankan manual dari editor bila data contoh dibuat sebelum server 1.15.0. Aman dijalankan berulang: hari yang sudah punya catatan dilewati. */
+function isiContohIstirahat() { var h = kunci_(function () { return contohIstirahat_(Date.now()); }); Logger.log('✅ Ditambahkan: ' + h); return h; }
+
   function __reset() { _JWT_HP = null; _DB = {}; _PEND = {}; _APP = {}; _NQ = 0; _PROP = null; _PROP_UBAH = {}; _PROP_HAPUS = {}; _VERS = null; _SS = null; _SH = {}; }
   function siap() {
     if (!G._state.props.SPREADSHEET_ID) { G._state.props.DEMO_MODE = '1'; __reset(); setupAppEnvironment(); __reset(); isiDataContoh(); __reset(); simpan(G._state); }
@@ -7253,6 +7479,7 @@ function contohPinjaman_(now, slipAwal) {
       });
       G._state.props.CUTI_CONTOH = '1'; __reset(); simpan(G._state);
     }
+    if (G._state.props.ISTIRAHAT_CONTOH !== '1') { __reset(); pastikanSkema_(); __reset(); isiContohIstirahat(); G._state.props.ISTIRAHAT_CONTOH = '1'; __reset(); simpan(G._state); }   // demo lama: tambah catatan istirahat
     if (G._state.props.PINJAM_CONTOH !== '1') { __reset(); pastikanSkema_(); __reset(); isiContohPinjaman(); G._state.props.PINJAM_CONTOH = '1'; __reset(); simpan(G._state); }   // demo lama: tambah pinjaman karyawan
     if (G._state.props.SP_CONTOH !== '1') { __reset(); pastikanSkema_(); __reset(); isiContohPeringatan(); G._state.props.SP_CONTOH = '1'; __reset(); simpan(G._state); }   // demo lama: tambah surat peringatan
     if (G._state.props.DOK_CONTOH !== '1') { __reset(); pastikanSkema_(); __reset(); isiContohDokumen(); G._state.props.DOK_CONTOH = '1'; __reset(); simpan(G._state); }   // demo lama: tambah dokumen dan kontak darurat

@@ -10,7 +10,7 @@ var ADA_SERVER = !!CFG.GAS_API_URL && !/^demo$/i.test(CFG.GAS_API_URL);
 /* TAB_DEMO: demo yang dibuka lewat tombol di halaman masuk. Hanya berlaku di tab itu (sessionStorage), server tidak dihubungi. */
 var TAB_DEMO = false; try { TAB_DEMO = ADA_SERVER && CFG.TOMBOL_DEMO !== false && sessionStorage.getItem('sa_demo') === '1'; } catch (e) { }
 var MODE_DEMO = !ADA_SERVER || TAB_DEMO;
-var VERSI_APP = '1.18.0';
+var VERSI_APP = '1.19.0';
 /* Penyimpanan data akun. Selama TAB_DEMO isinya dialihkan ke sessionStorage berawalan demo_, supaya token, antrean scan,
    dan nama perusahaan milik akun asli di perangkat ini tidak tertimpa data contoh. */
 var Gudang = {
@@ -489,9 +489,9 @@ var Sesi = {
   /** tanya dulu bila keluar sekarang merugikan: ada absen yang belum terkirim, atau tidak ada sinyal untuk masuk lagi */
   mintaKeluar: function (selalu) {
     if (TAB_DEMO) return Demo.keluar();
-    var n = Luring.menunggu().length, putus = Shell.putus(), p = (n ? '<b>' + n + ' absen belum terkirim.</b> Absen itu tetap tersimpan di HP ini, tetapi baru dikirim setelah Anda masuk lagi. ' : '') + (putus ? 'Sekarang tidak ada sinyal, jadi Anda belum bisa masuk lagi sampai ada internet.' : 'Anda perlu masuk kembali untuk absen berikutnya.');
-    if (!n && !putus && !selalu) return this.keluar();
-    konfirmasi('Keluar dari aplikasi?', p, { label: 'Keluar', bahaya: !!n }).then(function (y) { if (y) Sesi.keluar(); });
+    var n = Luring.menunggu().length, putus = Shell.putus(), ist = !n && Istirahat.antre().length, p = (ist ? '<b>Catatan istirahat Anda belum terkirim.</b> Tetap tersimpan di HP ini, tetapi baru dikirim setelah Anda masuk lagi. ' : n ? '<b>' + n + ' absen belum terkirim.</b> Absen itu tetap tersimpan di HP ini, tetapi baru dikirim setelah Anda masuk lagi. ' : '') + (putus ? 'Sekarang tidak ada sinyal, jadi Anda belum bisa masuk lagi sampai ada internet.' : 'Anda perlu masuk kembali untuk absen berikutnya.');
+    if (!n && !ist && !putus && !selalu) return this.keluar();
+    konfirmasi('Keluar dari aplikasi?', p, { label: 'Keluar', bahaya: !!(n || ist) }).then(function (y) { if (y) Sesi.keluar(); });
   },
   boleh: function (menu) { return !!(this.boot && this.boot.menu.indexOf(menu) > -1); },
   akses: function (fitur) { var a = this.me && this.me.akses; if (this.me && this.me.role === 'SUPERADMIN') return 'crud'; return a ? (a[fitur] || 'tidak') : null; },

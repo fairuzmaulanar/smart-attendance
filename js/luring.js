@@ -6,6 +6,7 @@
    Tersimpan di HP:
    - luring_<akun>       salinan menu, beranda, jadwal, dan bekal. Dihapus saat keluar.
    - absen_luring_<akun> absen yang belum terkirim. TIDAK dihapus saat keluar, supaya absen orang tidak hilang.
+   - istirahat_<akun>    ketukan istirahat yang belum terkirim (js/karyawan.js). Sama: tidak dihapus saat keluar.
    - sa_jam              jam HP tertinggi sejak terakhir terhubung, untuk mengenali jam yang dimundurkan.
    Mode demo tidak memakai berkas ini: datanya memang di peramban, tidak pernah terputus.
    ============================================================ */
@@ -45,7 +46,7 @@ var Luring = {
   tersambung: function () {
     if (MODE_DEMO) return; var kini = Date.now(); this._dasar = kini - (window.performance ? performance.now() : 0);
     if (kini - (this._kontak || 0) < 20000 && kini >= this._kontak) return; this._kontak = kini; this._tulis('sa_jam', { maks: kini });
-    if (this.menunggu().length) this.jadwalkan(1500);
+    if (this.menunggu().length) this.jadwalkan(1500); else if (Istirahat.antre().length) Istirahat.susul(1500);
   },
 
   /* ---------- bekal ---------- */
@@ -108,7 +109,7 @@ var Luring = {
     if (bk && bk.aktif && Jam.sekarang() - (b.server || 0) > 60000) {
       var t = this.tglShift(bk), h = this.hari(bk, t);
       if (h && t > b.tgl) {
-        o.tgl = t; o.jadwal = h; o.masuk = o.pulang = null; o.berikut = 'masuk'; o.status = h.izin ? h.izin.status : h.ada && !h.kerja ? 'libur' : 'belum'; o.label = h.izin ? h.izin.label : o.status === 'libur' ? 'Libur' : 'Belum absen'; o.kategori = h.izin ? h.izin.kategori : '';
+        o.tgl = t; o.jadwal = h; o.masuk = o.pulang = null; o.berikut = 'masuk'; o.istirahat = h.istirahat ? { jatah: h.istirahat, toleransi: b.istirahat ? b.istirahat.toleransi : 5, maks: b.istirahat ? b.istirahat.maks : 6, lokasi: b.istirahat ? b.istirahat.lokasi : 0, menit: 0, tutup: 0, lewat: 0, lupa: 0, jalan: null, daftar: [] } : null; o.status = h.izin ? h.izin.status : h.ada && !h.kerja ? 'libur' : 'belum'; o.label = h.izin ? h.izin.label : o.status === 'libur' ? 'Libur' : 'Belum absen'; o.kategori = h.izin ? h.izin.kategori : '';
         if (t.slice(0, 7) !== b.tgl.slice(0, 7)) { o.bulan = {}; Object.keys(b.bulan).forEach(function (k) { o.bulan[k] = 0; }); }
       }
     }
@@ -194,6 +195,7 @@ var Luring = {
         if (gagal.length) Toast.galat(gagal.length === 1 ? 'Absen ' + gagal[0][0].jenis + ' tidak diterima server. Lihat alasannya di Beranda.' : gagal.length + ' absen tidak diterima server. Lihat alasannya di Beranda.');
         self.ambil(true); if (Router.kini && Router.kini !== 'absen') Router.segarkanDiam();
       } else if (manual && e) Toast.peringatan(e.code === 'JARINGAN' ? 'Belum bisa terhubung. Absen tetap tersimpan di HP ini.' : pesanGalat(e));
+      if (!self.menunggu().length && Istirahat.antre().length) Istirahat.susul(300);      // istirahat menunggu absen masuknya terkirim dulu
       if (self.menunggu().length) { self.jeda = Math.min(e && e.code === 'JARINGAN' ? 60000 : 9e5, Math.max(45000, self.jeda * 2)); self.jadwalkan(self.jeda); }
     });
   },
@@ -201,7 +203,7 @@ var Luring = {
   bangun: function () {
     if (MODE_DEMO || !Sesi.token || !Sesi.me) return; this.mundur(); var self = this, lama = Date.now() - this.UMUR_GAGAL;
     this.gagal().forEach(function (x) { if (x.pada < lama) self.ubah(x.id, null); });
-    if (this.menunggu().length) this.jadwalkan(800); this.siapkan();
+    if (this.menunggu().length) this.jadwalkan(800); else if (Istirahat.antre().length) Istirahat.susul(800); this.siapkan();
   },
 
   /* ---------- tampilan ---------- */

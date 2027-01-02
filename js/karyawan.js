@@ -15,6 +15,88 @@ function lamaTeks(menit) { menit = Math.max(0, Math.round(menit)); var j = Math.
 /* karyawan yang memang bekerja di luar kantor (penanda dari server): jauh dari kantor bukan masalah baginya */
 function orangLapangan() { return [].concat((Sesi.me && Sesi.me.penanda) || []).indexOf('LAPANGAN') > -1; }
 
+/* ---------- ISTIRAHAT ---------- */
+/* Tombol istirahat di kartu Beranda. Tiap ketukan dicatat dulu di HP (istirahat_<akun>), baru dikirim: kartunya langsung berganti, tetap tersimpan saat
+   sinyal hilang, dan jamnya jam saat tombol ditekan. Yang memutuskan tetap server; yang ditolak dihapus dari HP dan alasannya ditampilkan. */
+var Istirahat = {
+  janji: null, menahan: false, terakhir: 0, gambar: null, _t: null,
+  antre: function () { return Sesi.uid ? Luring._baca('istirahat_' + Sesi.uid, []) : []; },
+  _simpan: function (q) { var k = 'istirahat_' + Sesi.uid; if (q.length) return Luring._tulis(k, q); try { localStorage.removeItem(k); } catch (e) { } return true; },
+  _ubah: function (nomor, o) { this._simpan(this.antre().filter(function (x) { return x.nomor !== nomor || o; }).map(function (x) { return x.nomor === nomor ? Object.assign(x, o) : x; })); },
+  menit: function (a, b) { return Math.max(0, Math.floor(b / 60000) - Math.floor(a / 60000)); },      // menurut jam dan menit yang terlihat, sama dengan server
+  /** jawaban server ditimpa ketukan yang belum terkirim */
+  timpa: function (b) {
+    var self = this, q = b && b.istirahat ? this.antre().filter(function (x) { return x.tgl === b.tgl; }) : []; if (!q.length) return b;
+    var i = Object.assign({}, b.istirahat, { daftar: b.istirahat.daftar.slice() });
+    q.forEach(function (x) {
+      var jam = jamLokal(x.ts, b.zona || Jam.zona), ke = i.daftar.length - 1; while (ke >= 0 && i.daftar[ke].kode !== 'jalan') ke--;
+      if (x.aksi === 'mulai') { if (!i.jalan) { i.jalan = { mulai: jam, tMulai: x.ts }; i.daftar.push({ mulai: jam, selesai: '', kode: 'jalan', tunggu: 1 }); } return; }
+      if (!i.jalan || ke < 0) return; var n = self.menit(i.jalan.tMulai, x.ts);
+      if (x.ts - i.jalan.tMulai < 60000) i.daftar.splice(ke, 1); else { i.daftar[ke] = Object.assign({}, i.daftar[ke], { selesai: jam, menit: n, kode: '', tunggu: 1 }); i.tutup += n; }
+      i.jalan = null;
+    });
+    return Object.assign({}, b, { istirahat: i });
+  },
+  /** keadaan pada saat ini. Aturan "lupa" sama dengan server: shift sudah selesai dan tombol selesai tidak ditekan */
+  hitung: function (b, now) {
+    var i = b.istirahat, j = i && i.jalan; if (!i) return null; var lupa = !!j && now > Math.max(b.jadwal.tPulang || 0, j.tMulai + 4 * 36e5); if (lupa || b.pulang) j = null;
+    var n = i.tutup + (j ? this.menit(j.tMulai, now) : 0);
+    return { jalan: j, menit: n, sisa: i.jatah - n, lewat: n > i.jatah + i.toleransi ? n - i.jatah : 0, habis: j ? j.tMulai + (i.jatah - i.tutup) * 60000 : 0, lupa: lupa };
+  },
+  _lokasi: function (perlu) {
+    return new Promise(function (ok) { if (!perlu || !navigator.geolocation) return ok(null);
+      navigator.geolocation.getCurrentPosition(function (p) { ok({ lat: p.coords.latitude, lng: p.coords.longitude, akurasi: Math.round(p.coords.accuracy) }); }, function () { ok(null); }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 }); });
+  },
+  tekan: function (btn, b, aksi) {
+    var self = this, wk = Date.now(), perlu = aksi === 'selesai' && b.istirahat.lokasi; if (this.menahan || Math.abs(wk - this.terakhir) < 1500) return; this.terakhir = wk;      // ketukan ganda tidak langsung mengakhiri
+    var x = { aksi: aksi, nomor: 'ist-' + uid(16), tgl: b.tgl, wk: wk, ts: Jam.sekarang() }; this.menahan = true;
+    (perlu ? sibuk(btn, this._lokasi(true)) : Promise.resolve(null)).then(function (g) {
+      self.menahan = false; if (g) x.gps = g; if (!self._simpan(self.antre().concat([x]))) return Toast.galat('Penyimpanan HP penuh, jadi istirahat tidak bisa dicatat. Hapus beberapa foto atau berkas di HP, lalu coba lagi.');
+      if (self.gambar) self.gambar();
+      self.kirim().then(function (h) {
+        var r = h.filter(function (y) { return y.x.nomor === x.nomor; })[0];
+        if (!r) Toast.info(Luring.menunggu().length ? 'Tersimpan di HP ini. Dikirim setelah absen Anda terkirim.' : 'Belum bisa terkirim. Istirahat tersimpan di HP ini dan dikirim sendiri nanti.');
+        else if (r.ok) { Toast[r.ok.istirahat && r.ok.istirahat.lewat && aksi === 'selesai' ? 'peringatan' : 'sukses'](r.ok.pesan); if (aksi === 'selesai' && r.ok.id && !r.ok.batal && r.ok.istirahat && r.ok.istirahat.lewat && Router.kini === 'beranda') self.alasan(r.ok); }
+        self.kabar(h, x.nomor);
+      });
+    });
+  },
+  /** kirim yang menunggu, dari yang terlama. Hasil: [{ x, ok } atau { x, galat }]; yang belum bisa dikirim tetap tersimpan */
+  kirim: function () {
+    var self = this, sesi = Sesi.ke, hasil = []; if (this.janji) return this.janji.then(function (h) { return self.antre().length && !h.putus ? self.kirim().then(function (y) { return h.concat(y); }) : h; });
+    var lanjut = function () {
+      var x = self.antre()[0]; if (!x || sesi !== Sesi.ke || !Sesi.token) return hasil;
+      if (!MODE_DEMO && (navigator.onLine === false || Luring.menunggu().length)) { hasil.putus = true; return hasil; }      // absen masuk yang belum terkirim harus lebih dulu
+      return API.panggil('istirahat.catat', { aksi: x.aksi, nomor: x.nomor, gps: x.gps, waktu_klien: x.wk, kirim_klien: Date.now() }, { diam: true, reqId: x.nomor, batasMs: 25000, sekali: true }).then(function (h) {
+        if (sesi !== Sesi.ke) return hasil; self._ubah(x.nomor, null); hasil.push({ x: x, ok: h });
+        var e = Data.c[Data.kunci('beranda.data', {})]; if (e && e.d && e.d.tgl === h.tgl && h.istirahat) { e.d = Object.assign({}, e.d, { istirahat: h.istirahat }); Luring.potret(); }
+        return lanjut();
+      }, function (e) {
+        if (sesi !== Sesi.ke) return hasil;
+        if (/^(JARINGAN|SERVER_BUSY|AUTH_REQUIRED|GANTI_SANDI|SERVER_LAMA)$/.test(e.code) || (e.code === 'SERVER' && (x.coba || 0) < 8)) { if (e.code !== 'JARINGAN') self._ubah(x.nomor, { coba: (x.coba || 0) + 1 }); hasil.putus = true; return hasil; }
+        self._ubah(x.nomor, null); hasil.push({ x: x, galat: e }); return lanjut();
+      });
+    };
+    var beres = function (h) { self.janji = null; if (self.gambar) self.gambar(); if (h.putus) self.susul(60000); return h; };
+    return (this.janji = Promise.resolve().then(lanjut).then(beres, function () { hasil.putus = true; return beres(hasil); }));
+  },
+  /** pengiriman di belakang layar: saat aplikasi terbuka, terhubung lagi, atau absennya baru saja terkirim */
+  susul: function (ms) { var self = this; clearTimeout(this._t); this._t = setTimeout(function () { if (Sesi.token && Sesi.me && self.antre().length && !self.janji) self.kirim().then(function (h) { self.kabar(h, ''); }); }, ms); },
+  kabar: function (h, kecuali) {
+    var lain = h.filter(function (y) { return y.x.nomor !== kecuali; }), ok = lain.filter(function (y) { return y.ok; });
+    h.filter(function (y) { return y.galat; }).forEach(function (y) { Toast.galat((y.x.nomor === kecuali ? '' : 'Istirahat pukul ' + jamLokal(y.x.ts, Jam.zona) + ' tidak tercatat. ') + pesanGalat(y.galat)); });
+    if (ok.length) Toast.sukses('Catatan istirahat sudah terkirim.'); if (h.length && Router.kini && Router.kini !== 'absen') Router.segarkanDiam();
+  },
+  /** ditanyakan sekali, boleh dilewati */
+  alasan: function (h) {
+    Modal.buka({ judul: 'Istirahat lewat ' + h.istirahat.lewat + ' menit', isi: '<form id="f-ist" novalidate><div class="bidang"><label for="ist-alasan">Alasan (boleh dikosongkan)</label><textarea class="textarea" id="ist-alasan" name="alasan" rows="3" maxlength="200" placeholder="mis. antre di kantin"></textarea><div class="bantu">Bisa dibaca HRD dan atasan. Gaji tidak dipotong otomatis.</div></div></form>',
+      kaki: '<button class="btn btn-garis" data-tutup>Lewati</button><button class="btn btn-primer" data-aksi="simpan" data-sibuk="Menyimpan…">Simpan alasan</button>', saatTutup: function () { Router.segarkanDiam(); },
+      aksi: { simpan: function (t, e, api) { var f = $('#f-ist', api.el), v = bacaForm(f); if (!v.alasan) return api.tutup(); sibuk(t, T('istirahat.alasan', { id: h.id, tgl: h.tgl, alasan: v.alasan })).then(function () { api.tutup(); Toast.sukses('Alasan tersimpan.'); }, function (er) { tampilGalat(f, er); }); } } });
+  }
+};
+/* "12:00 sampai 12:58" dalam bentuk singkat, dipakai di Beranda dan Riwayat */
+function jamIstirahat(i) { return i.daftar.map(function (x) { return x.mulai + '–' + (x.selesai || (x.kode === 'jalan' ? 'sekarang' : '?')); }).join(', '); }
+
 /* ---------- BERANDA ---------- */
 /* Kartu shift: satu kartu navy untuk satu pertanyaan, "apa yang harus saya lakukan sekarang?". Isinya berganti menurut keadaan:
    belum absen (jam besar + tombol), sedang bekerja (lama kerja + bilah), atau selesai (total hari ini).
@@ -22,7 +104,7 @@ function orangLapangan() { return [].concat((Sesi.me && Sesi.me.penanda) || []).
 function kartuShift(b, now, jarak) {
   var j = b.jadwal, z = b.zona || Jam.zona, kerja = j.ada && j.kerja, m = b.masuk, p = b.pulang, jenis = b.berikut, izin = b.status === 'izin' || b.status === 'cuti';
   var jauh = !m && jarak !== null && jarak > b.cabang.radius;                       // chip jarak panjang: nama bulan disingkat agar muat
-  var ada = b.wajah === 'aktif', rentang = j.jam_masuk + ' – ' + j.jam_pulang, isi, ket = '', tombol;
+  var ada = b.wajah === 'aktif', rentang = j.jam_masuk + ' – ' + j.jam_pulang, isi, ket = '', tombol, ist = b.istirahat ? Istirahat.hitung(b, now) : null, jeda = m && !p && ist && ist.jalan;
   var chip = function (warna, ik, teks) { return '<span class="ks-chip' + (warna ? ' ' + warna : '') + '">' + ikon(ik) + '<span>' + esc(teks) + '</span></span>'; };
   var tbl = function (aksi, ik, teks, garis) { return '<button type="button" class="tombol-absen' + (garis ? ' garis' : '') + '"' + (aksi ? ' data-aksi="' + aksi + '"' : ' disabled') + '>' + ikon(ik, 'ik-b') + teks + '</button>'; };
   var tanda = p ? (p.tunggu || m && m.tunggu ? chip('kuning', 'hourglass', 'Belum terkirim') : chip('hijau', 'check-circle-2', 'Selesai')) : m && m.tunggu ? chip('kuning', 'hourglass', 'Masuk ' + m.jam) : m ? chip(m.status === 'terlambat' ? 'kuning' : 'hijau', m.status === 'terlambat' ? 'clock' : 'check-circle-2', 'Masuk ' + m.jam)
@@ -31,13 +113,22 @@ function kartuShift(b, now, jarak) {
   if (m && p) {
     var total = jamMenitSelisih(m.jam, p.jam); if (total < 0) total += 1440;          // shift malam: pulang di hari berikutnya
     isi = '<p class="ks-label">Total kerja hari ini</p><p class="ks-lama">' + lamaTeks(total) + '</p><dl class="ks-dua"><div><dt>Masuk</dt><dd>' + m.jam + '</dd></div><div><dt>Pulang</dt><dd>' + p.jam + '</dd></div>' + (kerja ? '<div><dt>Jadwal</dt><dd>' + rentang + '</dd></div>' : '') + '</dl>';
-    ket = p.tunggu || m.tunggu ? 'Tersimpan di HP ini, menunggu sinyal.' : 'Absensi hari ini selesai.';
+    ket = p.tunggu || m.tunggu ? 'Tersimpan di HP ini, menunggu sinyal.' : 'Absensi hari ini selesai.' + (ist && ist.menit ? ' Termasuk istirahat ' + lamaTeks(ist.menit) + '.' : '');
+  } else if (jeda) {
+    // sedang istirahat: satu angka yang penting, sisa jatahnya
+    var jatah = b.istirahat.jatah, tunda = Istirahat.antre().length && !Istirahat.janji; tanda = tunda ? chip('kuning', 'hourglass', 'Belum terkirim') : chip(ist.lewat ? 'kuning' : 'hijau', 'coffee', 'Istirahat ' + jeda.mulai);
+    isi = '<p class="ks-label">' + (ist.sisa > 0 ? 'Sisa istirahat' : 'Istirahat sudah habis, lewat') + '</p><p class="ks-lama">' + lamaTeks(Math.abs(ist.sisa)) + '</p><div class="ks-bilah' + (ist.sisa > 0 ? '' : ' habis') + '" role="img" aria-label="Terpakai ' + ist.menit + ' dari ' + jatah + ' menit"><i style="width:' + Math.min(100, Math.round(ist.menit / jatah * 100)) + '%"></i></div>' +
+      '<div class="ks-ujung"><span>' + jeda.mulai + '</span><b>' + ist.menit + ' dari ' + jatah + ' menit</b><span>' + (ist.habis > jeda.tMulai ? jamLokal(ist.habis, z) : '') + '</span></div>';
+    tombol = '<div class="ks-tombol satu">' + tbl('ist-selesai', 'check', 'Selesai istirahat') + (kerja && now >= j.tPulang ? tbl('absen', 'log-out', 'Absen pulang', true) : '') + '</div>';
+    ket = tunda ? 'Tersimpan di HP ini, dikirim sendiri saat ada sinyal.' : ist.sisa > 0 || ist.lewat ? (b.istirahat.lokasi ? 'Diakhiri di area kantor dengan lokasi HP menyala.' : 'Tekan saat Anda kembali bekerja.') : 'Masih dalam toleransi ' + b.istirahat.toleransi + ' menit.';
   } else if (m) {
     var awal = new Date(b.tgl + 'T' + m.jam + ':00' + offsetZona(z)).getTime(); if (j.tMasuk && awal < j.tMasuk - 432e5) awal += 864e5;
     var sisa = kerja ? (j.tPulang - now) / 60000 : 0, pas = !kerja || sisa <= 0, maju = kerja ? Math.max(0, Math.min(100, Math.round((now - j.tMasuk) / (j.tPulang - j.tMasuk) * 100))) : 0;
     isi = '<p class="ks-label">Sudah bekerja</p><p class="ks-lama">' + lamaTeks((now - awal) / 60000) + '</p>' + (kerja ? '<div class="ks-bilah" role="img" aria-label="Shift berjalan ' + maju + ' persen"><i style="width:' + maju + '%"></i></div>' +
       '<div class="ks-ujung"><span>' + j.jam_masuk + '</span><b>' + (sisa > 0 ? lamaTeks(sisa) + ' lagi' : 'Jam pulang sudah lewat') + '</b><span>' + j.jam_pulang + '</span></div>' : '');
     tombol = tbl('absen', 'log-out', 'Absen pulang', !pas);
+    if (ist && b.istirahat.daftar.length < b.istirahat.maks) tombol = '<div class="ks-tombol">' + tbl('ist-mulai', 'coffee', '<span><span class="sr">Mulai </span>Istirahat</span>', true) + tombol + '</div>';
+    if (ist) ket = ist.menit ? 'Istirahat terpakai ' + ist.menit + ' dari ' + b.istirahat.jatah + ' menit.' : 'Jatah istirahat ' + b.istirahat.jatah + ' menit.';
   } else {
     var ksKanan = izin ? ['Anda sedang', b.label + (b.kategori ? ' ' + b.kategori.toLowerCase() : '')] : kerja ? [j.nama, rentang] : j.ada ? ['Jadwal Anda', 'Hari libur'] : ['Jadwal', 'Fleksibel'];
     isi = '<div class="ks-jam"><p class="ks-kini"><span class="sr">Pukul </span><span id="jam-beranda">' + jamLokal(now, z) + '</span><small>' + zonaSingkat(z) + '</small></p><p class="ks-shift"><small>' + esc(ksKanan[0]) + '</small><b>' + esc(ksKanan[1]) + '</b></p></div>';
@@ -50,17 +141,23 @@ function kartuShift(b, now, jarak) {
     }
   }
   // tanpa wajah terdaftar, absen kamera tidak bisa: tombolnya diganti langkah yang harus dikerjakan dulu
-  if (!ada && jenis !== 'selesai') {
+  if (!ada && jenis !== 'selesai' && !jeda) {
     tombol = b.wajah === 'minta_ulang' ? tbl('', 'hourglass', 'Menunggu izin daftar ulang') : tbl('daftar-wajah', 'scan-face', 'Daftarkan wajah dulu');
     ket = b.wajah === 'minta_ulang' ? 'Permintaan daftar ulang wajah sedang ditinjau HRD.' : 'Cukup sekali untuk bisa absen dengan wajah.';
+    if (m && ist && b.istirahat.daftar.length < b.istirahat.maks) tombol = '<div class="ks-tombol satu">' + tombol + tbl('ist-mulai', 'coffee', 'Mulai istirahat', true) + '</div>';      // absen masuknya lewat Scan QR
   }
   if (j.tukar && !(m && p)) ket = 'Tukar shift dengan ' + esc(j.tukar) + '. ' + (ket || '');
   return '<div class="ks-atas"><span>' + hariIndo(b.tgl) + ', ' + (+b.tgl.slice(8)) + ' ' + (jauh ? BLN : BULAN)[+b.tgl.slice(5, 7) - 1] + '</span>' + tanda + '</div>' + isi + (tombol || '') + (ket ? '<p class="ks-ket">' + ket + '</p>' : '');
 }
-/* rekaman masuk & pulang hari ini, dalam kalimat biasa */
+/* rekaman masuk, istirahat, & pulang hari ini, dalam kalimat biasa */
 function catatanHari(b) {
-  var baris = [['Masuk', b.masuk], ['Pulang', b.pulang]].filter(function (x) { return x[1]; }); if (!baris.length) return '';
+  var i = b.istirahat, baris = [['Masuk', b.masuk], ['Istirahat', i && i.daftar.length ? i : null], ['Pulang', b.pulang]].filter(function (x) { return x[1]; }); if (!baris.length) return '';
   return '<section class="kartu"><h2 class="sr">Catatan absen hari ini</h2><div class="daftar daftar-catat">' + baris.map(function (x) {
+    if (x[1] === i) {
+      var h = Istirahat.hitung(b, Jam.sekarang()), lupa = h.lupa || i.lupa, tunggu = i.daftar.some(function (y) { return y.tunggu; }) && !Istirahat.janji;
+      return '<div><span class="avatar w-biru">' + ikon('coffee') + '</span><div class="isi"><b>Istirahat</b><small>' + jamUtuh(esc(h.lupa ? jamIstirahat(i).replace('sekarang', '?') : jamIstirahat(i))) + (lupa ? '. Jam selesainya tidak tercatat, minta HRD membetulkannya.' : '') + '</small></div><div class="ujung"><b class="num">' + h.menit + ' mnt</b>' +
+        (tunggu ? lencana('menunggu', 'Belum terkirim') : h.lewat ? lencana('terlambat', 'Lewat ' + h.lewat + ' mnt') : lupa ? lencana('tidak_ditutup', 'Belum diakhiri') : '') + '</div></div>';
+    }
     var r = x[1], cara = r.tunggu ? 'Tersimpan di HP ini' : (r.luring ? 'Tanpa sinyal, ' : '') + { WAJAH: (r.luring ? 'wajah' : 'Wajah') + (r.skor !== null ? ' cocok ' + r.skor + '%' : ' cocok'), QR: 'Scan QR di pos', MANUAL: 'Dicatat petugas pos', VERIFIKASI: 'Menunggu verifikasi HRD', KOREKSI: 'Hasil koreksi', IMPOR: 'Data impor' }[r.metode];
     var warna = r.status === 'terlambat' || r.tunggu ? 'w-kuning' : r.status === 'ditandai' ? 'w-jingga' : 'w-hijau';
     return '<div><span class="avatar ' + warna + '">' + ikon(r.tunggu ? 'hourglass' : x[0] === 'Masuk' ? 'check' : 'log-out') + '</span><div class="isi"><b>Absen ' + x[0].toLowerCase() + '</b><small>' + esc([cara, r.jarak !== null ? angka(r.jarak, 0) + '\u00a0m dari kantor' : ''].filter(Boolean).join(', ')) + '</small></div>' +
@@ -96,7 +193,7 @@ Router.daftar('beranda', {
   render: function (ctx) {
     return ctx.data().then(function (h) {
       if (ctx.basi()) return;
-      var b = Luring.timpa(h[0]), me = Sesi.me, z = b.zona || Jam.zona, jenis = b.berikut, bl = b.bulan;
+      var asal = Luring.timpa(h[0]), b = Istirahat.timpa(asal), me = Sesi.me, z = b.zona || Jam.zona, jenis = b.berikut, bl = b.bulan;
       Kabar.selaras(b.kabar); selarasAjakan(b.ajakan); if (b.dokumen) selarasDokumen(b.dokumen.ulang.length); if (b.surat !== undefined) selarasSurat(b.surat); if (b.pinjaman !== undefined) selarasPinjaman(b.pinjaman);
       if (ctx.st.jarakUntuk !== (b.cabang && b.cabang.nama)) { ctx.st.jarak = null; ctx.st.jarakUntuk = b.cabang && b.cabang.nama; }
       var jarak = function () { return ctx.st.jarak === undefined ? null : ctx.st.jarak; };
@@ -115,11 +212,11 @@ Router.daftar('beranda', {
         '<div class="sapa-aksi hanya-hp">' + tombolInstal() + '<button type="button" class="btn btn-ikon lonceng" data-aksi="notif" aria-label="Notifikasi">' + ikon('bell') + '<span class="bdg"' + ($('#bdg-lonceng').hidden ? ' hidden' : '') + '></span></button></div></header>' +
         kotak + (b.perangkat === 'menunggu' ? '<div class="info-kotak" style="margin-bottom:16px">' + ikon('smartphone') + '<div><b>HP ini menunggu persetujuan HRD.</b> Anda bisa absen setelah disetujui.</div></div>' : '') +
         '<div class="kisi-beranda"><div class="kol"><section class="kartu-shift" id="kartu-shift" aria-label="Absensi hari ini">' + kartuShift(b, Jam.sekarang(), jarak()) + '</section>' +
-        '<nav class="ubin-menu" aria-label="Menu cepat">' + menu.map(function (x) { return '<a href="#/' + x[3] + '"><span class="w-' + x[2] + '">' + ikon(x[1]) + '</span>' + x[0] + '</a>'; }).join('') + '</nav>' + catatanHari(b) + '</div>' +
+        '<nav class="ubin-menu" aria-label="Menu cepat">' + menu.map(function (x) { return '<a href="#/' + x[3] + '"><span class="w-' + x[2] + '">' + ikon(x[1]) + '</span>' + x[0] + '</a>'; }).join('') + '</nav><div id="catat-hari">' + catatanHari(b) + '</div></div>' +
         '<div class="kol"><section class="kartu"><div class="kartu-kepala"><h2>Minggu ini</h2><a href="#/riwayat" class="kecil tebal tautan-sentuh">Riwayat</a></div><div class="kartu-isi"><div id="minggu-ini"><div class="skel" style="height:62px;border-radius:12px"></div></div>' +
         '<p class="ringkas-bulan"><span class="rb-bulan">' + BULAN[+b.tgl.slice(5, 7) - 1] + ':</span> ' + [[bl.hadir + bl.terlambat + bl.ditandai, 'hadir'], [bl.terlambat, 'terlambat'], [bl.izin + bl.cuti, 'izin atau cuti']].map(function (x) { return '<span><b>' + x[0] + '</b> ' + x[1] + '</span>'; }).join('') + '</p></div></section>' +
         '<a class="kartu kartu-cuti" href="#/pengajuan?baru=cuti"><span class="avatar w-hijau">' + ikon('palmtree') + '</span><span class="isi"><small>Sisa cuti ' + esc(b.saldo.tahun) + '</small><b>' + b.saldo.sisa + ' <i>dari ' + b.saldo.jatah + ' hari</i></b><small>' + (b.menunggu ? b.menunggu + ' pengajuan menunggu persetujuan' : 'Tidak ada pengajuan yang menunggu') + '</small></span>' + ikon('chevron-right') + '</a></div></div></div>';
-      ctx.aksi(NotifHP.aksi()); ctx.aksi({ absen: function () { Router.ke('#/absen?jenis=' + jenis); }, 'daftar-wajah': function () { Router.ke('#/daftar-wajah'); }, notif: function () { Shell.panelNotif(); },
+      ctx.aksi(NotifHP.aksi()); ctx.aksi({ absen: function () { Router.ke('#/absen?jenis=' + jenis); }, 'ist-mulai': function (t) { Istirahat.tekan(t, b, 'mulai'); }, 'ist-selesai': function (t) { Istirahat.tekan(t, b, 'selesai'); }, 'daftar-wajah': function () { Router.ke('#/daftar-wajah'); }, notif: function () { Shell.panelNotif(); },
         'kirim-luring': function (b) { sibuk(b, Luring.kirim(true)); }, 'tutup-luring': function (b) { Luring.ubah(b.dataset.id, null); b.closest('.kotak-luring').remove(); },
         'tunda-dok': function (b) { try { Gudang.setItem('sa_tunda_dok', Sesi.me.id + '|' + (Jam.sekarang() + 7 * 864e5)); } catch (e) { } b.closest('.kotak-luring').remove(); Toast.info('Bisa dilengkapi kapan saja di menu Profil, bagian Dokumen.'); },
         'tutup-pulang': function (b) { try { Gudang.setItem('sa_tutup_pulang', Sesi.me.id + '|' + b.dataset.tgl); } catch (e) { } b.closest('.kotak-luring').remove(); } });
@@ -127,9 +224,10 @@ Router.daftar('beranda', {
       ctx.nanti(function () {
         // digambar ulang hanya bila isinya berubah (tiap menit); fokus tombol dikembalikan
         var gambar = function () {
-          var e = $('#kartu-shift', ctx.el); if (!e) return; var baru = kartuShift(b, Jam.sekarang(), jarak()); if (e._isi === baru) return;
+          var e = $('#kartu-shift', ctx.el); if (!e || Istirahat.menahan) return; var baru = kartuShift(b, Jam.sekarang(), jarak()); if (e._isi === baru) return;
           var fokus = e.contains(document.activeElement); e.innerHTML = e._isi = baru; if (fokus) { var t = $('button', e); if (t) t.focus(); }
         };
+        Istirahat.gambar = b.istirahat ? function () { if (!document.contains(ctx.el)) return; var e = Data.c[Data.kunci('beranda.data', {})], s = e && e.d; if (s && s.tgl === asal.tgl && s.istirahat) asal = Object.assign({}, asal, { istirahat: s.istirahat }); b = Istirahat.timpa(asal); gambar(); $('#catat-hari', ctx.el).innerHTML = catatanHari(b); } : null;
         clearInterval(Router._jamB); Router._jamB = setInterval(function () { if (!document.contains(ctx.el)) return clearInterval(Router._jamB); gambar(); }, 1000);
         ctx.susulan().then(function (s) { var e = $('#minggu-ini', ctx.el); if (e) e.innerHTML = mingguIni(b, s.slice(1), s[0]); });
         // jarak ke kantor bila izin lokasi sudah diberikan (tanpa memunculkan dialog izin)
@@ -453,7 +551,7 @@ Router.daftar('riwayat', {
           // tanpa rekaman jam: tulis artinya, bukan "--:-- → --:--". Hari libur cukup keterangannya, tanpa lencana
           var judul = ada ? '<b class="num">' + (x.masuk ? x.masuk.jam : '--:--') + ' → ' + (x.pulang ? x.pulang.jam : '--:--') + '</b>'
             : '<b>' + esc(libur ? x.ket || 'Hari libur' : x.kategori ? x.label + ' ' + x.kategori.toLowerCase() : x.kode === 'belum' ? 'Hari ini' : x.kode === 'alpa' ? 'Tidak ada absen' : x.label) + '</b>';
-          var ket = [kerja && x.jadwal ? 'Jadwal ' + x.jadwal : '', x.ditolak ? x.ditolak + ' percobaan ditolak' : ''].filter(Boolean).join(', ');
+          var ist = x.istirahat, ket = [kerja && x.jadwal ? 'Jadwal ' + x.jadwal : '', ist ? 'istirahat ' + (ist.lupa && !ist.menit ? 'belum diakhiri' : ist.menit + ' menit') : '', x.ditolak ? x.ditolak + ' percobaan ditolak' : ''].filter(Boolean).join(', ');
           return '<div class="riw-item"><button type="button" class="baris-klik baris-status' + (libur ? ' riw-libur' : '') + '" data-aksi="buka" data-tgl="' + x.tgl + '" aria-expanded="false"><span class="riw-tgl"><b class="num">' + (+x.tgl.slice(8)) + '</b><small>' + hariIndo(x.tgl).slice(0, 3) + '</small></span>' +
             '<span class="isi">' + judul + (ket ? '<small>' + esc(ket) + '</small>' : '') + '</span>' +
             (libur ? '' : lencana(x.kode, x.masuk && x.masuk.telat ? 'Telat ' + x.masuk.telat + ' mnt' : x.label)) + '</button><div class="detail-riw" hidden></div></div>';
@@ -463,7 +561,7 @@ Router.daftar('riwayat', {
         if (!det.hidden) { det.hidden = true; el.setAttribute('aria-expanded', 'false'); return; } det.hidden = false; el.setAttribute('aria-expanded', 'true');
         var blok = function (rk, label) { return rk ? '<div style="flex:1"><div class="foto-banding" style="grid-template-columns:1fr"><figure><div class="bingkai" style="aspect-ratio:1" data-foto="' + rk.id + '">' + (rk.foto ? ikon('image') : ikon('image-off')) + '</div><figcaption>' + label + ' ' + rk.jam + '</figcaption></figure></div>' +
           '<div class="kecil redup" style="text-align:center">' + (rk.jarak !== null ? angka(rk.jarak, 0) + '\u00a0m' : '') + (rk.skor !== null ? ' · wajah ' + rk.skor + '%' : '') + (rk.metode && rk.metode !== 'WAJAH' ? ' · ' + (rk.metode === 'KOREKSI' ? 'hasil koreksi' : rk.metode) : '') + (rk.luring ? ' · tanpa sinyal' : '') + '</div></div>' : ''; };
-        det.innerHTML = '<div class="baris" style="align-items:flex-start">' + blok(x.masuk, 'Masuk') + blok(x.pulang, 'Pulang') + (!x.masuk && !x.pulang ? '<span class="redup kecil">Tidak ada rekaman absen.</span>' : '') + '</div>' +
+        det.innerHTML = '<div class="baris" style="align-items:flex-start">' + blok(x.masuk, 'Masuk') + blok(x.pulang, 'Pulang') + (!x.masuk && !x.pulang ? '<span class="redup kecil">Tidak ada rekaman absen.</span>' : '') + '</div>' + (x.istirahat ? '<p class="kecil ist-riw">' + ikon('coffee', 'ik-k') + '<span>Istirahat ' + jamUtuh(esc(jamIstirahat(x.istirahat))) + (x.istirahat.lewat ? '. <b>Lewat ' + x.istirahat.lewat + ' menit</b> dari jatah ' + x.istirahat.jatah + ' menit' : '') + (x.istirahat.lupa ? '. Jam selesainya tidak tercatat, minta HRD membetulkannya' : '') + '.</span></p>' : '') +
           (r.koreksiDari && x.tgl >= r.koreksiDari && x.kode !== 'izin' && x.kode !== 'cuti' ? '<div style="padding-top:10px"><a class="btn btn-kecil btn-garis" href="#/pengajuan?baru=koreksi&tgl=' + x.tgl + '">' + ikon('history') + 'Ajukan koreksi absen</a></div>' : '');
         $$('[data-foto]', det).forEach(function (f) { var rk = x.masuk && x.masuk.id === f.dataset.foto ? x.masuk : x.pulang; if (!rk || !rk.foto) return; Foto.ambil({ id: rk.id, tgl: x.tgl }).then(function (u) { if (u) f.innerHTML = '<img src="' + u + '" width="300" height="300" alt="Foto bukti absensi">'; }).catch(function () { }); });
       } });

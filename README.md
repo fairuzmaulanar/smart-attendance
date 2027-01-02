@@ -60,6 +60,7 @@ gambar/                 foto halaman login (sumber dan lisensi: gambar/LISENSI.m
 - Dokumen karyawan (KTP, ijazah, kontrak) tersimpan di Google Drive pemilik aplikasi tanpa tautan berbagi, tidak pernah disimpan di HP, dan setiap pembukaan oleh orang lain dicatat.
 - Surat peringatan hanya bisa dibaca karyawannya, atasannya, dan peran yang diberi hak. Isinya tidak disimpan di HP, dan notifikasinya tidak menyebut kata peringatan.
 - Pinjaman hanya bisa dilihat karyawannya, HRD, Owner, dan Super Admin. Atasan langsung tidak bisa melihatnya. Datanya tidak disimpan di HP.
+- Ketukan istirahat yang belum terkirim disimpan di HP (`istirahat_<akun>`) sampai server menerimanya. Jamnya dihitung server dari selisih jam HP saat ditekan dan saat dikirim, lalu ditandai "Tanpa sinyal".
 
 ## Lisensi pihak ketiga
 

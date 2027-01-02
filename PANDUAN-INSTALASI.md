@@ -48,7 +48,7 @@ Kunci rahasia (kunci sesi, kunci enkripsi biometrik, token Fonnte) hanya tersimp
 
 > Bila Apps Script Anda berbahasa Inggris: **Project Settings** → **Show "appsscript.json" manifest file in editor**. Berkas bawaannya bernama `Code.gs`.
 
-### A3. Tempel 21 berkas backend
+### A3. Tempel 22 berkas backend
 Urutan yang disarankan (urutan sebenarnya bebas, karena semua berkas dibaca bersamaan):
 
 | No | Berkas | Isi |
@@ -74,6 +74,7 @@ Urutan yang disarankan (urutan sebenarnya bebas, karena semua berkas dibaca bers
 | 19 | `18_Dokumen.gs` | Dokumen karyawan dan kontak darurat |
 | 20 | `19_Peringatan.gs` | Surat teguran dan surat peringatan |
 | 21 | `20_Pinjaman.gs` | Pinjaman karyawan dan cicilannya |
+| 22 | `21_Istirahat.gs` | Absen istirahat dan laporannya |
 
 Cara menempel:
 - **`appsscript.json`** sudah ada. Klik berkas itu, tekan **Ctrl+A**, lalu tempel isi berkas `appsscript.json` dari paket dan tekan **Ctrl+S**.
@@ -333,7 +334,7 @@ Catatan:
 | Mencoba data contoh | Jalankan `isiDataContoh`, lalu hapus dengan `hapusDataContoh` sebelum dipakai sungguhan. Lihat bagian F |
 | Naik dari versi 1.0.x ke 1.1.0 | Lihat bagian **G2** di bawah tabel ini |
 | Naik dari versi 1.1.0 ke 1.2.0 | Lihat bagian **G3** |
-| Naik dari versi 1.2.0 ke 1.14.0 | Lihat bagian **G4**, atau pasang otomatis lewat **G14** |
+| Naik dari versi 1.2.0 ke 1.15.0 | Lihat bagian **G4**, atau pasang otomatis lewat **G14** |
 | Memasang server dari GitHub tanpa menempel berkas | Lihat bagian **G14** |
 | Menghitung dan menerbitkan gaji | Lihat bagian **G5** |
 | Absen saat HP tidak ada sinyal | Lihat bagian **G7** |
@@ -345,6 +346,7 @@ Catatan:
 | Mengumpulkan KTP, ijazah, kontrak, dan kontak darurat karyawan | Lihat bagian **G15** |
 | Memberi surat teguran atau surat peringatan | Lihat bagian **G16** |
 | Memberi pinjaman yang dicicil lewat potongan gaji | Lihat bagian **G17** |
+| Mencatat jam istirahat dan melihat siapa yang lewat batas | Lihat bagian **G18** |
 
 ### G2. Naik dari versi 1.0.x ke 1.1.0
 
@@ -372,21 +374,24 @@ Tidak ada tab atau kolom baru, dan data lama tidak berubah. Yang berubah adalah 
 - Karyawan tanpa jadwal (fleksibel) tidak pernah dihitung alpa atau terlambat.
 - Saat server ramai, absen yang dikirim ulang otomatis langsung tercatat tanpa pindai wajah ulang.
 
-### G4. Naik dari versi 1.2.0 ke 1.14.0
+### G4. Naik dari versi 1.2.0 ke 1.15.0
 
-Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, tanggal terakhir bekerja, upah minimum per cabang, uang kompensasi kontrak, absen tanpa sinyal, lupa sandi mandiri, pengingat absen masuk dan pulang menurut shift tiap orang, pengingat untuk atasan yang belum memutuskan pengajuan, notifikasi langsung ke HP, pengumuman yang tersimpan di aplikasi, tukar shift antar karyawan, kalender cuti tim untuk atasan dan HRD, dokumen karyawan dan kontak darurat, surat peringatan, serta pinjaman karyawan dengan cicilan otomatis.
+Versi ini menambah kunjungan klien, klaim biaya, penggajian lengkap dengan persetujuan Owner dan PPh 21, izin per jam, penanda karyawan lapangan, tanggal terakhir bekerja, upah minimum per cabang, uang kompensasi kontrak, absen tanpa sinyal, lupa sandi mandiri, pengingat absen masuk dan pulang menurut shift tiap orang, pengingat untuk atasan yang belum memutuskan pengajuan, notifikasi langsung ke HP, pengumuman yang tersimpan di aplikasi, tukar shift antar karyawan, kalender cuti tim untuk atasan dan HRD, dokumen karyawan dan kontak darurat, surat peringatan, pinjaman karyawan dengan cicilan otomatis, serta absen istirahat.
 
 1. Di aplikasi, buka **Pengaturan** → **Sistem & backup** → **Backup sekarang**.
-2. Di Apps Script, klik **+** → **Skrip**, beri nama `20_Pinjaman`, lalu tempel isinya. Ulangi untuk `19_Peringatan`, `18_Dokumen`, `17_NotifikasiHP`, dan `16_Operasional`. Bila berkasnya sudah ada, ganti isinya.
+2. Di Apps Script, klik **+** → **Skrip**, beri nama `21_Istirahat`, lalu tempel isinya. Ulangi untuk `20_Pinjaman`, `19_Peringatan`, `18_Dokumen`, `17_NotifikasiHP`, dan `16_Operasional`. Bila berkasnya sudah ada, ganti isinya.
 3. Ganti isi **13 berkas** berikut dengan urutan ini, lalu simpan satu per satu: `01_Inti`, `03_Akses`, `04_Kode`, `05_Auth`, `06_Absensi`, `08_Pengajuan`, `09_Admin`, `10_Laporan`, `11_ScanQR`, `12_Notifikasi`, `13_Migrasi`, `14_Setup`, dan **terakhir** `00_Config`. Kerjakan sekaligus sampai selesai, jangan ditinggal di tengah.
 4. Pilih fungsi **cekNotifikasiHP**, klik **▷ Jalankan**, lalu lihat hasilnya di Log eksekusi (penjelasannya di **G9**).
 5. **Deploy** → **Kelola deployment** → ikon pensil → **Versi: Versi baru** → **Deploy**.
-6. Buka aplikasi dan muat ulang. Sebelas tab baru (`Kunjungan`, `Klaim`, `Komponen_Gaji`, `Slip_Gaji`, `LanggananHP`, `Baca_Pengumuman`, `Dokumen_Karyawan`, `Kontak_Darurat`, `Surat_Peringatan`, `Pinjaman`, `Bayar_Pinjaman`) dibuat otomatis, dan kolom baru ditambahkan di ujung tab `Karyawan`, `Cabang`, `Pengajuan`, `BlastWA`, dan `AntrianNotif`. Data lama tidak berubah.
+6. Buka aplikasi dan muat ulang. Dua belas tab baru (`Kunjungan`, `Klaim`, `Komponen_Gaji`, `Slip_Gaji`, `LanggananHP`, `Baca_Pengumuman`, `Dokumen_Karyawan`, `Kontak_Darurat`, `Surat_Peringatan`, `Pinjaman`, `Bayar_Pinjaman`, dan `Istirahat_` diikuti tahun dan bulan) dibuat otomatis, dan kolom baru ditambahkan di ujung tab `Karyawan`, `Cabang`, `Jadwal`, `Versi_Shift`, `Pengajuan`, `BlastWA`, dan `AntrianNotif`. Data lama tidak berubah.
 
 Naik dari 1.3.0 sampai 1.8.1 memakai langkah yang sama. Dari versi yang lebih baru, cukup ganti isi berkas berikut dengan urutan ini, lalu lanjut ke langkah 5:
 
-- **Dari 1.13.0** (11 berkas): `20_Pinjaman` (berkas baru), `05_Auth`, `06_Absensi`, `08_Pengajuan`, `12_Notifikasi`, `13_Migrasi`, `14_Setup`, `16_Operasional`, `17_NotifikasiHP`, `04_Kode`, dan terakhir `00_Config`.
-- **Dari 1.9.0 sampai 1.12.0** (14 berkas): sama seperti di atas, ditambah `09_Admin`, `18_Dokumen`, dan `19_Peringatan` sebelum `04_Kode`. Yang belum ada dibuat sebagai berkas baru.
+- **Dari 1.14.0** (9 berkas): `21_Istirahat` (berkas baru), `06_Absensi`, `09_Admin`, `10_Laporan`, `13_Migrasi`, `14_Setup`, `17_NotifikasiHP`, `04_Kode`, dan terakhir `00_Config`.
+- **Dari 1.13.0** (14 berkas): sama seperti di atas, ditambah `20_Pinjaman` (berkas baru), `05_Auth`, `08_Pengajuan`, `12_Notifikasi`, dan `16_Operasional` sebelum `04_Kode`.
+- **Dari 1.9.0 sampai 1.12.0** (16 berkas): sama seperti dari 1.13.0, ditambah `18_Dokumen` dan `19_Peringatan` sebelum `04_Kode`. Yang belum ada dibuat sebagai berkas baru.
+
+**Yang berubah sendiri di 1.15.0:** setelah absen masuk, karyawan melihat tombol **Istirahat** di samping **Absen pulang**. Jatahnya 60 menit sehari dengan toleransi 5 menit. HRD dan atasan melihat kolom **Istirahat** di **Monitoring Absensi** (lihat **G18**). Karyawan yang tidak menekannya tetap bisa absen pulang seperti biasa, dan gaji tidak berubah. Bila belum ingin dipakai, pilih **Tidak** di **Pengaturan** → **Absen istirahat** → **Karyawan mencatat istirahat**.
 
 **Yang berubah sendiri di 1.14.0:** semua karyawan melihat menu **Pinjaman**. Yang sudah bekerja paling sedikit 6 bulan bisa mengajukan sampai satu kali gaji sebulan. HRD, Owner, dan Super Admin melihat menu **Pinjaman Karyawan** (lihat **G17**). Bila perusahaan tidak memberi pinjaman, pilih **Tidak** di **Pengaturan** → **Pinjaman karyawan** → **Pakai menu Pinjaman**. Gaji tidak berubah sampai ada pinjaman yang dicairkan.
 
@@ -406,7 +411,7 @@ Fitur yang tidak dipakai bisa dimatikan di **Pengaturan**, bagian **Kunjungan & 
 
 Karyawan yang sering bekerja di luar kantor: buka **Karyawan** → ubah datanya → centang **Karyawan lapangan**. Absennya tetap memakai wajah dan GPS, tetapi tidak ditolak karena jauh dari kantor.
 
-Bila data contoh Anda dibuat sebelum versi ini, jalankan `isiContohOperasional` sekali dari editor untuk menambah contoh kunjungan, klaim, dan gaji. Untuk contoh dokumen dan kontak darurat, jalankan `isiContohDokumen`. Untuk contoh pinjaman, jalankan `isiContohPinjaman`.
+Bila data contoh Anda dibuat sebelum versi ini, jalankan `isiContohOperasional` sekali dari editor untuk menambah contoh kunjungan, klaim, dan gaji. Untuk contoh dokumen dan kontak darurat, jalankan `isiContohDokumen`. Untuk contoh pinjaman, jalankan `isiContohPinjaman`. Untuk contoh istirahat, jalankan `isiContohIstirahat`.
 
 ### G5. Menghitung dan menerbitkan gaji
 
@@ -796,6 +801,43 @@ Yang juga bisa dilakukan HRD pada pinjaman yang berjalan:
 
 **Batasnya:** tidak ada bunga, denda, atau jaminan. Simpan surat persetujuan yang sudah ditandatangani, karena potongan utang dari gaji perlu dasar persetujuan tertulis. Cocokkan juga dengan peraturan perusahaan Anda.
 
+### G18. Absen istirahat
+
+Butuh server 1.15.0 dan aplikasi 1.19.0. Langsung aktif setelah naik versi.
+
+**Mengatur lebih dulu (Super Admin):** buka **Pengaturan** → **Kebijakan absensi** → **Absen istirahat**.
+
+| Pengaturan | Bawaan | Keterangan |
+|---|---|---|
+| **Karyawan mencatat istirahat** | Ya | Pilih **Tidak** bila perusahaan tidak mencatat istirahat. Tombolnya hilang, catatan lama tetap tersimpan |
+| **Jatah istirahat sehari (menit)** | 60 | Paling sedikit 30. Bisa dibagi beberapa kali, yang dihitung jumlahnya |
+| **Jatah istirahat hari Jumat (menit)** | 0 | Isi misalnya 90 untuk salat Jumat. Hanya untuk shift yang melewati pukul 12.00. 0 berarti sama dengan hari lain |
+| **Toleransi istirahat (menit)** | 5 | Baru dianggap lewat batas setelah jatah ditambah angka ini |
+| **Pengingat sebelum istirahat habis (menit)** | 5 | 0 berarti tidak diingatkan. Sampai ke HP yang notifikasinya menyala (lihat **G9**) |
+| **Istirahat diakhiri di area kantor** | Tidak | Pilih **Ya** bila karyawan harus sudah kembali ke kantor saat menekan selesai. Karyawan lapangan dikecualikan |
+
+Jatah tiap shift bisa dibedakan di **Jadwal Kerja** → ubah shift → **Jatah istirahat (menit)**. Kosongkan untuk mengikuti Pengaturan, atau isi 0 bila shift itu tidak mencatat istirahat. Perubahan jatah berlaku mulai hari ini, hari yang sudah lewat tetap dinilai dengan jatah lama.
+
+**Karyawan, di Beranda:**
+
+1. Setelah absen masuk, tekan **Istirahat**. Sisa waktunya langsung terlihat.
+2. Tekan **Selesai istirahat** saat kembali bekerja. Tidak perlu pindai wajah.
+3. Bila lewat batas, aplikasi menanyakan alasannya. Boleh dilewati.
+
+Saat tidak ada sinyal, tombolnya tetap bisa ditekan. Jamnya jam saat ditekan, dan catatannya dikirim sendiri setelah HP tersambung lagi, paling lama 2 hari kemudian.
+
+**HRD dan atasan, di Monitoring Absensi:** kolom **Istirahat** menampilkan siapa yang sedang istirahat, berapa lama, dan siapa yang lewat batas. Dua saringan membantu mencarinya: **Sedang istirahat** dan **Istirahat lewat**. Tekan nama orangnya untuk melihat jam dan alasannya.
+
+**HRD juga bisa membetulkan:** di rincian yang sama, tekan gambar pensil untuk mengubah atau menghapus, atau **Tambah** untuk yang lupa dicatat. Alasannya wajib diisi dan semuanya tercatat di Audit Log. Catatan HRD sendiri harus dibetulkan oleh orang lain.
+
+**Laporan:** buka **Laporan** → **Istirahat**. Bisa disaring menjadi yang lewat batas, yang tidak diakhiri, atau yang tidak tercatat.
+
+**Yang perlu diketahui:**
+
+- Lupa menekan selesai: bila istirahatnya masih dalam jatah saat absen pulang, dianggap selesai bersama absen pulang. Selain itu ditandai **Tidak diakhiri** dan lamanya tidak dihitung, karena jam selesainya memang tidak diketahui. HRD bisa mengisinya.
+- Gaji, lembur, dan jam kerja di laporan tidak dipotong otomatis karena istirahat yang lewat.
+- Tablet di **Pos Scan QR** belum bisa mencatat istirahat. Karyawan yang hanya absen di sana bisa memakai tombol di HP-nya, atau HRD menambahkannya.
+
 ---
 
 ## H. Kuota Google Apps Script (penting)
@@ -877,6 +919,7 @@ Nilai bawaan mengikuti **UU 27/2026 tentang Pelindungan Ketenagakerjaan** (berla
 | Lembur hari kerja | Paling lama 4 jam per hari dan 18 jam per minggu (Senin sampai Minggu). Karyawan harus menyatakan bersedia | Pasal 116 |
 | Lembur hari libur | Tidak ikut batas 4/18 jam, paling lama 12 jam (5 hari kerja) atau 11 jam (6 hari kerja). Bila perusahaan ingin membatasinya juga, ubah **Lembur hari libur ikut dibatasi** | Pasal 125, PP 35/2021 Pasal 26 |
 | Jam upah lembur | Hari kerja: jam pertama 1,5 kali, berikutnya 2 kali. Hari libur: 2, 3, lalu 4 kali. Laporan Lembur menampilkan jam upah, dan **Penggajian** menghitung nominalnya: (upah pokok + tunjangan tetap) dibagi 173. Bila keduanya kurang dari 75% seluruh upah, dasarnya menjadi 75% seluruh upah | Pasal 116, 125 |
+| Istirahat di tengah jam kerja | 60 menit sehari, bisa diubah per shift, tidak bisa diisi kurang dari 30 menit untuk shift yang lebih dari 4 jam. Yang tidak tercatat istirahat ditandai di laporan, tidak ditolak | Pasal 118 ayat (2): paling sedikit setengah jam setelah bekerja 4 jam terus-menerus |
 | Cuti tahunan | 12 hari kerja setelah 12 bulan bekerja. Hak penuh diberikan di tahun kalender saat genap 12 bulan, tanpa dihitung sebagian | Pasal 118 ayat (5) |
 | Sisa cuti | Tidak dibawa ke tahun berikutnya, kecuali diatur di Pengaturan (jumlah dan batas tanggalnya) | Kebijakan perusahaan |
 | Cuti bersama | Tidak memotong cuti tahunan | Pasal 118 ayat (6) |
